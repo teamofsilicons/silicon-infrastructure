@@ -1,3 +1,4 @@
 env:
   WRITE_ENVIRONMENT: production
   WRITE_CONVERTER_URL: http://write-converter:8080
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

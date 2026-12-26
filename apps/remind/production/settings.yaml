@@ -4,3 +4,4 @@ env:
   REMIND_WORKER_OPERATIONAL_BIND_ADDR: 0.0.0.0:8080
 from_store: [REMIND_ENCRYPTION_CURRENT_VERSION]
 size: { memory: 64Mi }
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

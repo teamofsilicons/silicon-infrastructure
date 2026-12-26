@@ -6,3 +6,4 @@ env:
   COMMIT_API_DATABASE_ROLE: commit_api
   COMMIT_WORKER_DATABASE_ROLE: commit_worker
 size: { memory: 64Mi }
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

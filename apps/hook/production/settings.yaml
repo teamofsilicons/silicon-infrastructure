@@ -3,3 +3,4 @@ env:
   HOOK_API_DATABASE_ROLE: hook_api
   HOOK_WORKER_DATABASE_ROLE: hook_worker
 from_store: [HOOK_ENCRYPTION_CURRENT_VERSION]
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

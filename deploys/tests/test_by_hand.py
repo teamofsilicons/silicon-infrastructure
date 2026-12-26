@@ -1,0 +1,64 @@
+"""Tests of by_hand.py with a real git server in a folder. GitHub and the image store are made up, as in test_record_release.py."""
+import sys
+import unittest
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_record_release as other  # noqa: E402
+from test_record_release import GOOD, NEW, REPO, digest, git, rr  # noqa: E402
+
+import by_hand  # noqa: E402
+
+KNOWN = {"present": REPO}
+
+
+class ByHand(unittest.TestCase):
+    refused, pushed, ask = other.RecordRelease.refused, other.RecordRelease.pushed, other.RecordRelease.ask
+
+    def setUp(self):
+        other.RecordRelease.setUp(self)
+        self.world.statuses["main"] = {"sha": NEW}
+
+    def settings(self, text):
+        """Somebody else changes the settings on main."""
+        git(self.other, "pull", "-q", "origin", "main")
+        (self.other / "apps/present/production/settings.yaml").write_text(text)
+        git(self.other, "commit", "-qam", "settings"), git(self.other, "push", "-q", "origin", "main")
+        self.world.git("pull", "-q", "origin", "main", check=False)     # fails when the world has an own commit, as in the third test
+
+    def first(self, stored=lambda app, name, commit: digest(commit, name)):
+        return by_hand.first(self.world, KNOWN, "present", stored)
+
+    def test_the_first_release_is_the_newest_commit_and_only_when_paused(self):
+        self.refused("isn't paused", self.first)
+        self.settings("env: {}\npaused: true\n")
+        self.refused("aren't all in the image store", self.first, lambda app, name, commit: digest(commit) if name == "server" else None)
+        self.assertEqual(self.first()["commit"], NEW)
+        self.assertEqual(yaml.safe_load(self.pushed("release.yaml"))["images"]["renderer"]["digest"], digest(NEW, "renderer"))
+        self.refused("has a release already", self.first)
+
+    def test_start_and_pause(self):
+        self.refused("was never released", by_hand.switch, self.world, ["present"], False)
+        self.settings("env: {}\npaused: true   # until its data has arrived\nscale: { min: 1 }\n")
+        self.first()
+        self.assertEqual(by_hand.switch(self.world, ["present"], on=False), ["present"])
+        self.assertEqual(self.pushed("settings.yaml"), "env: {}\nscale: { min: 1 }\n")
+        self.assertNotIn("paused", self.pushed("values.yaml"))
+        self.assertEqual(by_hand.switch(self.world, ["present"], on=False), [])
+        self.assertEqual(by_hand.switch(self.world, ["present"], on=True), ["present"])
+        self.assertEqual(self.pushed("settings.yaml"), "env: {}\nscale: { min: 1 }\npaused: true\n")
+        self.assertIn("paused: true", self.pushed("values.yaml"))
+        self.assertIn(NEW, self.pushed("release.yaml"))
+
+    def test_a_push_in_between_is_not_lost(self):
+        self.settings("env: {}\npaused: true\n")
+        self.ask(GOOD)
+        self.world.before_push = lambda: self.settings("env: { A: b }\npaused: true\n")
+        self.assertEqual(by_hand.switch(self.world, ["present"], on=False), ["present"])
+        self.assertEqual(self.pushed("settings.yaml"), "env: { A: b }\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

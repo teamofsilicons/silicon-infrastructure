@@ -14,7 +14,7 @@ Nobody outside can give the cluster orders, not even GitHub: it only reads.
 | 1 | You merge. `backend.yml` in the app's repo calls `deploy.yml` of this repo | Another commit than one on `main`: nothing starts |
 | 2 | `deploy/pod.yaml` is checked, and every image is built once, for ARM | A mistake in the file, or a build that fails |
 | 3 | `deploy/pods/test.sh` runs **all** backend tests, with exactly this image | One failing test, or no such file. Nothing has been uploaded yet |
-| 4 | Is the variable `SILICON_DEPLOYS` set to `on`? | If not, the run ends here, green, and says "deploys are switched off" |
+| 4 | Is the variable `SILICON_DEPLOYS` set to `on`? | If not, the run ends here, green, and says "deploys are switched off". With `images` it also does step 5 and ends then |
 | 5 | The run signs in to AWS, for minutes and without a stored password, and uploads the images. Their tag is the commit | AWS accepts only `main` of this one repo, and the role can upload only this app's images |
 | 6 | It asks this repo to record the release (`record-release.yml`). That run checks everything again and writes `apps/<app>/production/` | The commit isn't on `main` or is older than what runs; an image is missing or belongs to another commit; pod.yaml wants more than `needs.yaml` allows |
 | 7 | Argo CD sees the new files within about a minute and runs `migrate`, the change to the database | `migrate` fails: nothing else changes, the old copies stay |

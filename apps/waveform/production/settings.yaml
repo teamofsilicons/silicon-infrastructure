@@ -1,1 +1,2 @@
 env: {}
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

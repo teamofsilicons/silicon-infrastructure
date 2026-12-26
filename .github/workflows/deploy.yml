@@ -1,7 +1,10 @@
 # For the app repos: brings a merge to main live. Build once, test, push, record, wait until the cluster has watched it for
 # 15 minutes. On trouble the last good release comes back by itself. Every step in plain words: DEPLOYS.md.
 #
-# Everything after the tests happens only when the variable SILICON_DEPLOYS is `on` in the app's repo or in the organization.
+# Everything after the tests depends on the variable SILICON_DEPLOYS in the app's repo or in the organization:
+#   on       the whole way to production
+#   images   the images are uploaded, and nothing goes live. Only for the day we move, see FINAL-DEPLOYMENT.md
+#   else     nothing leaves GitHub. deploys/tests/test_switch.py proves it for everybody who could start this
 name: Deploy a backend
 
 on:
@@ -72,14 +75,14 @@ jobs:
         env:
           SILICON_DEPLOYS: ${{ vars.SILICON_DEPLOYS }}
         run: |
-          if [ "$SILICON_DEPLOYS" = on ]; then
-            echo "live=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Built and tested. Deploys are switched off, so nothing was pushed and nothing goes live."
-          fi
+          case "$SILICON_DEPLOYS" in
+            on) printf 'store=true\nlive=true\n' >> "$GITHUB_OUTPUT" ;;
+            images) echo "store=true" >> "$GITHUB_OUTPUT"; echo "::notice::Built, tested and uploaded. Nothing goes live." ;;
+            *) echo "::notice::Built and tested. Deploys are switched off, so nothing was pushed and nothing goes live." ;;
+          esac
       - name: Sign in to AWS, only now that all project code has run
         id: aws
-        if: steps.switch.outputs.live == 'true'
+        if: steps.switch.outputs.store == 'true'
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::${{ secrets.aws_account }}:role/silicon-build-${{ steps.plan.outputs.app }}
@@ -90,7 +93,7 @@ jobs:
           output-env-credentials: false
       - name: Push the images
         id: push
-        if: steps.switch.outputs.live == 'true'
+        if: steps.switch.outputs.store == 'true'
         timeout-minutes: 15
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}

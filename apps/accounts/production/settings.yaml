@@ -5,3 +5,4 @@ env:
   ACCOUNTS_COOKIE_SECURE: "true"
   ACCOUNTS_DELIVERY: providers
 from_store: [ACCOUNTS_PUBLIC_URL, ACCOUNTS_POSTMARK_FROM, ACCOUNTS_REPORT_RECIPIENTS, ACCOUNTS_JWT_KEY_ID]
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
