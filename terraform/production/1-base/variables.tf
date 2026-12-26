@@ -73,7 +73,7 @@ variable "existing_buckets" {
 }
 
 variable "aws_resources" {
-  description = "App => AWS right from needs.yaml => what it is for (ARNs). Not for s3 rights: those are always for the app's own buckets"
+  description = "App => AWS right from needs.yaml => what it is for (ARNs). Without a line here the app does not get that right, and Terraform warns. Not for s3 rights: those are always for the app's own buckets"
   type        = map(map(list(string)))
   default     = {}
 }

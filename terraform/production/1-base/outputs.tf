@@ -10,6 +10,11 @@ output "dns_records" {
   }]
 }
 
+output "missing_rights" {
+  description = "Rights that an app asks for in needs.yaml and does not have yet, because aws_resources names no target. Should be empty before the app is switched on"
+  value       = local.missing_rights
+}
+
 output "buckets" {
   description = "App => name in needs.yaml => real bucket"
   value       = { for app, a in module.app : app => a.buckets if length(a.buckets) > 0 }
@@ -52,9 +57,8 @@ output "for_cluster" {
     ready_certificates = module.certificates.ready
     hosts              = { for app, n in local.apps : app => n.host }
     valkey_apps        = [for app, n in local.apps : app if n.valkey]
-    # Backends that others of ours call, and apps with something open besides HTTPS.
-    called_apps = sort(distinct(flatten([for n in local.apps : n.calls])))
-    quic_names  = { for app, n in local.apps : app => n.certificate if n.certificate != "" }
+    # Apps with a direct entrance besides HTTPS.
+    quic_names = { for app, n in local.apps : app => n.certificate if n.certificate != "" }
   }
 
   precondition {

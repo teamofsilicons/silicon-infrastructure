@@ -70,6 +70,12 @@ variable "database_max_connections" {
   default     = 400
 }
 
+variable "valkey_on_aws" {
+  description = "true: each app with `valkey: true` gets a small Valkey server from AWS (ElastiCache). false: it runs as a normal pod in the cluster, which costs nothing extra"
+  type        = bool
+  default     = false
+}
+
 variable "valkey_node_type" {
   type    = string
   default = "cache.t4g.micro"

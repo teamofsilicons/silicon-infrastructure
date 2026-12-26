@@ -33,10 +33,15 @@ locals {
   # The website of an app: backend.hook.example.com belongs to hook.example.com.
   websites = { for app, n in local.apps : app => ["https://${trimprefix(n.host, "backend.")}"] }
 
+  # Rights that an app asks for, but nobody has said yet what for. The app gets everything else and works without them.
+  # A right over files needs no target: it is always for the app's own buckets.
+  missing_rights = flatten([for app, n in local.apps : [
+    for right in n.aws : "${app} has no ${right}" if !startswith(right, "s3:") && length(try(var.aws_resources[app][right], [])) == 0
+  ]])
+
   mistakes = concat(
-    flatten([for app, n in local.apps : [
-      for right in n.aws : "${app} asks for ${right}. Name what it is for in aws_resources, or [\"*\"] if AWS knows no such thing for this right"
-      if !startswith(right, "s3:") && length(try(var.aws_resources[app][right], [])) == 0
+    flatten([for app, rights in var.aws_resources : [
+      for right in keys(rights) : "aws_resources names ${right} for ${app}, but its needs.yaml doesn't ask for that" if !contains(try(local.apps[app].aws, []), right)
     ]]),
     flatten([for app, buckets in var.existing_buckets : [
       for name in keys(buckets) : "existing_buckets names ${app}/${name}, which is not in its needs.yaml" if !contains(try(local.apps[app].files[*].name, []), name)
@@ -79,8 +84,18 @@ module "app" {
   browser_origins   = try(var.browser_origins[each.key], local.websites[each.key])
   old_versions_days = lookup(var.old_versions_days_of, each.key, var.old_versions_days)
   delete_after_days = try(var.delete_after_days[each.key], {})
-  aws_rights        = { for right in each.value.aws : right => try(var.aws_resources[each.key][right], []) }
-  only_migrate      = each.value.only_migrate
+  aws_rights = {
+    for right in each.value.aws : right => try(var.aws_resources[each.key][right], [])
+    if startswith(right, "s3:") || length(try(var.aws_resources[each.key][right], [])) > 0
+  }
+  only_migrate = each.value.only_migrate
+}
+
+check "every_right_has_a_target" {
+  assert {
+    condition     = length(local.missing_rights) == 0
+    error_message = "Still missing: ${join(", ", local.missing_rights)}. Everything else of these apps is made. Name the targets in aws_resources when they exist, and apply again."
+  }
 }
 
 # For the practice copy of the data: own buckets and own secrets, never the real ones. Of the

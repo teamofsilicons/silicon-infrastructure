@@ -12,7 +12,6 @@ tcp: []
 udp: [8781]
 certificate: quic.stream.teamofsilicons.com
 calls_server: false
-calls: [accounts]
 secrets: [DATABASE_URL]
 migrate_secrets: []
 images: []

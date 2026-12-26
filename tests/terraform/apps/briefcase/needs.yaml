@@ -14,7 +14,6 @@ tcp: []
 udp: []
 certificate: ''
 calls_server: false
-calls: [accounts]
 secrets: [DATABASE_URL, BRIEFCASE_API_DATABASE_URL]
 migrate_secrets: [BRIEFCASE_OWNER_DATABASE_URL]
 images: []

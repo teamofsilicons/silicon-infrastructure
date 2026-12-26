@@ -1,0 +1,34 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app briefcase --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: briefcase
+group: app
+host: backend.briefcase.teamofsilicons.com
+postgres: true
+postgres_users:
+- briefcase_api
+- briefcase_worker
+files:
+- name: files
+  holds: Everything people and apps keep in Briefcase, previews, and uploads on their way to it
+  browser: true
+aws:
+- lambda:InvokeFunction
+- s3:DeleteObjectVersion
+- s3:ListBucketVersions
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- BRIEFCASE_ACCOUNTS_WEBHOOK_SECRET
+- BRIEFCASE_APP_SECRET
+- BRIEFCASE_DATABASE_URL
+- BRIEFCASE_GEMINI_API_KEY
+- BRIEFCASE_POSTMARK_SERVER_TOKEN
+- BRIEFCASE_WORKER_DATABASE_URL
+migrate_secrets:
+- BRIEFCASE_MIGRATOR_DATABASE_URL
+images: []

@@ -1,10 +1,11 @@
 # Off by default: nobody needs this folder for the normal setup. Our backends then call each other through the public load
 # balancer, and that traffic also stays inside AWS's network.
 #
-# It is for the practice before a move. Inside our network, and only there, the address of a backend that others call then
-# leads to the internal load balancer. Run it after platform/ was given `internalLoadBalancer: true` and that load balancer
-# exists. `terraform destroy` here switches it off again.
-# Price: 50 cents a month per name. The internal load balancer itself costs about a dollar a day.
+# It is for the practice before a move. Inside our network, and only there, the address of every backend then leads to the
+# internal load balancer, so that practice copies only reach each other. Run it after internal_load_balancer = true in
+# ../2-cluster, and when that load balancer exists. `terraform destroy` here switches it off again.
+# Price: 50 cents for each name, about 11 dollars for 22, once per month that it exists. AWS takes nothing for a name that is
+# deleted within 12 hours. The internal load balancer itself costs about a dollar a day.
 
 terraform {
   required_version = ">= 1.11, < 2.0"
@@ -28,12 +29,6 @@ variable "state_bucket" {
 variable "state_region" {
   type    = string
   default = "ap-south-1"
-}
-
-variable "backends" {
-  description = "Backends that others call, for example [\"accounts\", \"ting\"]. Left out: those that a needs.yaml lists under `calls`"
-  type        = set(string)
-  default     = null
 }
 
 variable "account_id" {
@@ -61,8 +56,6 @@ data "terraform_remote_state" "cluster" {
 
 locals {
   cluster = data.terraform_remote_state.cluster.outputs.for_names
-  called  = var.backends == null ? toset(local.cluster.called) : var.backends
-  names   = { for app in local.called : app => local.cluster.hosts[app] } # a wrong app name stops here
 }
 
 data "aws_lb" "internal" {
@@ -71,7 +64,7 @@ data "aws_lb" "internal" {
 
 # One small zone per backend, not one for the whole domain: that one would hide all our other names inside the network.
 resource "aws_route53_zone" "backend" {
-  for_each = local.names
+  for_each = local.cluster.hosts
   name     = each.value
   comment  = "Inside our network only: ${each.key} through the internal load balancer"
   vpc {
@@ -80,7 +73,7 @@ resource "aws_route53_zone" "backend" {
 }
 
 resource "aws_route53_record" "backend" {
-  for_each = local.names
+  for_each = local.cluster.hosts
   zone_id  = aws_route53_zone.backend[each.key].zone_id
   name     = each.value
   type     = "A"
@@ -92,5 +85,5 @@ resource "aws_route53_record" "backend" {
 }
 
 output "names" {
-  value = local.names
+  value = local.cluster.hosts
 }

@@ -53,7 +53,9 @@ Buckets, the cluster and the database refuse to be deleted by Terraform. An app 
   delete for good, such as Briefcase, asks for `s3:ListBucketVersions` and `s3:DeleteObjectVersion`.
 - **Files with an end** (`delete_after_days`): Extend's uploads after a day, Browser's recordings after 2 days, in the archive after 177. S3 rounds up twice, so 177 days
   and one day as an old version are together never more than the 180 days that Browser promises.
-- **Rights over files** (`s3:...` in `needs.yaml`) only ever count for the app's own buckets. Any other right needs its exact target in `aws_resources`.
+- **Rights over files** (`s3:...` in `needs.yaml`) only ever count for the app's own buckets. Any other right needs its exact target
+  in `aws_resources`. While that is missing, the app gets everything else, Terraform warns, and `terraform output missing_rights` lists it.
+- **Valkey** (Ring) runs as a normal pod. `valkey_on_aws = true` would make a server of AWS's own for it, which costs extra.
 - **The migrate job's secrets:** the app's AWS role is refused reading them, because server and job share that role.
 - **The budget** counts before credits. After credits everything costs 0 today, and the alarm would never ring.
 - **Staging later:** copy `production/` to `staging/`, change the names and the network (`10.31.0.0/16`). Nothing in production moves.

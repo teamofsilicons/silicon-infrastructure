@@ -50,8 +50,8 @@ run "base" {
     error_message = "Valkey only for apps that ask for it."
   }
   assert {
-    condition     = join(" ", output.for_cluster.called_apps) == "accounts" && output.for_cluster.quic_names["stream"] == "quic.stream.teamofsilicons.com"
-    error_message = "What others call and Stream's extra name come from needs.yaml."
+    condition     = output.for_cluster.quic_names["stream"] == "quic.stream.teamofsilicons.com"
+    error_message = "Stream's extra name comes from needs.yaml."
   }
   assert {
     condition     = jsondecode(aws_iam_role_policy.watch.policy).Statement[0].Action == ["cloudwatch:ListMetrics", "cloudwatch:GetMetricData"]
@@ -93,10 +93,10 @@ run "real_apps" {
     apps_dir        = "../../apps"
     bucket_prefix   = "abcdefghij0123456789" # the longest one allowed
     github_subjects = {}
-    aws_resources   = { browser = { "lambda:InvokeFunction" = ["arn:aws:lambda:ap-south-1:000000000000:function:example"] } }
+    aws_resources   = {} # Browser's and Briefcase's functions don't exist yet
   }
   assert {
-    condition     = length(output.for_cluster.roles) >= 18 && length(output.for_cluster.roles) == length(output.for_cluster.practice_roles)
+    condition     = length(output.for_cluster.roles) >= 22 && length(output.for_cluster.roles) == length(output.for_cluster.practice_roles)
     error_message = "Every app gets its two roles."
   }
   assert {
@@ -120,18 +120,46 @@ run "real_apps" {
     condition     = length(distinct(flatten([for names in concat(values(output.buckets), values(output.practice_buckets)) : values(names)]))) == length(flatten([for names in concat(values(output.buckets), values(output.practice_buckets)) : values(names)]))
     error_message = "No two buckets with the same name."
   }
-  expect_failures = [check.every_app_can_be_built]
+  assert {
+    condition     = join(", ", sort(output.missing_rights)) == "briefcase has no lambda:InvokeFunction, browser has no lambda:InvokeFunction"
+    error_message = "Only these two wait for something."
+  }
+  assert {
+    condition     = contains(keys(output.buckets), "browser") && contains(keys(output.buckets), "briefcase") && contains(keys(output.image_stores), "silicon/briefcase")
+    error_message = "Buckets and image stores don't wait for a missing right."
+  }
+  expect_failures = [check.every_app_can_be_built, check.every_right_has_a_target]
 }
 
-run "right_without_a_target_is_refused" {
-  command = plan
+run "right_without_a_target_is_left_out_with_a_warning" {
+  command   = apply
+  state_key = "missing"
   module {
     source = "../../terraform/production/1-base"
   }
   variables {
     aws_resources = {}
   }
-  expect_failures = [output.for_cluster]
+  expect_failures = [check.every_right_has_a_target]
+  assert {
+    condition     = join(", ", output.missing_rights) == "ring has no lambda:InvokeFunction"
+    error_message = "The output says plainly what is missing."
+  }
+  assert {
+    condition     = contains(keys(output.for_cluster.roles), "ring")
+    error_message = "The app gets its role all the same."
+  }
+}
+
+run "target_for_a_right_nobody_asks_for_is_refused" {
+  command = plan
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    aws_resources = { ring = { "lambda:invokefunction" = ["arn:aws:lambda:ap-south-1:000000000000:function:example"] } }
+  }
+  expect_failures = [output.for_cluster, check.every_right_has_a_target]
 }
 
 run "star_in_github_subject_is_refused" {

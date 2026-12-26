@@ -27,8 +27,7 @@ override_data {
         watch_role         = "arn:aws:iam::000000000000:role/silicon-production-watch"
         ready_certificates = { "backend.accounts.teamofsilicons.com" = "arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000" }
         hosts              = { accounts = "backend.accounts.teamofsilicons.com", stream = "backend.stream.teamofsilicons.com" }
-        valkey_apps        = []
-        called_apps        = ["accounts"]
+        valkey_apps        = ["ring"]
         quic_names         = { stream = "quic.stream.teamofsilicons.com" }
       }
     }
@@ -73,12 +72,16 @@ run "cluster" {
     error_message = "The chart gets the load balancer's networks as JSON text."
   }
   assert {
+    condition     = length(output.valkey) == 0
+    error_message = "Ring asks for Valkey, but nothing is ordered from AWS for it."
+  }
+  assert {
     condition     = output.argocd_settings["registry"] == "000000000000.dkr.ecr.ap-south-1.amazonaws.com"
     error_message = "Address of the image store."
   }
   assert {
-    condition     = join(" ", output.for_names.called) == "accounts" && output.for_names.hosts["stream"] == "backend.stream.teamofsilicons.com"
-    error_message = "The names folder learns who is called and all addresses."
+    condition     = length(output.for_names.hosts) == 2 && output.for_names.hosts["stream"] == "backend.stream.teamofsilicons.com"
+    error_message = "The names folder learns all addresses."
   }
 }
 
@@ -92,8 +95,13 @@ run "everything_switched_the_other_way" {
     certificate_zone       = null
     spot                   = false
     internal_load_balancer = true
+    valkey_on_aws          = true
     load_balancer_ready    = true
     database_two_zones     = true
+  }
+  assert {
+    condition     = join(" ", keys(output.valkey)) == "ring"
+    error_message = "With valkey_on_aws, Ring gets one."
   }
   assert {
     condition     = [for r in output.dns_records_for_addresses : "${r.host} ${r.value}" if r.host == "backend.accounts"] == ["backend.accounts example.ap-south-1.elb.amazonaws.com"]

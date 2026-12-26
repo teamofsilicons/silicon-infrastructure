@@ -163,7 +163,7 @@ module "database" {
 
 module "valkey" {
   source      = "../../modules/valkey"
-  for_each    = toset(local.base.valkey_apps)
+  for_each    = var.valkey_on_aws ? toset(local.base.valkey_apps) : []
   name        = "${local.base.name}-${each.key}"
   vpc_id      = local.base.vpc_id
   subnet_ids  = local.base.data_subnet_ids

@@ -48,7 +48,7 @@ output "database" {
 }
 
 output "valkey" {
-  description = "App => address. No secret, because there is no password. Store it as the app's setting"
+  description = "Only with valkey_on_aws. App => address. No secret, because there is no password. Store it as the app's setting"
   value       = { for app, v in module.valkey : app => v.address }
 }
 
@@ -75,6 +75,5 @@ output "for_names" {
     vpc_id        = local.base.vpc_id
     load_balancer = "${local.base.name}-internal"
     hosts         = local.base.hosts
-    called        = local.base.called_apps
   }
 }

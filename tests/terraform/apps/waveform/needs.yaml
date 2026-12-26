@@ -12,7 +12,6 @@ tcp: [7881]
 udp: [3478, 7882]
 certificate: ''
 calls_server: true
-calls: []
 secrets: [DATABASE_URL]
 migrate_secrets: []
 images: []

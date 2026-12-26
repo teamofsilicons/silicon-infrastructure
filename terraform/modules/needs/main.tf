@@ -16,7 +16,7 @@ locals {
   files = { for f in fileset(var.apps_dir, "*/needs.yaml") : dirname(f) => yamldecode(file("${var.apps_dir}/${f}")) }
   raw   = { for folder, n in local.files : folder => n if !contains(var.skip, folder) }
 
-  known_keys = ["name", "group", "host", "postgres", "postgres_users", "files", "aws", "valkey", "other", "tcp", "udp", "certificate", "calls_server", "calls", "secrets", "migrate_secrets", "images"]
+  known_keys = ["name", "group", "host", "postgres", "postgres_users", "files", "aws", "valkey", "other", "tcp", "udp", "certificate", "calls_server", "secrets", "migrate_secrets", "images"]
 
   # The same shape for every app, whatever its file leaves out.
   apps = {
@@ -34,9 +34,7 @@ locals {
       postgres = try(n.postgres, false) == true
       # One more name that only the certificate helper of this app may ask a certificate for (Stream's QUIC address).
       certificate = try(coalesce(n.certificate, ""), "")
-      # Other backends of ours that this one calls.
-      calls  = distinct(try(coalesce(n.calls, []), []))
-      images = distinct(try(coalesce(n.images, []), []))
+      images      = distinct(try(coalesce(n.images, []), []))
       # Secrets only the migrate job may see. The server uses the same role, so the role refuses them.
       only_migrate = sort(setsubtract(try(coalesce(n.migrate_secrets, []), []), try(coalesce(n.secrets, []), [])))
       database     = replace(folder, "-", "_")
@@ -64,7 +62,6 @@ locals {
     [for folder, n in local.raw : "${folder}: this name is taken by a part of the cluster" if contains(local.reserved, folder) || startswith(folder, "kube-") || endswith(folder, "-practice") || endswith(folder, "-watch")],
     flatten([for folder, n in local.raw : [for k in setsubtract(keys(n), local.known_keys) : "${folder}: unknown line `${k}`"]]),
     [for app, n in local.apps : "${app}: `host` is missing or not a plain host name" if !can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", n.host))],
-    flatten([for app, n in local.apps : [for c in n.calls : "${app}: calls `${c}`, but there is no such app" if !contains(keys(local.files), c)]]),
     # "a" with bucket "b-c" and "a-b" with bucket "c" would get the same name.
     [for name in distinct(local.bucket_names) : "two apps would get the same bucket `${name}`" if length([for b in local.bucket_names : b if b == name]) > 1],
     [for app, n in local.apps : "${app}: asks for a right over files (s3), but has no bucket" if length(n.files) == 0 && anytrue([for a in n.aws : startswith(a, "s3:")])],

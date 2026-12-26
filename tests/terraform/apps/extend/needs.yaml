@@ -12,7 +12,6 @@ tcp: []
 udp: []
 certificate: ''
 calls_server: false
-calls: [accounts]
 secrets: [EXTEND_APP_SECRET]
 migrate_secrets: []
 images: []

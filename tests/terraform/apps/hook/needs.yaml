@@ -12,7 +12,6 @@ tcp: []
 udp: []
 certificate: ''
 calls_server: false
-calls: [accounts]
 secrets: [HOOK_API_DATABASE_URL, HOOK_WORKER_DATABASE_URL, HOOK_ACCOUNTS_APP_SECRET]
 migrate_secrets: [HOOK_MIGRATOR_DATABASE_URL]
 images: []
