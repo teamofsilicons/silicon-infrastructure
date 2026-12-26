@@ -9,7 +9,7 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/1-base` | Network, image stores, file buckets, one AWS role per app, GitHub's sign-in, certificates, budget alarm | cents |
 | `production/2-cluster` | Kubernetes, Postgres, roles of the helper programs, logs, alarms | every month |
 | `production/3-names` | Off. Names that only work inside our network, for the practice before a move | 50 cents a name |
-| `production/4-checker` | Off. A private way to the server that checks Linux packages for Apps, which stays in its old region for now | 9 cents a GB |
+| `production/4-checker` | The private way to the old package checker in another region. Not used any more since `9-checker` runs, goes away soon | nothing |
 | `production/5-functions` | Off. Two small programs that AWS runs only when asked: previews for Briefcase, smaller videos for Browser | cents |
 | `production/6-sign-ins` | Off. Tables where 13 of our websites at Vercel remember who is signed in | cents |
 | `production/7-helper` | Off. A small server in the old region that reads the old databases on RDS. Only for the days of the move | less than 1 cent an hour |

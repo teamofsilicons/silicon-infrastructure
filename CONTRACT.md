@@ -19,7 +19,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 | `terraform/production/1-base` | Network, image store, buckets, roles, GitHub sign-in, certificates. Costs nothing or cents when idle |
 | `terraform/production/2-cluster` | Everything with a monthly price: cluster, servers, database, load balancer settings, alarms |
 | `terraform/production/3-names` | Private names inside our network. Off; only for the practice before a move |
-| `terraform/production/4-checker` | Private way to Apps' package checker in another region. Off |
+| `terraform/production/4-checker` | Private way to Apps' old package checker in another region. Not used any more, goes away soon |
 | `terraform/production/5-functions` | The functions that Briefcase and Browser call. Off |
 | `terraform/production/6-sign-ins` | Tables with the sign-ins of our websites at Vercel. Off |
 | `terraform/production/7-helper` | A small server in the old region that reads the old databases, only for the days of the move. Off |
