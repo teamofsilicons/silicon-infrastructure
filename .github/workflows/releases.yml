@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["argocd/**", "chart/**", "deploys/*.py", "move/send-files.sh", "sample-app/**", "scripts/pod_values.py", "tests/argocd/**", ".github/workflows/releases.yml"]
+    paths: ["argocd/**", "chart/**", "deploys/*.py", "move/send-files.sh", "move/fetch.py", "move/pod.sh", "move/relay.py", "sample-app/**", "scripts/pod_values.py", "tests/argocd/**", ".github/workflows/releases.yml"]
 
 permissions: {}
 
