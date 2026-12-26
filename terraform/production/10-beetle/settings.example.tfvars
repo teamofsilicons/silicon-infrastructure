@@ -4,4 +4,4 @@
 account_id   = "000000000000"
 state_bucket = "example-terraform-state"
 image        = "ami-00000000000000000"
-disk_gb      = 100
+disk_gb      = 200

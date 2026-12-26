@@ -29,15 +29,39 @@ variables {
   disk_gb      = 100
 }
 
+run "at_first_nothing_gets_out" {
+  command = plan
+  module {
+    source = "../../terraform/production/10-beetle"
+  }
+  assert {
+    condition     = length(aws_vpc_security_group_egress_rule.internet) == 0 && length(aws_vpc_security_group_ingress_rule.ssh) == 0
+    error_message = "The image starts everything by itself: until somebody opens the way, nothing gets out. And nobody has SSH who isn't named."
+  }
+}
+
 run "beetle" {
   command = apply
   module {
     source = "../../terraform/production/10-beetle"
   }
+  variables {
+    way_out  = true
+    ssh_from = ["192.0.2.7/32"]
+    type     = "m6a.large"
+  }
+  assert {
+    condition     = [for r in aws_vpc_security_group_ingress_rule.ssh : [r.cidr_ipv4, r.from_port, r.to_port]] == [["192.0.2.7/32", 22, 22]]
+    error_message = "SSH only from the named address."
+  }
+  assert {
+    condition     = length(aws_instance.server.credit_specification) == 0 || !startswith(aws_instance.server.instance_type, "m")
+    error_message = "Only t types know saved processor time."
+  }
 
   assert {
     condition     = { for k, r in aws_vpc_security_group_ingress_rule.web : k => [r.from_port, r.to_port, r.ip_protocol] } == { http = [80, 80, "tcp"], https = [443, 443, "tcp"] }
-    error_message = "Only the web gets in: no SSH."
+    error_message = "Only the web gets in from everywhere."
   }
   assert { # the first and the last number of each range
     condition = alltrue([
@@ -85,4 +109,15 @@ run "refuses_arm" {
     type = "t4g.large"
   }
   expect_failures = [var.type]
+}
+
+run "refuses_ssh_from_everywhere" {
+  command = plan
+  module {
+    source = "../../terraform/production/10-beetle"
+  }
+  variables {
+    ssh_from = ["0.0.0.0/0"]
+  }
+  expect_failures = [var.ssh_from]
 }

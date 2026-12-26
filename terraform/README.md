@@ -15,7 +15,7 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/7-helper` | Off. A small server in the old region that reads the old databases on RDS. Only for the days of the move | less than 1 cent an hour |
 | `production/8-small-server` | One small server for older programs of ours outside the cluster, on the shared Postgres | about $13 a month |
 | `production/9-checker` | The server that checks Linux packages for Apps, locked away in a network of its own. It takes the place of `4-checker` | about $15 a month |
-| `production/10-beetle` | Beetle's server, made from an image of its old one. Users' AIs run programs on it, so it can't reach our private network | about $78 a month with 100 GB, $49 with an AMD processor |
+| `production/10-beetle` | Beetle's server, made from an image of its old one. Users' AIs run programs on it, so it can't reach our private network | about $62 a month with 200 GB and `m6a.large` |
 | `modules/` | The building blocks of the folders above | |
 
 The servers themselves and the load balancers are not here. The cluster makes them, after the settings in `platform/`.

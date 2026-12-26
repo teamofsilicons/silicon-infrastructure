@@ -1,13 +1,16 @@
 # Beetle's server, made from an image of the one it had before. It lies in the cluster's network, so its calls to our apps stay inside AWS.
 #
 # Its users' AIs run programs on it. Beetle puts a wall around each user, and this folder one around the whole server:
-#   - In: only the web, on 80 and 443. No SSH: people come in with AWS Session Manager, and `ssh` and `rsync` can go through that too.
-#   - Out: the whole internet, but nothing in our own networks. So it reaches our apps by their public entrance like everybody else, and it can't even try the
-#     database, a pod or another server. Those don't let it in either.
+#   - In: only the web, on 80 and 443. People come in with AWS Session Manager; `ssh` and `rsync` can go through that too. While it moves: `ssh_from`.
+#   - Out: first nothing (`way_out`), then the whole internet, but nothing in our own networks. So it reaches our apps by their public entrance like
+#     everybody else, and it can't even try the database, a pod or another server. Those don't let it in either.
 #   - Its role is for Session Manager only: no secret, no file, nothing of the cluster.
 #
-# The image must not start anything by itself, because the old server may still run: its manager sees to that before the image is made.
-# This folder only adds things, and nothing in another folder. Price in Mumbai with 100 GB: about 78 dollars a month with t3, 49 with t3a, copies apart.
+# Why nothing out at first: the image starts all its programs by itself, with the same sign-ins as the old server, which may still run. Session Manager
+# needs a way out too, so until then only `ssh_from` leads in.
+#
+# This folder only adds things, and nothing in another folder. Price in Mumbai with 200 GB: about 62 dollars a month with m6a.large, 87 with t3.large, where
+# processor time beyond 30 percent costs extra. Copies and traffic apart.
 
 terraform {
   required_version = ">= 1.11, < 2.0"
@@ -64,9 +67,25 @@ variable "type" {
 }
 
 variable "more_processor" {
-  description = "On: always fast, and AWS charges what goes beyond the saved time, 5 cents an hour for each processor. Changing it stops nothing"
+  description = "Only for t3 and t3a. On: always fast, and AWS charges what goes beyond the saved time, 5 cents an hour for each processor. Changing it stops nothing"
   type        = bool
   default     = false
+}
+
+variable "way_out" {
+  description = "Off until the old server has stopped for good, or its manager has switched the programs off that may not run twice"
+  type        = bool
+  default     = false
+}
+
+variable "ssh_from" {
+  description = "Single addresses that may use SSH while it moves. Afterwards empty again. The real ones belong only into the ignored settings file"
+  type        = set(string)
+  default     = []
+  validation {
+    condition     = alltrue([for a in var.ssh_from : can(regex("/32$", a)) && can(cidrhost(a, 0))])
+    error_message = "Single addresses only, like 192.0.2.7/32."
+  }
 }
 
 variable "copies" {
@@ -122,7 +141,7 @@ data "aws_subnets" "near_the_database" {
 
 resource "aws_security_group" "server" {
   name        = local.name
-  description = "Beetle: only the web gets in, only the internet gets out"
+  description = "Beetle: the web gets in, nothing gets into our own networks"
   vpc_id      = local.base.vpc_id
   tags        = { Name = local.name } # never the tag silicon/servers: with it the cluster would give this firewall to its own servers
 
@@ -144,8 +163,18 @@ resource "aws_vpc_security_group_ingress_rule" "web" {
   to_port           = each.value
 }
 
+resource "aws_vpc_security_group_ingress_rule" "ssh" {
+  for_each          = var.ssh_from
+  security_group_id = aws_security_group.server.id
+  description       = "SSH, only while it moves"
+  cidr_ipv4         = each.value
+  ip_protocol       = "tcp"
+  from_port         = 22
+  to_port           = 22
+}
+
 resource "aws_vpc_security_group_egress_rule" "internet" {
-  for_each          = toset(local.internet)
+  for_each          = var.way_out ? toset(local.internet) : toset([])
   security_group_id = aws_security_group.server.id
   description       = "Out to the internet, not into our own networks"
   cidr_ipv4         = each.value
@@ -185,8 +214,11 @@ resource "aws_instance" "server" {
   ebs_optimized           = true
   disable_api_termination = true
 
-  credit_specification {
-    cpu_credits = var.more_processor ? "unlimited" : "standard"
+  dynamic "credit_specification" { # the other types always have all of their processor time
+    for_each = startswith(var.type, "t") ? [1] : []
+    content {
+      cpu_credits = var.more_processor ? "unlimited" : "standard"
+    }
   }
 
   metadata_options {
@@ -201,21 +233,15 @@ resource "aws_instance" "server" {
     delete_on_termination = false # people's data
   }
 
-  # AWS needs a few seconds to spread a new role. Session Manager's program asks once at the start and then sleeps for up to an hour, so it starts again here.
-  user_data = <<-EOT
-    #!/bin/bash
-    for i in 1 2 3 4 5 6; do sleep 30; snap restart amazon-ssm-agent; done
-  EOT
-
   tags        = { Name = local.name }
   volume_tags = { Name = local.name, project = "silicon-pods", "silicon-environment" = "production" }
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes  = [ami, subnet_id, user_data] # nothing may replace it: the data is on its disk
+    ignore_changes  = [ami, subnet_id] # nothing may replace it: the data is on its disk
   }
 
-  depends_on = [aws_iam_role_policy_attachment.session_manager, aws_vpc_security_group_egress_rule.internet]
+  depends_on = [aws_iam_role_policy_attachment.session_manager]
 }
 
 resource "aws_eip" "server" {
