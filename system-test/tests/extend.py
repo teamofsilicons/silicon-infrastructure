@@ -160,6 +160,29 @@ def asks(w):
     ws.close(); p.close()
 
 
+@test("A Silicon asks for a phone to be woken: its Carbon hears of it in Ting, and the Silicon hears both answers", needs=["ting"])
+def wake(w):
+    ada, scout = w.carbon("ada"), w.silicon("scout")
+    # A phone for each answer: whoever was declined may ask again for the same phone only after five minutes.
+    phones = {"woken": new_phone(ada, scout), "declined": new_phone(ada, scout)}
+    until("Extend may notify ada", lambda: ada.app(APP).get("/api/v2/ting-registration")["data"]["status"] == "on", 20)
+    hears = {x: base.module("tests", "ting").listen(w, x) for x in (ada, scout)}
+
+    def hear(who, kind, wake_id):
+        about = lambda m: isinstance(m, dict) and any(t["type"] == kind and t["data"]["wake_id"] == wake_id for t in m.get("tings", []))
+        hears[who].wait(about, 40, f"the ting {kind}")
+
+    for (answer, (device, credential)), kind in zip(phones.items(), ("extend.deviceWoken", "extend.deviceWakeDeclined")):
+        p = Phone(credential)
+        ready(w, ada, device)
+        ask = scout.app(APP).post(f"/api/v2/devices/{device}/wake-requests", {"type": "wake_request", "data": {"reason": "An OTP please " + secrets.token_hex(3)}}, expect=201, key=True)["data"]
+        hear(ada, "extend.deviceWakeRequested", ask["wake_id"])
+        ada.app(APP).post(f"/api/v2/devices/{device}/wake-requests/answer", {"type": "wake_answer", "data": {"answer": answer}}, key=True)
+        hear(scout, kind, ask["wake_id"])
+        p.close()
+    [h.close() for h in hears.values()]
+
+
 @test("The copy that holds the phone is stopped during a command: the answer still comes, and the session goes on at the other copy", last=True)
 def copy_stops(w):
     from st import stack
