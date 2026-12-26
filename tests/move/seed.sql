@@ -27,3 +27,4 @@ create view everyone as select id, name from people;
 grant usage on schema public to app_worker; grant select, delete on orders to app_worker; grant update (cents) on orders to app_api; grant usage on sequence people_id_seq to app_api;
 alter default privileges in schema public grant select on tables to app_api;
 grant select on people to app_migrator; -- the owner in the new database, who needs no such right there
+create table feed (n xid8 default pg_current_xact_id(), what text); insert into feed (what) values ('x');

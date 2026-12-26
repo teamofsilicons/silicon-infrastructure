@@ -46,6 +46,7 @@ take() {
   [ -s "$d/content.part" ] || stop "the old database has no tables. Is the address right?"
   mv "$d/content.part" "$d/old.content" # exists only when everything before it worked
   [ "${PRACTICE:-}" = yes ] || still
+  server_numbers "$OLD_URL" > "$d/server-numbers.txt"; [ ! -s "$d/server-numbers.txt" ] || { echo "ASK THE APP'S MANAGER: these use numbers of the old server, and a new server counts from the beginning:"; sed 's/^/  /' "$d/server-numbers.txt"; }
   echo "Taken: $(wc -l < "$d/old.content" | tr -d ' ') tables, $(awk -F'\t' '{s+=$2} END{print s+0}' "$d/old.content") rows, $(du -sh "$d/dump" | cut -f1 | tr -d ' ') packed, $((SECONDS-began)) seconds."
 }
 

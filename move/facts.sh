@@ -55,6 +55,15 @@ SQL
 # Users that row rules name. They must exist in the new database, or the rules can't be made.
 rule_users() { sql -d "$1" -c "select distinct r from pg_policies, unnest(roles) r where r <> 'public' order by 1"; }
 
+# Columns and code that use numbers of the old server itself (transaction numbers, log positions). A copy keeps the values, but the new server
+# counts from the beginning again, so "everything after number N" can go wrong.
+server_numbers() {
+  sql -d "$1" -c "select format('column %s.%s', a.attrelid::regclass, a.attname) from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r','p') and a.attnum > 0 and not a.attisdropped and $(ours n.nspname) and a.atttypid in ('xid'::regtype, 'xid8'::regtype, 'pg_lsn'::regtype, 'pg_snapshot'::regtype, 'txid_snapshot'::regtype)
+    union all select 'default of ' || d.adrelid::regclass::text from pg_attrdef d where pg_get_expr(d.adbin, d.adrelid) ~ 'txid_|pg_current_(xact|snapshot|wal)'
+    union all select 'function ' || p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where $(ours n.nspname) and p.prosrc ~ 'txid_|pg_current_(xact|snapshot|wal)'"
+}
+
 # Rows written since the server's numbers began. When this changes after the copy, somebody has written to the old database.
 writes() { sql -d "$1" -c "select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) from pg_stat_user_tables"; }
 

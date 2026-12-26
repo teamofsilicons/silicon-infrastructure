@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-26. For the person or program that does the copy. Tested by `tests/move/run.sh`; not yet tried on RDS itself.
 
-It needs `bash`, and `psql`, `pg_dump` and `pg_restore` that are not older than either database. The image `postgres:17` has all of it. It needs only
+It needs `bash`, and `psql`, `pg_dump` and `pg_restore` that are not older than either database. The image `postgres:18` has all of it. It needs only
 two addresses, so it can run anywhere that reaches both. Best: a small pod or server in the new network, with a tunnel to the old server
 (Session Manager port forwarding). Then nothing is stored on the old server, and people's data stays inside AWS.
 
