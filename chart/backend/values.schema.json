@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Input of the backend chart. A typing mistake is an error.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["app", "environment", "host", "image", "server"],
+  "definitions": {
+    "command": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "text": {"type": "string", "minLength": 1},
+    "name": {"type": "string", "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$", "maxLength": 30},
+    "setting": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+    "settingList": {"type": "array", "items": {"$ref": "#/definitions/setting"}},
+    "secretMap": {"type": "object", "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$"}, "additionalProperties": {"$ref": "#/definitions/setting"}},
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "digest"],
+      "properties": {"repository": {"$ref": "#/definitions/text"}, "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}}
+    },
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "memory", "memory_limit", "tmp"],
+      "properties": {
+        "cpu": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)$"},
+        "memory": {"type": "string", "pattern": "^[0-9]+(Ki|Mi|Gi)$"},
+        "memory_limit": {"type": "string", "pattern": "^[0-9]+(Ki|Mi|Gi)$"},
+        "tmp": {"type": "string", "pattern": "^[0-9]+(Ki|Mi|Gi)$"}
+      }
+    },
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max", "cpu_percent"],
+      "properties": {
+        "min": {"type": "integer", "minimum": 1},
+        "max": {"type": "integer", "minimum": 1},
+        "cpu_percent": {"type": "integer", "minimum": 10, "maximum": 95}
+      }
+    },
+    "ports": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"tcp": {"type": "array", "items": {"$ref": "#/definitions/port"}}, "udp": {"type": "array", "items": {"$ref": "#/definitions/port"}}}
+    }
+  },
+  "properties": {
+    "global": {"type": "object"},
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registry": {"type": "string"},
+        "bucketPrefix": {"type": "string"},
+        "bucketNames": {"type": "object", "additionalProperties": {"type": "string"}},
+        "loadBalancerCidrs": {"type": "array", "items": {"type": "string", "pattern": "^[0-9.]+/[0-9]+$"}},
+        "dataCidrs": {"type": "array", "items": {"type": "string", "pattern": "^[0-9.]+/[0-9]+$"}},
+        "s3Cidrs": {"type": "array", "items": {"type": "string", "pattern": "^[0-9.]+/[0-9]+$"}},
+        "loadBalancers": {"type": "array", "uniqueItems": true, "items": {"enum": ["public", "internal"]}},
+        "s3Port": {"$ref": "#/definitions/port"},
+        "cpuRequest": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)$"},
+        "scaleAtCpu": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)$"},
+        "deadServerSeconds": {"type": "integer", "minimum": 0, "maximum": 300},
+        "certificateIssuer": {"$ref": "#/definitions/text"},
+        "watch": {"type": "object"}
+      }
+    },
+    "installer": {"enum": ["argocd", "helm"]},
+    "app": {"$ref": "#/definitions/name"},
+    "environment": {"enum": ["staging", "production"]},
+    "group": {"enum": ["core", "app"]},
+    "commit": {"type": "string"},
+    "host": {"$ref": "#/definitions/text"},
+    "image": {"$ref": "#/definitions/image"},
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": {
+        "command": {"$ref": "#/definitions/command", "minItems": 1},
+        "size": {"$ref": "#/definitions/size"},
+        "scale": {"$ref": "#/definitions/scale"},
+        "secrets": {"$ref": "#/definitions/secretMap"},
+        "ports": {"$ref": "#/definitions/ports"},
+        "callsServer": {"type": "boolean"}
+      }
+    },
+    "migrate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {"$ref": "#/definitions/command"},
+        "maxMinutes": {"type": "integer", "minimum": 1, "maximum": 15},
+        "retries": {"type": "integer", "minimum": 0, "maximum": 5}
+      }
+    },
+    "workers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "command", "size", "scale", "health", "reachable", "internet", "secrets"],
+        "properties": {
+          "name": {"$ref": "#/definitions/name"},
+          "command": {"$ref": "#/definitions/command"},
+          "size": {"$ref": "#/definitions/size"},
+          "scale": {"$ref": "#/definitions/scale"},
+          "health": {"type": "boolean"},
+          "reachable": {"type": "boolean"},
+          "internet": {"type": "boolean"},
+          "secrets": {"$ref": "#/definitions/secretMap"},
+          "image": {"$ref": "#/definitions/image"},
+          "ports": {"$ref": "#/definitions/ports"},
+          "callsServer": {"type": "boolean"}
+        }
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "command", "schedule", "max_minutes", "size"],
+        "properties": {
+          "name": {"$ref": "#/definitions/name"},
+          "command": {"$ref": "#/definitions/command"},
+          "schedule": {"$ref": "#/definitions/text"},
+          "max_minutes": {"type": "integer", "minimum": 1},
+          "size": {"$ref": "#/definitions/size"},
+          "suspend": {"type": "boolean"}
+        }
+      }
+    },
+    "settings": {"type": "object", "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$"}, "additionalProperties": {"type": "string"}},
+    "buckets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "env"],
+        "properties": {"name": {"$ref": "#/definitions/name"}, "env": {"$ref": "#/definitions/setting"}}
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {"enum": ["external", "existing"]},
+        "store": {"$ref": "#/definitions/text"},
+        "refreshInterval": {"type": "string"},
+        "version": {"type": "string"},
+        "shared": {"$ref": "#/definitions/settingList"},
+        "migrate": {"$ref": "#/definitions/settingList"},
+        "existingName": {"type": "string"},
+        "existingMigrateName": {"type": "string"},
+        "path": {"type": "string"}
+      }
+    },
+    "privateAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"postgres": {"type": "boolean"}, "valkey": {"type": "boolean"}, "otherPorts": {"type": "array", "items": {"$ref": "#/definitions/port"}}}
+    },
+    "stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"waitSeconds": {"type": "integer", "minimum": 1, "maximum": 300}, "seconds": {"type": "integer", "minimum": 5, "maximum": 3600}}
+    },
+    "maxRequestSeconds": {"type": "integer", "minimum": 1, "maximum": 3600},
+    "progressDeadlineSeconds": {"type": "integer", "minimum": 10},
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"annotations": {"type": "object", "additionalProperties": {"type": "string"}}}
+    },
+    "practice": {"type": "boolean"},
+    "cpuRequest": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)?$"},
+    "peers": {"$ref": "#/definitions/ports"},
+    "certificate": {"type": "string"},
+    "publicPorts": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}, "loadBalancerClass": {"type": "string"}}}
+  }
+}

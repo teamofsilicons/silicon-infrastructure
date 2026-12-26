@@ -1,0 +1,27 @@
+# The same app as a practice copy: nothing real may be in reach. Workers, jobs and public addresses must be gone.
+app: every-thing
+practice: true
+environment: production
+group: core
+host: backend.every.example.com
+commit: "1111111111111111111111111111111111111111"
+image: { repository: silicon/every-thing, digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111" }
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  bucketNames: { old-photos: a-bucket-from-before }
+  loadBalancerCidrs: ["10.0.0.0/20"]
+  dataCidrs: ["10.0.64.0/20"]
+  s3Cidrs: ["203.0.113.0/24"]
+server: { command: ["/server", "serve"], secrets: { DATABASE_URL: DATABASE_URL }, ports: { tcp: [], udp: [8781] } }
+migrate: { command: ["/server", "migrate"] }
+workers:
+  - { name: sender, command: ["/sender"], health: false, reachable: true, internet: true, secrets: { DATABASE_URL: DATABASE_URL },
+      size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi }, scale: { min: 1, max: 1, cpu_percent: 70 } }
+jobs:
+  - { name: letters, command: ["/server", "letters"], schedule: "0 8 * * *", max_minutes: 4, size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi } }
+settings: { TING_KEY: stand-in }
+buckets: [{ name: old-photos, env: PHOTOS_BUCKET }]
+secrets: { path: /silicon/practice/every-thing, shared: [DATABASE_URL] }
+privateAccess: { postgres: true, valkey: true, otherPorts: [9440] }
+publicPorts: { enabled: true }

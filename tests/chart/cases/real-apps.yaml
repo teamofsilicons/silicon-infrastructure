@@ -1,0 +1,92 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: apps
+environment: production
+group: core
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.apps.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/apps
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 256Mi
+    memory_limit: 1Gi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    APPS_ACCOUNTS_APP_SECRET: APPS_ACCOUNTS_APP_SECRET
+    APPS_ACCOUNTS_SERVICE_TOKEN: APPS_ACCOUNTS_SERVICE_TOKEN
+    APPS_RUNNER_TOKEN: APPS_RUNNER_TOKEN
+    APPS_SIGNING_KEYS: APPS_SIGNING_KEYS
+    DATABASE_URL: DATABASE_URL
+    SILICON_APPS_PAGES_KEY: SILICON_APPS_PAGES_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  APPS_ALLOWED_ORIGINS: example
+  APPS_BIND: example
+  APPS_DATABASE_CONNECTIONS: example
+  APPS_FRIENDLINESS_REVIEWERS: example
+  APPS_HISTORICAL_APP_IDS: example
+  APPS_IMPORT_ACCOUNTS: example
+  APPS_MAIL_URL: example
+  APPS_RATE_LIMIT_READS_PER_MINUTE: example
+  APPS_RATE_LIMIT_STREAMS: example
+  APPS_RATE_LIMIT_WRITES_PER_MINUTE: example
+  APPS_REVOKED_SIGNING_KEYS: example
+  APPS_RUNNER_TARGETS: example
+  APPS_RUNNER_URL: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_APPS_BACKEND_URL: example
+  SILICON_APPS_URL: example
+  SILICON_ORGANIZATIONS_BACKEND_URL: example
+  SILICON_TING_BACKEND_URL: example
+buckets:
+- name: files
+  env: APPS_FILES_BUCKET
+secrets:
+  path: /silicon/production/apps
+  version: '1'
+  shared:
+  - APPS_ACCOUNTS_APP_SECRET
+  - APPS_ACCOUNTS_SERVICE_TOKEN
+  - APPS_RUNNER_TOKEN
+  - APPS_SIGNING_KEYS
+  - DATABASE_URL
+  - SILICON_APPS_PAGES_KEY
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 180
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

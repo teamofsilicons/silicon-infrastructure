@@ -1,5 +1,7 @@
 # What it costs each month
 
+> **Out of date.** This was written for two clusters and NAT gateways. Now there is one cluster and no NAT gateway. The AWS manager calculates the new price in `AWS-OPTIMIZATION.md`, and this page follows.
+
 Last updated: 2026-12-26. AWS list prices in US dollars for `us-east-1` (N. Virginia), without tax and without discounts.
 
 **About $830 a month for both environments: about $530 for production and $300 for staging.** This is an estimate for the smallest setup that I would call safe.

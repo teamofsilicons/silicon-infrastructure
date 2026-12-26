@@ -1,0 +1,18 @@
+# Made up for the tests. The real ones are in apps/.
+name: hook
+group: app
+host: backend.hook.teamofsilicons.com
+postgres: true
+postgres_users: [api, worker, migrator]
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+calls: [accounts]
+secrets: [HOOK_API_DATABASE_URL, HOOK_WORKER_DATABASE_URL, HOOK_ACCOUNTS_APP_SECRET]
+migrate_secrets: [HOOK_MIGRATOR_DATABASE_URL]
+images: []

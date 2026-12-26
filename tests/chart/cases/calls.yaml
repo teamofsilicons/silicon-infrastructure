@@ -1,0 +1,13 @@
+# A program for live calls on servers of its own, with ports open on the server itself (Ring's LiveKit).
+app: calls
+environment: production
+group: app
+host: backend.calls.example.com
+commit: "4444444444444444444444444444444444444444"
+image: { repository: silicon/calls, digest: "sha256:4444444444444444444444444444444444444444444444444444444444444444" }
+platform: { registry: registry.example.com, loadBalancerCidrs: ["10.0.0.0/20"] }
+server: { command: ["/server", "serve"] }
+workers:
+  - { name: livekit, command: ["/livekit-server"], health: false, reachable: false, internet: true, secrets: {}, callsServer: true,
+      ports: { tcp: [7881], udp: [3478, 7882, 7883] }, image: { repository: silicon/calls-livekit, digest: "sha256:5555555555555555555555555555555555555555555555555555555555555555" },
+      size: { cpu: "1", memory: 512Mi, memory_limit: 2Gi, tmp: 64Mi }, scale: { min: 1, max: 2, cpu_percent: 70 } }

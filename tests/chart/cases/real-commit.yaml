@@ -1,0 +1,102 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: commit
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.commit.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/commit
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    COMMIT_ACCOUNTS_WEBHOOK_SECRET: COMMIT_ACCOUNTS_WEBHOOK_SECRET
+    COMMIT_API_DATABASE_URL: COMMIT_API_DATABASE_URL
+    COMMIT_APP_SECRET: COMMIT_APP_SECRET
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /server
+  - worker
+  health: true
+  reachable: false
+  internet: true
+  size:
+    cpu: 50m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 3
+    cpu_percent: 70
+  secrets:
+    COMMIT_DATABASE_URL: COMMIT_WORKER_DATABASE_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  COMMIT_API_DATABASE_ROLE: example
+  COMMIT_DATABASE_CA_PEM: example
+  COMMIT_DATABASE_MAX_CONNECTIONS: example
+  COMMIT_ENVIRONMENT: example
+  COMMIT_LOG: example
+  COMMIT_PROOF_ISSUERS: example
+  COMMIT_SCHEMA_OWNER: example
+  COMMIT_WORKER_DATABASE_ROLE: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_COMMIT_BACKEND_URL: example
+  SILICON_CONTACTS_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_BACKEND_URL: example
+buckets: []
+secrets:
+  path: /silicon/production/commit
+  version: '1'
+  shared:
+  - COMMIT_ACCOUNTS_WEBHOOK_SECRET
+  - COMMIT_API_DATABASE_URL
+  - COMMIT_APP_SECRET
+  - COMMIT_WORKER_DATABASE_URL
+  migrate:
+  - COMMIT_MIGRATOR_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 15
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

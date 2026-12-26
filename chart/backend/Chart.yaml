@@ -1,0 +1,7 @@
+apiVersion: v2
+name: backend
+description: The one chart for every Silicon backend. The input is made by scripts/pod_values.py.
+type: application
+version: 0.1.0
+# The pause before stopping (preStop "sleep") is a stable part of Kubernetes since 1.34.
+kubeVersion: ">=1.34.0-0"

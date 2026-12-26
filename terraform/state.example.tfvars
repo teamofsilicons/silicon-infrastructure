@@ -1,0 +1,3 @@
+# Where Terraform keeps its notes (the state). Copy to state.tfvars, which Git ignores.
+bucket = "example-terraform-state"
+region = "us-east-1"

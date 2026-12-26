@@ -2,38 +2,34 @@
 
 Last updated: 2026-12-26
 
-Most backends answer a request and forget it. These do not. "To test" means: not proven yet, so it is one of the first tests in staging.
+Most backends answer a request and forget it. These do not. "To test" means: not proven yet, so it is tried on the new cluster before anybody uses it.
 
 ## Ring: live calls
 
 Ring has three programs: the server (sign-in, call list, notifications), LiveKit (carries sound and picture, over UDP), and the media program (the voices of
 silicons, recordings, transcripts).
 
-| Way | Good | Bad |
-|---|---|---|
-| **A. Server in pods, LiveKit and the media program on one small server of their own** | Works the way calls work today. No tricks with UDP | One server that we still update by hand, at a quiet moment |
-| B. Everything in Kubernetes | One way for all | LiveKit needs the server's own network, one LiveKit per server, public servers, Valkey, and up to 5 hours to stop. Our servers are private, which LiveKit says it doesn't support |
-| C. LiveKit's own cloud | Nothing to look after | Calls go through another company, with its own price. Not looked into |
-
-**Recommendation: A.** The part that people sign in to and that needs no downtime becomes normal pods. The call part stays simple. A call always lives on one
-LiveKit server, also with B, so B would not save a running call when its server breaks. When one server is no longer enough, add a second one plus Valkey.
-What A needs: records in Postgres, recordings in S3, and nothing kept on the media server, so that it can be built again from a file at any time.
+**Decided:** the server and the media program are normal pods. LiveKit runs in the same cluster on a **small separate group of servers for calls**.
+- Only these servers have ports open to the internet: 7882-7892/udp, 3478/udp and 7881/tcp. No other app and no database runs on them, and they can't reach the database.
+- One LiveKit per server, never on a cheap Spot server, which AWS may take back with two minutes' notice.
+- **LiveKit's own Valkey**, apart from everybody else's. It must not be emptied or restarted while calls run.
+- A call lives on one LiveKit. When its server breaks, the call breaks and people call again. Several servers help with more calls, not with this.
+- **Stopping:** LiveKit lets running calls end before it stops. AWS replaces servers after at most 21 days with Auto Mode, so this has to be tried.
+**To test:** a real call through such a server, and an update during a call.
 
 ## Stream: live rooms
 
-Stream's manager has a plan in which any copy can take any connection and passes it on to the copy where the room lives. That fits Kubernetes.
+Any copy can take any connection and passes it on to the copy where the room lives.
 
-- **WebSocket and HTTP** go through the shared load balancer, like every other app.
-- **QUIC (UDP)** needs a second load balancer, a Network Load Balancer, only for Stream. It sends all packets of one connection to the same copy. It
-  forgets a connection after 120 silent seconds, and that can't be changed; Stream sends a sign of life every 10 seconds, so this fits.
-- When a phone changes from Wi-Fi to mobile, its connection may arrive at another copy. Then it has to connect again.
-- **Certificate:** with QUIC the program itself does the encryption, so it needs the certificate in the pod. AWS can hand out a certificate for this, and
-  it has to be put in place again at every renewal. This is the one extra piece to look after.
-- **Stopping:** rooms move to another copy and people reconnect within seconds, so 30 seconds are enough. No hours of waiting.
-
-**Recommendation:** first WebSocket and HTTP in pods. The new relay's UDP part stays on one small server of its own, next to Ring's, until the way with the second
-load balancer has passed a test in staging. Then it moves in too, and the small server goes away.
-**To test:** a UDP load balancer made by EKS Auto Mode (AWS's page shows only TCP examples), and the QUIC certificate.
+- **WebSocket and HTTP** go through the shared load balancer, like every other app: `backend.stream.teamofsilicons.com`, port 8080.
+- **QUIC (UDP)** has its own name, `quic.stream.teamofsilicons.com`: port 443 outside, port 8781 in the pod. Either behind a UDP load balancer or on the call servers. The
+  AWS manager compares the prices. On the call servers, the name in DNS would have to follow every new server, and our DNS is at Namecheap, so I recommend the load balancer.
+- A UDP load balancer forgets a connection after 120 silent seconds, and that can't be changed. Stream sends a sign of life every 10 seconds, so this fits.
+- **Between the copies:** TCP 8080 and UDP 8781, only among Stream's own pods. The chart gives them a common address to find each other.
+- **Certificate:** with QUIC the program itself does the encryption, so it needs certificate and key as files. cert-manager gets them from Let's Encrypt and renews them by itself; Stream reads them again
+  within 60 seconds. For this, one line is set once at Namecheap. This is the one extra piece to look after.
+- **Stopping** takes up to 630 seconds: running rooms may end in peace.
+**To test:** UDP through a load balancer with EKS Auto Mode (AWS's page shows only TCP), and the certificate's renewal.
 
 ## Space Station: ClickHouse and Redis
 
@@ -57,7 +53,7 @@ right: allowing it would weaken all pods. Calc's manager tested another cage (La
 
 **Recommendation:** the converter is a pod of its own, with no secrets, no internet, and only its own app can reach it. Then even a broken cage gives away
 nothing. `deploy/pod.yaml` has the lines for it (`workers`: `dockerfile`, `reachable`, `secrets`, `internet`).
-**To test first in staging:** that Landlock is switched on in the system of AWS's servers. If not, the separate pod is the protection that remains, and the
+**To test first on the new cluster:** that Landlock is switched on in the system of AWS's servers. If not, the separate pod is the protection that remains, and the
 converters wait until we have looked at it.
 
 ## Sources

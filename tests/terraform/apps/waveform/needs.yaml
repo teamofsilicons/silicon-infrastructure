@@ -1,0 +1,18 @@
+# Made up for the tests. The real ones are in apps/.
+name: waveform
+group: app
+host: backend.waveform.teamofsilicons.com
+postgres: true
+postgres_users: []
+files: []
+aws: []
+valkey: false
+other: []
+tcp: [7881]
+udp: [3478, 7882]
+certificate: ''
+calls_server: true
+calls: []
+secrets: [DATABASE_URL]
+migrate_secrets: []
+images: []

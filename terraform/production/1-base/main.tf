@@ -1,0 +1,188 @@
+# Part 1 of 2: everything that costs nothing or cents while nobody uses it.
+# Network, image store, file buckets, one role per app, GitHub's sign-in, certificates, budget alarm.
+# Part 2 (../2-cluster) reads what this part gives out at its end.
+
+terraform {
+  required_version = ">= 1.11, < 2.0"
+
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~> 6.75" }
+  }
+
+  # Bucket and region come from ../../state.tfvars, which is not in Git:
+  #   terraform init -backend-config=../../state.tfvars
+  backend "s3" {
+    key          = "production/1-base.tfstate"
+    encrypt      = true
+    use_lockfile = true # two people can't change things at the same time
+  }
+}
+
+provider "aws" {
+  region              = var.region
+  allowed_account_ids = var.account_id == null ? null : [var.account_id]
+  default_tags {
+    tags = { project = "silicon-pods", "silicon-environment" = "production" }
+  }
+}
+
+locals {
+  name = "silicon-production"
+  apps = module.needs.apps
+
+  # The website of an app: backend.hook.example.com belongs to hook.example.com.
+  websites = { for app, n in local.apps : app => ["https://${trimprefix(n.host, "backend.")}"] }
+
+  mistakes = concat(
+    flatten([for app, n in local.apps : [
+      for right in n.aws : "${app} asks for ${right}. Name what it is for in aws_resources, or [\"*\"] if AWS knows no such thing for this right"
+      if length(try(var.aws_resources[app][right], [])) == 0
+    ]]),
+    flatten([for app, buckets in var.existing_buckets : [
+      for name in keys(buckets) : "existing_buckets names ${app}/${name}, which is not in its needs.yaml" if !contains(try(local.apps[app].files[*].name, []), name)
+    ]]),
+    [for app, n in local.apps : "${app}: the host ${n.host} is not below ${var.domain}" if !endswith(n.host, ".${var.domain}")],
+  )
+}
+
+module "needs" {
+  source   = "../../modules/needs"
+  apps_dir = coalesce(var.apps_dir, "${path.module}/../../../apps")
+  skip     = var.skip_apps
+}
+
+module "network" {
+  source = "../../modules/network"
+  name   = local.name
+  cidr   = var.network_cidr
+}
+
+module "registry" {
+  source           = "../../modules/registry"
+  repositories     = module.needs.repositories
+  keep_unused_days = var.keep_unused_images_days
+}
+
+# ---- apps ----
+
+module "app" {
+  source            = "../../modules/app"
+  for_each          = local.apps
+  app               = each.key
+  environment       = "production"
+  cluster_name      = local.name
+  namespaces        = [each.key]
+  service_account   = each.key
+  files             = each.value.files
+  bucket_prefix     = var.bucket_prefix
+  existing_buckets  = try(var.existing_buckets[each.key], {})
+  browser_origins   = try(var.browser_origins[each.key], local.websites[each.key])
+  old_versions_days = var.old_versions_days
+  aws_rights        = { for right in each.value.aws : right => try(var.aws_resources[each.key][right], []) }
+  only_migrate      = each.value.only_migrate
+}
+
+# For the practice copy of the data: own buckets and own secrets, never the real ones, and none of the extra AWS rights.
+module "practice" {
+  source            = "../../modules/app"
+  for_each          = var.practice ? local.apps : {}
+  app               = each.key
+  environment       = "practice"
+  cluster_name      = local.name
+  namespaces        = [each.key, "${each.key}-practice"]
+  service_account   = "${each.key}-practice"
+  files             = each.value.files
+  bucket_prefix     = var.bucket_prefix
+  browser_origins   = try(var.browser_origins[each.key], local.websites[each.key])
+  old_versions_days = 7
+  only_migrate      = each.value.only_migrate
+}
+
+# The job that watches a new release looks at the error count of the load balancer. One role for all apps, because it can
+# only read numbers. AWS allows nothing narrower than "*" for these two rights.
+resource "aws_iam_role" "watch" {
+  name        = "${local.name}-watch"
+  description = "The job that watches a new release"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "pods.eks.amazonaws.com" }
+      Action    = ["sts:AssumeRole", "sts:TagSession"]
+      Condition = {
+        StringEquals = { "aws:RequestTag/eks-cluster-name" = local.name }
+        StringLike   = { "aws:RequestTag/kubernetes-service-account" = "*-watch" }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "watch" {
+  name = "read-numbers"
+  role = aws_iam_role.watch.id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = ["cloudwatch:ListMetrics", "cloudwatch:GetMetricData"], Resource = ["*"] }]
+  })
+}
+
+# ---- GitHub ----
+
+module "github" {
+  source                 = "../../modules/github"
+  create_provider        = var.create_github_provider
+  build_subjects         = { for app, subject in var.github_subjects : app => subject if contains(keys(local.apps), app) }
+  infrastructure_subject = var.github_infrastructure_subject
+  build_workflows        = var.github_build_workflows
+  repository_arns = {
+    for app, n in local.apps : app => [for name in concat(["silicon/${app}"], [for i in n.images : "silicon/${app}-${i}"]) : module.registry.arns[name]]
+  }
+}
+
+check "every_app_can_be_built" {
+  assert {
+    condition     = length(setsubtract(keys(local.apps), keys(var.github_subjects))) == 0
+    error_message = "No build role yet for: ${join(", ", setsubtract(keys(local.apps), keys(var.github_subjects)))}. Add their subject to github_subjects."
+  }
+}
+
+# ---- addresses ----
+
+module "certificates" {
+  source = "../../modules/certificates"
+  names  = toset([for n in local.apps : n.host])
+  wait   = var.wait_for_certificates
+}
+
+check "certificates_per_load_balancer" {
+  assert {
+    condition     = length(local.apps) <= 26
+    error_message = "A load balancer takes 1 + 25 certificates. Ask AWS for a higher number first (Service Quotas, L-9365A611). See terraform/README.md."
+  }
+}
+
+# ---- money ----
+
+# The whole AWS account, not only this setup: a surprise on the bill is a surprise wherever it comes from.
+resource "aws_budgets_budget" "month" {
+  name         = "${local.name}-month"
+  budget_type  = "COST"
+  time_unit    = "MONTHLY"
+  limit_amount = tostring(var.monthly_budget_usd)
+  limit_unit   = "USD"
+
+  dynamic "notification" {
+    for_each = [
+      { type = "ACTUAL", percent = 80 },
+      { type = "ACTUAL", percent = 100 },
+      { type = "FORECASTED", percent = 110 },
+    ]
+    content {
+      comparison_operator        = "GREATER_THAN"
+      notification_type          = notification.value.type
+      threshold                  = notification.value.percent
+      threshold_type             = "PERCENTAGE"
+      subscriber_email_addresses = var.budget_emails
+    }
+  }
+}

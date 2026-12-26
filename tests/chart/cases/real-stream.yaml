@@ -1,0 +1,79 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: stream
+environment: production
+group: core
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.stream.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/stream
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    ACCOUNTS_APP_SECRET: ACCOUNTS_APP_SECRET
+    DATABASE_URL: DATABASE_URL
+    STREAM_COPY_SECRET: STREAM_COPY_SECRET
+  ports:
+    tcp: []
+    udp:
+    - 8781
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  RUST_LOG: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_CONTACTS_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_BACKEND_URL: example
+  SILICON_STREAM_URL: example
+  SILICON_TING_BACKEND_URL: example
+  STREAM_DRAIN_SECONDS: example
+  STREAM_MAX_CONNECTIONS: example
+  STREAM_PUBLIC_QUIC_HOST: example
+  STREAM_PUBLIC_QUIC_PORT: example
+  STREAM_TLS_CERT: example
+  STREAM_TLS_KEY: example
+buckets: []
+secrets:
+  path: /silicon/production/stream
+  version: '1'
+  shared:
+  - ACCOUNTS_APP_SECRET
+  - DATABASE_URL
+  - STREAM_COPY_SECRET
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 630
+maxRequestSeconds: 30
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

@@ -1,0 +1,23 @@
+# Argo CD itself, at a fixed version, with our settings and without the parts we don't use. setup.sh installs it.
+# To update: change the version here, read the release notes, run tests/argocd/run.sh, and run setup.sh again.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+patches:
+  - path: settings.yaml
+  - path: notifications.yaml
+  - path: sizes.yaml
+  # Dex is for signing in with other accounts. We don't need it.
+  - patch: |
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: argocd-dex-server, namespace: argocd }
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: argocd-dex-server, namespace: argocd }

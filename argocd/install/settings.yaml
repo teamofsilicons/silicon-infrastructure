@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  # How often Argo CD looks at the infrastructure repo. It asks by itself, so GitHub needs no way into the cluster.
+  timeout.reconciliation: 60s
+  timeout.reconciliation.jitter: 10s
+  # Lets the platform parts finish before the ones that need them (Argo CD leaves this check out by itself).
+  resource.customizations.health.argoproj.io_Application: |
+    hs = {status = "Progressing", message = ""}
+    if obj.status ~= nil and obj.status.health ~= nil then
+      hs.status = obj.status.health.status
+      hs.message = obj.status.health.message or ""
+    end
+    return hs
+  # Argo CD calls an app broken when the autoscaler gets no numbers for some minutes. That says nothing about the new release,
+  # and must not send it back. An app without numbers simply keeps its copies.
+  resource.customizations.health.autoscaling_HorizontalPodAutoscaler: |
+    return {status = "Healthy", message = "not part of a release's health"}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+  namespace: argocd
+data:
+  # An update that hangs is stopped after this. Without it, the way back would wait for ever, because Argo CD does one update of
+  # an app at a time. Longer than migrate (15 minutes), rollout (5 without progress) and watch (15, twice if a server is
+  # replaced), and shorter than the waiting time in deploy.yml (3600).
+  controller.sync.timeout.seconds: "3300"
+  # Less at the same time, less memory. One app's release needs a second or two of work here.
+  controller.status.processors: "5"
+  controller.operation.processors: "5"
+  controller.kubectl.parallelism.limit: "5"
+  reposerver.parallelism.limit: "2"

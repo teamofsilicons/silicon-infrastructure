@@ -3,7 +3,7 @@
 Last updated: 2026-12-26
 
 Everything that describes where and how the backends of all Silicon projects run: the servers and databases on AWS, the Kubernetes setup, and the automatic
-deploys. **State: prepared, nothing is running yet.** No AWS account, DNS or GitHub setting has been touched.
+deploys. **State: prepared, nothing is running yet, and deploys are switched off.** Only production exists; staging may be added later.
 
 New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without technical words.
 
@@ -27,8 +27,8 @@ New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without tec
 | `terraform/` | AWS: network, servers, databases, storage, rights |
 | `platform/` | The shared programs inside each cluster |
 | `argocd/` | What keeps the cluster the same as this repository |
-| `workflows-public/` | The deploy workflow for the app repos. It moves to a small public repository, because public repos can't use workflows from a private one |
-| `move/` | Copies and compares databases |
+| `.github/workflows/`, `deploys/` | The deploy workflow that all app repos call. Public repos can only call it when this repository is public too |
+| `move/` | Copies databases and proves that nothing is missing: [move/README.md](move/README.md) |
 | `costs/` | Works out the table in COSTS.md |
 | `sample-app/`, `tests/` | A small program and the tests. None needs an AWS account |
 
@@ -38,4 +38,4 @@ New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without tec
 - An app can't give itself rights on AWS. A person approves `apps/<app>/needs.yaml`.
 
 ## Testing
-Each folder in `tests/` has a `RESULTS.md` that says what was really tested and what was not. Heavy tests run with `tests/remote.sh`.
+Each folder in `tests/` has a `RESULTS.md` that says what was really tested and what was not. Heavy tests run with `tests/remote.sh` (Saket's Mac) or `tests/github.sh` (GitHub).

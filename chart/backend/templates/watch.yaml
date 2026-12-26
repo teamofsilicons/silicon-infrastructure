@@ -1,0 +1,120 @@
+{{- /* Watches a new release for some minutes, after everything else is in place. What it looks for: files/watch.py.
+The job's name holds the release, so it runs once per release, and the next release takes it away. Its result is part of
+Argo CD's health: Healthy = watched and well, Degraded = the deploy workflow puts the last good release back. */ -}}
+{{- if eq .Values.installer "argocd" }}
+{{- $name := printf "%s-watch" .Values.app }}
+{{- $labels := include "backend.labels" (list $ "watch") }}
+{{- $first := include "backend.order" (list $ "1" "") }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $first | nindent 4 }}
+automountServiceAccountToken: false
+---
+# It may only list the pods of this namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $first | nindent 4 }}
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [list] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $first | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }} }
+subjects:
+  - { kind: ServiceAccount, name: {{ $name }}, namespace: {{ .Release.Namespace }} }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $first | nindent 4 }}
+data:
+  watch.py: {{- .Files.Get "files/watch.py" | toYaml | nindent 4 }}
+---
+# Out to Kubernetes itself. Port 443 on EKS, 6443 on most other clusters.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $first | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "backend.selector" (list $ "watch") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: 10.0.0.0/8 }
+        - ipBlock: { cidr: 172.16.0.0/12 }
+        - ipBlock: { cidr: 192.168.0.0/16 }
+      ports: [{ port: 443, protocol: TCP }, { port: 6443, protocol: TCP }]
+---
+{{- define "backend.watchSpec" }}
+# Tries again after a mistake of its own. A server that is replaced doesn't count: the watch then starts again elsewhere.
+# The codes 11, 12 and 13 are signs of trouble with the new release, and end the job at once.
+backoffLimit: 3
+podFailurePolicy:
+  rules:
+    - action: Ignore
+      onPodConditions: [{ type: DisruptionTarget, status: "True" }]
+    - action: FailJob
+      onExitCodes: { containerName: watch, operator: In, values: [11, 12, 13] }
+template:
+  metadata:
+    labels: {{- include "backend.labels" (list . "watch") | nindent 6 }}
+  spec:
+    serviceAccountName: {{ .Values.app }}-watch
+    automountServiceAccountToken: true
+    enableServiceLinks: false
+    restartPolicy: Never
+    terminationGracePeriodSeconds: 5
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      fsGroup: 65532
+      seccompProfile: { type: RuntimeDefault }
+    containers:
+      - name: watch
+        # Python's official image, from Amazon's copy of it, because Docker Hub limits how often it can be loaded.
+        image: public.ecr.aws/docker/library/python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+        command: [python, -I, -B, /watch/watch.py]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+        env:
+          - { name: APP, value: {{ .Values.app }} }
+          - { name: RELEASE, value: {{ include "backend.release" . | quote }} }
+          - { name: WATCH_SECONDS, value: {{ mulf .Values.platform.watch.minutes 60 | int | quote }} }
+          - { name: ERRORS_FROM, value: {{ .Values.platform.watch.errorsFrom | quote }} }
+        resources:
+          requests: { cpu: 10m, memory: 32Mi }
+          limits: { memory: 64Mi }
+        volumeMounts:
+          - { name: script, mountPath: /watch, readOnly: true }
+    volumes:
+      - name: script
+        configMap: { name: {{ .Values.app }}-watch }
+{{- end }}
+{{- $spec := include "backend.watchSpec" . }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # The last part is made from the job itself. A job can't be changed, so a changed one needs a new name.
+  name: watch-{{ include "backend.release" . }}-{{ $spec | sha256sum | trunc 6 }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "2" "") | nindent 4 }}
+spec: {{- $spec | nindent 2 }}
+{{- end }}
