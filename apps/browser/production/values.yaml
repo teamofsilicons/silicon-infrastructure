@@ -1,0 +1,95 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: browser
+environment: production
+group: app
+commit: 3176f759389876229119b4433ddafe48c602454d
+host: backend.browser.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/browser
+  digest: sha256:bc0e23629c680ad147855732ec3a532ad968b1c2a64a5fb3933d62406453aad3
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 1Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    ACCOUNTS_APP_SECRET: ACCOUNTS_APP_SECRET
+    ACCOUNTS_WEBHOOK_SECRET: ACCOUNTS_WEBHOOK_SECRET
+    BROWSER_USE_API_KEY: BROWSER_USE_API_KEY
+    SB_DATABASE_URL: SB_DATABASE_URL
+    SB_ENCRYPTION_KEY: SB_ENCRYPTION_KEY
+    TINYFISH_API_KEYS: TINYFISH_API_KEYS
+    ACCOUNTS_APP_ID: ACCOUNTS_APP_ID
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+moveData:
+  commands:
+  - - /move-data
+    - --from
+    - /old/old.db
+  settings: {}
+  secrets: {}
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 256Mi
+    memory_limit: 1Gi
+    tmp: 1Mi
+  room: 2Gi
+workers: []
+jobs: []
+settings:
+  SB_RECORDINGS_COMPRESSOR: silicon-production-browser-recordings
+  SB_RECORDINGS_REGION: ap-south-1
+buckets:
+- name: recordings
+  env: SB_RECORDINGS_BUCKET
+secrets:
+  path: /silicon/production/browser
+  version: '1'
+  shared:
+  - ACCOUNTS_APP_SECRET
+  - ACCOUNTS_WEBHOOK_SECRET
+  - BROWSER_USE_API_KEY
+  - SB_DATABASE_URL
+  - SB_ENCRYPTION_KEY
+  - TINYFISH_API_KEYS
+  - ACCOUNTS_APP_ID
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 180
+maxRequestSeconds: 300
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
