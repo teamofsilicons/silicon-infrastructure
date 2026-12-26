@@ -1,0 +1,27 @@
+# Tests the tool that copies databases (move/), with made-up data and throwaway databases. No secrets, no way to AWS.
+name: Copy tool
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [move/**, tests/move/**, .github/workflows/move.yml]
+permissions:
+  contents: read
+concurrency:
+  group: move
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: From Postgres 16 and from 17 to 17, side by side
+        run: |
+          docker pull -q postgres:16 & docker pull -q postgres:17 & wait
+          OLD_VERSION=16 tests/move/run.sh > 16.txt 2>&1 < /dev/null & a=$!
+          OLD_VERSION=17 tests/move/run.sh > 17.txt 2>&1 < /dev/null & b=$!
+          bad=0; wait $a || bad=1; wait $b || bad=1
+          cat 16.txt; echo; cat 17.txt; exit $bad

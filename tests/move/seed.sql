@@ -20,3 +20,9 @@ grant select on secrets_by_owner to app_api;
 create index people_joined on people (joined);
 create function touch() returns trigger language plpgsql as $$ begin return new; end $$; create trigger t before update on orders for each row execute function touch();
 create table nothing_yet (id serial primary key);
+create table files (id int primary key, body bytea); -- one of 4 MB, one of 64 MB like the voice recordings in Write, one empty, one missing
+insert into files values (1, decode(repeat(md5('1'), 250000), 'hex')), (2, decode(repeat(md5('2'), 4194304), 'hex')), (3, ''), (4, null);
+create type mood as enum ('sad', 'ok', 'happy'); alter table nothing_yet add mood mood default 'ok';
+create view everyone as select id, name from people;
+grant usage on schema public to app_worker; grant select, delete on orders to app_worker; grant update (cents) on orders to app_api; grant usage on sequence people_id_seq to app_api;
+alter default privileges in schema public grant select on tables to app_api;

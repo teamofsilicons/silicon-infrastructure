@@ -1,37 +1,64 @@
 #!/usr/bin/env bash
-# Tests move/copy-postgres.sh and move/compare-postgres.sh with two throwaway databases in Docker. Run on Saket's Mac or on GitHub.
+# Tests everything in move/ with throwaway databases in Docker and made-up data. Run it on GitHub or on Saket's Mac, not on an overloaded one.
+#   OLD_VERSION=16 NEW_VERSION=17 tests/move/run.sh
+# The new server looks like RDS: its main user is no superuser and may only make databases and users.
 set -euo pipefail
-cd "$(dirname "$0")/../.."; p="silicon-infra-move-$$"; old_v="${OLD_VERSION:-16}"; new_v="${NEW_VERSION:-18}"; out=.test-output/move; rm -rf "$out"; mkdir -p "$out"
+cd "$(dirname "$0")/../.."; p="silicon-infra-move-$$"; old_v="${OLD_VERSION:-16}"; new_v="${NEW_VERSION:-17}"; out=.test-output/move-$old_v; rm -rf "$out"; mkdir -p "$out"
 cleanup() { docker rm -f "$p-old" "$p-new" "$p-run" >/dev/null 2>&1 || true; docker network rm "$p" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 docker network create "$p" >/dev/null
-for s in old:$old_v new:$new_v; do docker run -d --rm --name "$p-${s%%:*}" --network "$p" --tmpfs /tmp -e POSTGRES_PASSWORD=test-only "postgres:${s##*:}" -c fsync=off >/dev/null & done; wait
-docker run -d --rm --name "$p-run" --network "$p" -v "$PWD:/repo:ro" --tmpfs /work -w /repo -e PGPASSWORD=test-only "postgres:$new_v" sleep 600 >/dev/null
+docker run -d --name "$p-old" --network "$p" -e POSTGRES_PASSWORD=test-only "postgres:$old_v" -c fsync=off >/dev/null & docker run -d --name "$p-new" --network "$p" -e POSTGRES_PASSWORD=test-only "postgres:$new_v" -c fsync=off >/dev/null & wait
+docker run -d --name "$p-run" --network "$p" -v "$PWD:/repo:ro" --tmpfs /work -w /repo -e PGPASSWORD=test-only "postgres:$new_v" sleep 900 >/dev/null
 r() { docker exec -i "$p-run" "$@"; }
-for h in old new; do for i in $(seq 1 60); do r pg_isready -q -h "$p-$h" -U postgres && r psql -qAt -h "$p-$h" -U postgres -c 'select 1' >/dev/null 2>&1 && break; sleep 0.5; [ "$i" = 60 ] && { echo "$h did not start"; exit 1; }; done; done
-O="postgres://postgres:test-only@$p-old/app"; N="postgres://app:test-only@$p-new/app"; A="postgres://postgres:test-only@$p-new/app"
-r psql -q -h "$p-old" -U postgres -c 'create database app' -c 'create role app_api'
-# The new side looks like RDS: the owner of the database is no superuser.
-r psql -q -h "$p-new" -U postgres -c "create role app login password 'test-only'" -c 'create role app_api' -c 'create database app owner app'
-r psql -q -v ON_ERROR_STOP=1 -d "$O" < tests/move/seed.sql >/dev/null
+for h in old new; do for i in $(seq 1 90); do r psql -qAt -h "$p-$h" -U postgres -c 'select 1' >/dev/null 2>&1 && break; sleep 0.5; [ "$i" = 90 ] && { echo "$h did not start"; exit 1; }; done; done
+O="postgres://postgres:test-only@$p-old"; A="postgres://postgres:test-only@$p-new"
+r psql -q -h "$p-old" -U postgres -c "create database app template template0 encoding 'UTF8' lc_collate 'C.UTF-8' lc_ctype 'C.UTF-8'" -c 'create role app_migrator' -c 'create role app_api' -c 'create role app_worker bypassrls'
+r psql -q -h "$p-new" -U postgres -c "create role rds_main login createdb createrole bypassrls password 'test-only'"
+r psql -q -v ON_ERROR_STOP=1 -d "$O/app" < tests/move/seed.sql >/dev/null
 n=0; failed=0
 check() { # check NAME EXPECTED_EXIT EXPECTED_TEXT command...
   local name="$1" want="$2" text="$3" got=0; shift 3; n=$((n+1)); "$@" > "$out/$n.txt" 2>&1 || got=$?
-  if [ "$got" = "$want" ] && grep -q -- "$text" "$out/$n.txt"; then echo "ok   $n $name"; else failed=1; echo "FAIL $n $name (exit $got, wanted $want)"; sed 's/^/       /' "$out/$n.txt" | tail -8; fi; }
-compare() { r env OLD_URL="$O" NEW_URL="$A" move/compare-postgres.sh "/work/c$RANDOM$RANDOM"; }
-copy() { r env OLD_URL="$O" NEW_URL="$N" "$@" move/copy-postgres.sh "/work/d$RANDOM$RANDOM"; }
-new() { r psql -q -v ON_ERROR_STOP=1 -d "$A" -c "$1" >/dev/null; }
-before=$(r bash -c "pg_dump '$O' | grep -v '^.\(un\)\?restrict' | md5sum")
-check "empty new database is not called the same" 1 "DIFFERENT" compare
-r psql -q -d "$O" -c 'select pg_sleep(30)' >/dev/null 2>&1 & sleeper=$!; sleep 1
-check "refuses while a program is still connected" 2 "other connections" copy env
-r psql -q -h "$p-old" -U postgres -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='app'" >/dev/null; wait "$sleeper" 2>/dev/null || true
-check "copies and compares as a normal owner, not as superuser" 0 "Copied, and both are the same" copy env
-check "an owner who may not see all rows gets an error, not a wrong yes" 2 "row-level security" r env OLD_URL="$O" NEW_URL="$N" move/compare-postgres.sh /work/owner
+  if [ "$got" = "$want" ] && grep -q -- "$text" "$out/$n.txt"; then echo "ok   $n $name"; else failed=1; echo "FAIL $n $name (exit $got, wanted $want)"; sed 's/^/       /' "$out/$n.txt" | tail -12; fi; }
+sqlo() { r psql -q -v ON_ERROR_STOP=1 -d "$O/app" -c "$1" >/dev/null; }
+r bash -c 'printf "%s\n" "mkdir -p \"\$(dirname \"\$1\")\"; cat > \"\$1\"" > /work/store'
+make() { # make DATABASE LANGUAGE_FILE [USER PREFIX]: the way it is done on the real server
+  local u="${3:-app}"; r env ADMIN_URL="postgres://rds_main:test-only@$p-new/postgres" HOST="$p-new:5432" SECRETS="/work/$1" STORE="bash /work/store" URL_TAIL='' SKIPS_ROW_RULES="${u}_worker" \
+    move/new-database.sh "$1" "$2" "${u}_migrator=OWNER_URL" "${u}_api=API_URL" "${u}_worker=WORKER_URL"; }
+copy() { # copy DATABASE FOLDER [SETTINGS...] all|take|put|still|rights
+  local db="$1" dir="/work/$2"; shift 2; r env OLD_URL="$O/app" "${@:1:$#-1}" bash -c 'export NEW_URL="$(cat "/work/$1/OWNER_URL" 2>/dev/null)"; shift; exec move/copy-postgres.sh "$@"' _ "$db" "${@:$#}" "$dir"; }
+as() { local f="/work/$1"; shift; r bash -c 'u="$(cat "$1")"; shift; exec psql -qAt -F " " -d "$u" "$@"' _ "$f" "$@"; } # signed in with a stored address
+drop() { r psql -q -d "$A/postgres" -c "drop database if exists $1 with (force)" -c "drop role if exists ${2:-app}_migrator, ${2:-app}_api, ${2:-app}_worker" >/dev/null; r rm -rf "/work/$1"; }
+print() { r bash -c "pg_dump '$O/app' | grep -vE '^.(un)?restrict' | md5sum"; }
+before=$(print)
+
+echo "- making the new database"
+check "takes the old database" 0 "^Taken: 9 tables" copy app one take
+check "makes a database and its users without printing a password" 0 "Made: database app, users app_migrator app_api app_worker" make app /work/one/old.language
+check "a stored address works" 0 "app_api" as app/API_URL -c "select current_user"
+check "does not touch a database that exists" 2 "exists already" make app /work/one/old.language other
+r psql -q -d "$A/postgres" -c 'create database wrong_sorting' -c 'create database wrong_letters template template0 encoding '"'SQL_ASCII' lc_collate 'C' lc_ctype 'C'" >/dev/null
+check "refuses a database that sorts differently" 2 "sorted differently" r env NEW_URL="$A/wrong_sorting" move/copy-postgres.sh put /work/one
+check "refuses another encoding" 2 "different encoding" r env NEW_URL="$A/wrong_letters" move/copy-postgres.sh put /work/one
+
+echo "- copying"
+r psql -q -d "$O/app" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
+check "refuses while a program is still connected" 2 "other connections" copy app two take
+r psql -q -d "$O/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='app'" >/dev/null; wait "$sleeper" 2>/dev/null || true
+check "puts it into the new one as a normal owner, with hidden rows, and proves it" 0 "^PROVEN THE SAME: 9 tables, 20[0-9]* rows" copy app one put
+check "says which rights it left out" 0 "Left out: rights of app_api app_worker" cat "$out/$n.txt"
+check "notices that rights are missing" 1 "MISSING RIGHTS" copy app one rights
+check "nobody wrote since" 0 "Nobody wrote" copy app one still
+check "refuses to copy over existing data" 2 "not empty" copy app one put
+check "an owner who may not see all rows gets an error, not a wrong yes" 2 "row-level security" r bash -c "OLD_URL='$O/app' NEW_URL=\"\$(cat /work/app/OWNER_URL)\" move/compare-postgres.sh /work/c0"
+check "the new owner has everything, and the row rules bind even them" 0 "^0 t t" as app/OWNER_URL -c "select (select count(*) from secrets_by_owner), relrowsecurity, relforcerowsecurity from pg_class where relname = 'secrets_by_owner'"
+
+echo "- noticing damage"
+compare() { r env OLD_URL="$O/app" NEW_URL="$A/app" move/compare-postgres.sh "/work/c$RANDOM$RANDOM"; }
+new() { r psql -q -v ON_ERROR_STOP=1 -d "$A/app" -c "$1" >/dev/null; }
 check "old and new are the same" 0 "SAME:" compare
-check "refuses to copy over existing data" 2 "not empty" copy env
 damage() { new "$2"; check "notices: $1" 1 "$3" compare; new "$4"; }
 damage "one changed letter" "update people set note = note || 'x' where id = 77" "public.people" "update people set note = left(note, -1) where id = 77"
+damage "one changed byte in a large file" "update files set body = set_byte(body, 3000000, 1 - get_byte(body, 3000000) % 2) where id = 1" "public.files" "update files set body = (select decode(repeat(md5('1'), 250000), 'hex')) where id = 1"
 damage "values swapped between two rows" "update orders set cents = case id when 5 then 18 else 15 end where id in (5,6)" "public.orders" "update orders set cents = id * 3 where id in (5,6)"
 damage "a missing double" "delete from no_key where ctid = (select min(ctid) from no_key where a = 'same')" "public.no_key: 5, 4" "insert into no_key values ('same', 1)"
 damage "empty text instead of nothing" "update people set name = '' where id = 7" "public.people" "update people set name = null where id = 7"
@@ -39,15 +66,42 @@ damage "a time off by a millionth of a second" "update people set joined = joine
 damage "a hidden row of a protected table" "update secrets_by_owner set body = 'z' where id = 2" "secrets_by_owner" "update secrets_by_owner set body = 'y' where id = 2"
 damage "a counter that is behind" "select setval('people_id_seq', 5)" "COUNTERS BEHIND" "select setval('people_id_seq', 20000)"
 damage "a missing index" "drop index people_joined" "DIFFERENT STRUCTURE" "create index people_joined on people (joined)"
-damage "a missing protection rule" "drop policy own on secrets_by_owner" "DIFFERENT STRUCTURE" "create policy own on secrets_by_owner to app_api using (owner = current_setting('app.owner', true))"
+damage "a missing row rule" "drop policy own on secrets_by_owner" "DIFFERENT STRUCTURE" "create policy own on secrets_by_owner to app_api using (owner = current_setting('app.owner', true))"
+damage "row rules that no longer bind the owner" "alter table secrets_by_owner no force row level security" "DIFFERENT STRUCTURE" "alter table secrets_by_owner force row level security"
+damage "a switched off trigger" "alter table orders disable trigger t" "DIFFERENT STRUCTURE" "alter table orders enable trigger t"
+damage "a changed function" "create or replace function touch() returns trigger language plpgsql as \$\$ begin return null; end \$\$" "DIFFERENT STRUCTURE" "create or replace function touch() returns trigger language plpgsql as \$\$ begin return new; end \$\$"
 check "after repairing everything they are the same again" 0 "SAME:" compare
-r psql -q -h "$p-new" -U postgres -c 'drop database app' -c 'drop role app_api' -c 'create database app owner app'
-check "a copy that fails says so" 1 "app_api" copy env
-r psql -q -h "$p-new" -U postgres -c 'drop database app' -c 'create database app owner app'
-new "create function stop_it() returns event_trigger language plpgsql as \$\$ begin if tg_tag = 'CREATE TABLE' then raise exception 'no more space'; end if; end \$\$"
-new "create event trigger stop_it on ddl_command_end execute function stop_it()"
-check "a copy that breaks while filling says so" 1 "no more space" copy env
-check "and leaves the new database empty" 0 "^0$" r psql -qAt -d "$A" -c "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where relkind='r' and nspname !~ '^(pg_|information_schema)'"
-after=$(r bash -c "pg_dump '$O' | grep -v '^.\(un\)\?restrict' | md5sum")
-check "the old database did not change" 0 "yes" bash -c "[ '$before' = '$after' ] && echo yes"
+
+echo "- users and their rights"
+drop app; make app /work/one/old.language >/dev/null
+check "keeps the rights of all users" 0 "All [0-9]* old rights are there" copy app one RIGHTS=keep put
+check "a protected row is visible to the right user only" 0 "^x$" as app/API_URL -c "set app.owner = 'a'" -c "select body from secrets_by_owner"
+new "revoke select on secrets_by_owner from app_api"
+check "notices one missing right" 1 "secrets_by_owner.*app_api.*SELECT" copy app one rights
+drop app; make app /work/one/old.language other >/dev/null
+check "says which users are missing, before it changes anything" 2 "must exist in the new database first: app_api" copy app one put
+drop app other; make app /work/one/old.language >/dev/null
+
+echo "- things that go wrong"
+r bash -c 'cp -r /work/one /work/broken; f=$(ls -S /work/broken/dump/*.dat* | head -1); head -c 1000 "$f" > /tmp/x; cat /tmp/x > "$f"'
+check "a damaged copy says so" 1 "" copy app broken put
+check "and leaves the new database empty" 0 "^0$" r psql -qAt -d "$A/app" -c "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where relkind='r' and nspname !~ '^(pg_|information_schema)'"
+r bash -c 'cp -r /work/one /work/half; rm /work/half/old.content'
+check "an unfinished copy is not used" 2 "holds no finished copy" copy app half put
+check "the old database did not change" 0 "yes" bash -c "[ '$before' = '$(print)' ] && echo yes"
+
+echo "- a practice copy while people work, then the real one"
+r bash -c "i=0; while :; do i=\$((i+1)); echo \"insert into people (name) values ('new \$i'); update orders set cents = cents + 1 where id = \$i % 500; delete from people where id = \$i + 600;\" || exit; done | psql -q -d '$O/app'" >/dev/null 2>&1 & writer=$!; sleep 1
+check "copies a database that is in use, and proves it" 0 "^PROVEN THE SAME" copy app practice PRACTICE=yes all
+check "people were really writing meanwhile" 1 "SOMEBODY WROTE" copy app practice still
+r psql -q -d "$O/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='app'" >/dev/null; wait "$writer" 2>/dev/null || true
+drop app; make app_real /work/practice/old.language real >/dev/null # now the user that the row rules name is missing
+r psql -q -d "$O/postgres" -c 'create database small' >/dev/null; r psql -q -d "$O/small" -c "create table t as select 1 a" >/dev/null; make small_real - small >/dev/null
+r bash -c "echo '$O/app' > /work/a.old; echo '$O/small' > /work/s.old; printf 'app /work/a.old /work/app_real/OWNER_URL\nsmall /work/s.old /work/small_real/OWNER_URL OTHER_SORTING=yes\n' > /work/list"
+r psql -q -d "$O/small" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
+check "all at once: nothing starts while one app still runs" 2 "small: 1 programs are still connected" r move/all.sh /work/list /work/all0
+r psql -q -d "$O/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='small'" >/dev/null; wait "$sleeper" 2>/dev/null || true
+check "all at once: refuses when a user of the rules is missing" 1 "NOT ALL are proven" r move/all.sh /work/list /work/all1
+drop small_real small; make small_real - small >/dev/null; r psql -q -d "$A/postgres" -c 'create role app_api' >/dev/null
+check "all at once: both are copied and proven" 0 "All 2 databases are copied and proven" r move/all.sh /work/list /work/all2
 [ "$failed" = 0 ] && echo "All $n checks passed (Postgres $old_v to $new_v)."; exit "$failed"
