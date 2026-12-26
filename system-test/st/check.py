@@ -64,16 +64,23 @@ class World:
         return net.Http(base_url=f"http://{container}:8080", **kw)
 
 
-def may_be_public(name, e):
+ABOUT_ACCESS = re.compile(r"refus|can.t|strang|others|outside|only|lose|lost|remov|access|nobody|sign|forged|wrong|custodian|allow|who |another|secret|clos|revok", re.I)
+
+
+def may_be_public(name, title, e):
     """The log of a run is public. A reason is shown only if something that should work didn't: that helps nobody to get in anywhere."""
     text = str(e)
-    if name == "access" or isinstance(e, AssertionError) and not isinstance(e, net.Unexpected):
+    if name == "access":
         return False
+    if name == "trouble":
+        return True
+    if isinstance(e, AssertionError) and not isinstance(e, net.Unexpected):
+        return not ABOUT_ACCESS.search(title)
     m = re.search(r" answered (\d+), expected ([\d or]+): ", text)
     if m:
         return int(m[1]) >= 400 and all(int(x) < 400 for x in re.findall(r"\d+", m[2]))
     if ": not within " in text:
-        return not re.search(r"refus|out\b|lose|lost|access|stop|end|clos|revok|remov|forg|strang|other", text.split(": not within ")[0])
+        return not ABOUT_ACCESS.search(title + text.split(": not within ")[0])
     return isinstance(e, (httpx.HTTPError, KeyError, TypeError, IndexError, NameError, AttributeError))
 
 
@@ -106,7 +113,7 @@ def run(files=None, keep_going=True):
             except Exception as e:  # noqa: BLE001 - one broken test must not stop the others
                 r["result"], r["why"] = "FAILS", f"{type(e).__name__}: {e}" if not isinstance(e, net.Unexpected) else str(e)
                 r["where"] = traceback.format_exc().strip().splitlines()[-4:]
-                r["trail"], r["public"] = net.trail.items[-14:], may_be_public(name, e)
+                r["trail"], r["public"] = net.trail.items[-14:], may_be_public(name, t.title, e)
         r["seconds"] = round(time.time() - t0, 1)
         out = [f"{r['result']:5} {name:14} {t.title} ({r['seconds']} s)" + (f"  [{r['note']}]" if r.get("note") else "")]
         if r["result"] == "FAILS":
