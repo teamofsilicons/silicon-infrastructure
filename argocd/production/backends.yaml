@@ -75,6 +75,10 @@ spec:
           - ServerSideApply=true
         managedNamespaceMetadata:
           labels:
-            pod-security.kubernetes.io/enforce: restricted # Kubernetes itself refuses programs that want more rights
+            # Kubernetes itself refuses programs that want more rights. Only `ring` has the open level, because LiveKit opens ports on its server and
+            # "restricted" knows no exception. There our own rule refuses the same (platform/templates/call-ports.yaml, tests/call-ports.sh).
+            pod-security.kubernetes.io/enforce: '{{ if eq (index .path.segments 1) "ring" }}privileged{{ else }}restricted{{ end }}'
+            pod-security.kubernetes.io/warn: restricted
+            pod-security.kubernetes.io/audit: restricted
         retry:
           limit: 0 # migrate tries again by itself. More tries here would only run it again and delay the way back
