@@ -63,8 +63,7 @@ def add_money(w):
 
 @test("access 17")
 def nothing_added(w):
-    ada = w.carbon("ada")
-    hers = ada.app("payments")
+    hers = w.carbon("gia").app("payments")  # nobody else's test spends or adds money here meanwhile
     before = hers.get("/v1/balance")["total_cents"]
     order = hers.post("/v1/topups", {"cents": 2000, "country": "IN"}, key=True)["razorpay"]["order_id"]
     made_up = {"id": "pay_madeup", "order_id": order, "amount": 212400, "currency": "INR", "status": "captured"}

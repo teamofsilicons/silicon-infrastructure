@@ -69,7 +69,7 @@ def is_open(t, e):
         return False
     if net.trail.open:
         return True
-    if not isinstance(e, AssertionError):  # the test itself broke
+    if isinstance(e, net.Broken) or not isinstance(e, AssertionError):  # or the test itself broke
         return False
     return not re.search(r" answered [45]\d\d, expected ", str(e))
 

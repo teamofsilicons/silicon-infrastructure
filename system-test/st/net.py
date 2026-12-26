@@ -53,6 +53,19 @@ def private():
         access.note()
 
 
+class Broken(Unexpected):
+    """Something that is allowed did not work. That is no open door, so a test called "access N" may print it."""
+
+
+@contextlib.contextmanager
+def allowed():
+    """with allowed(): assert the_owner_sees_it"""
+    try:
+        yield
+    except AssertionError as e:
+        raise Broken(f"something that is allowed did not work: {e or traceback.format_exc().strip().splitlines()[-2].strip()}") from e
+
+
 class Http:
     """h = Http("hook", bearer=token); h.post("/v1/things", {"a": 1}, expect=201) -> parsed JSON (or text)."""
 

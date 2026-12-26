@@ -1,7 +1,7 @@
 import base64, hashlib, hmac, json, time, uuid
 from st import base
 from st.check import test
-from st.net import Http, private, until
+from st.net import Http, allowed, private, until
 
 API = "/api/v3"
 
@@ -69,8 +69,10 @@ def forged(w):
     hook = new_hook(scout, "github")
     provider_sends(hook, {"forged": True}, secret="v1.somebody-else")
     blocked = until("the request is in the blocked list", lambda: events(scout.app("hook"), scout, hook, "blocked-requests"))
-    assert [b["reason_code"] for b in blocked] == ["signature_mismatch"], blocked
-    assert events(scout.app("hook"), scout, hook) == []
+    with private():
+        assert events(scout.app("hook"), scout, hook) == []
+    with allowed():
+        assert [b["reason_code"] for b in blocked] == ["signature_mismatch"], blocked
 
 
 @test("access 14")

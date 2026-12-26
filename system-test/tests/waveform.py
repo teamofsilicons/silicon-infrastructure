@@ -1,7 +1,7 @@
 import io, math, secrets, struct, wave
 from concurrent.futures import ThreadPoolExecutor
 from st.check import test
-from st.net import Http, answer, outside, outside_now, private, until
+from st.net import Http, allowed, answer, outside, outside_now, private, until
 
 API, GEMINI = "/api/v1", "generativelanguage.googleapis.com"
 
@@ -105,7 +105,8 @@ def access(w):
 
     # Allowed again, then ended in Accounts instead of in Waveform. Waveform must not bring it back by itself.
     e.post(f"{API}/storage-authorizations", expect=201)
-    assert speak(e, "stored again")["storage"]["status"] == "stored"
+    with allowed():
+        assert speak(e, "stored again")["storage"]["status"] == "stored"
     proof = next(p for p in eve.accounts.get("/v1/me/proofs", params={"status": "active"})["items"] if (p["issuing_app"]["app_id"], p["receiving_app"]["app_id"]) == ("waveform", "briefcase"))
     eve.accounts.delete(f"/v1/me/proofs/{proof['proof_id']}")
     until("Waveform stores nothing any more", lambda: held(speak(e, "Is it over?")), 75, 5)
@@ -136,8 +137,14 @@ def custodian(w):
     def sees(person):
         r = person.app("waveform").request("GET", f"{API}/jobs", params={"account": nova.id}, expect=[200, 403])
         return r.status_code == 200 and words in r.text
-    assert sees(ada) and not sees(ben)
+    with allowed():
+        assert sees(ada), "the custodian does not see it"
+    with private():
+        assert not sees(ben)
     ada.accounts.post(f"/v1/me/silicons/{nova.uuid}/transfer", {"to": ben.id}, key=True)
-    request = until("the request to take over Nova", lambda: [r for r in ben.accounts.get("/v1/me/custodian-requests")["items"] if r["silicon"]["uuid"] == nova.uuid], 10)[0]
+    with allowed():
+        request = until("the request to take over Nova", lambda: [r for r in ben.accounts.get("/v1/me/custodian-requests")["items"] if r["silicon"]["uuid"] == nova.uuid], 10)[0]
     ben.accounts.post(f"/v1/me/custodian-requests/{request['id']}/accept", key=True)
-    until("the new custodian sees it and the old one doesn't", lambda: sees(ben) and not sees(ada), 20)
+    until("the old custodian doesn't see it", lambda: not sees(ada), 20)
+    with allowed():
+        until("the new custodian sees it", lambda: sees(ben), 20)

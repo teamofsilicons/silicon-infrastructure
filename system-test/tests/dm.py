@@ -2,7 +2,7 @@ import secrets, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from st import base
 from st.check import test
-from st.net import private, until
+from st.net import allowed, private, until
 
 API = "/api/v1"
 
@@ -129,10 +129,12 @@ def custodian(w):
     asks(ben, [403, 404])
     ask(ada.app("dm"), "POST", path, "message.create", {"message": "I am Nova"}, expect=403)
     ada.accounts.post(f"/v1/me/silicons/{nova.uuid}/transfer", {"to": ben.id}, key=True)
-    request = until("the request to take over Nova", lambda: [r for r in ben.accounts.get("/v1/me/custodian-requests")["items"] if r["silicon"]["uuid"] == nova.uuid], 10)[0]
+    with allowed():
+        request = until("the request to take over Nova", lambda: [r for r in ben.accounts.get("/v1/me/custodian-requests")["items"] if r["silicon"]["uuid"] == nova.uuid], 10)[0]
     ben.accounts.post(f"/v1/me/custodian-requests/{request['id']}/accept", key=True)
     until("the old custodian is refused", lambda: ada.app("dm").request("GET", API + path).status_code in (403, 404), 20)
-    assert "Between Nova and Cleo" in str(asks(ben, 200))
+    with allowed():
+        assert "Between Nova and Cleo" in str(asks(ben, 200))
 
 
 @test("Who switches DM off in Ting stays without its tings", needs=["accounts", "ting"])
