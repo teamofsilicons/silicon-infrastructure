@@ -33,19 +33,20 @@ Last updated: 2026-12-26. A plan only: nothing here has been started. The steps 
 
 Webhooks between our apps can't be tested in the practice, because apps refuse private addresses. So one real webhook from Accounts to another app is tested right after the move.
 
-## The pause: all apps at once
+## The pause: all apps at once, back in two waves
 
 All last copies come from the same pause, because apps remember how far they have read each other. Organizations, for example, keeps its place in Accounts' list of events.
+**The core comes back first, but it stops last,** Accounts at the very end. So no copied app remembers a place in Accounts' list that the copied Accounts doesn't have yet.
 
 1. **Stop** all old programs, workers, timers and backup timers. Let long requests finish first (Waveform: 10 minutes). Calc's backup timer would start Calc again, so it stops first.
 2. **Copy and compare** all Postgres databases with `move/all.sh`. It starts only when nobody is connected any more. 
 3. Each app's `migrate`, with `paused: true`: nothing else of the app starts. Check the rights with the tool.
    Then `move-data` for the apps with SQLite or files. **Always in this order** (only Connect's `move-data` comes before its `migrate`, `before_migrate: true`), and the server starts only when `move-data` has ended with 0: a running server writes at once, and then the comparison fails.
 4. **Change what Accounts keeps for the other apps:** ten webhook addresses and two sign-in return addresses still point to the old places. They are data, so they move along unchanged. The Accounts manager has the list.
-5. **Start the new pods** with the real keys, in the order of [FINAL-DEPLOYMENT.md](FINAL-DEPLOYMENT.md), step 10: Accounts first, Hook after Ting, Remind last.
+5. **Start the new pods** with the real keys, in the order of [FINAL-DEPLOYMENT.md](FINAL-DEPLOYMENT.md), steps 10 to 12: Accounts first, Payments only after the CTO's yes, Remind last.
 6. Test through the new load balancer's own address. Among themselves the new apps already need each other then, while the public addresses still lead to the old servers.
-   So `terraform/production/3-names` is switched on before: inside our network every `backend.<app>` leads to the new apps. Webhooks between our apps fail until it is off again, because
-   apps refuse private addresses. Accounts repeats them for 72 hours.
+   So `terraform/production/3-names` is switched on before: inside our network every `backend.<app>` leads to the new apps. While an app's name is on, webhooks to it fail, because
+   apps refuse private addresses. Accounts repeats them for 72 hours. When the core is open, only the names of the second wave stay on (`only`).
 7. Ask the old databases once more: did anybody write since the copy? (`copy-postgres.sh still`)
 8. **Change the addresses** at Namecheap. The waiting time (TTL) was set to 60 seconds the day before.
 9. Watch for an hour: errors, sign-ins, waiting messages. Razorpay: look in its dashboard whether the webhook is still on. It switches it off after 24 hours without an answer.

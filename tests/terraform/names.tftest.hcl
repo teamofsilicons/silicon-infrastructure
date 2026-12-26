@@ -31,3 +31,30 @@ run "names" {
     error_message = "One small zone per backend, never one for the whole domain."
   }
 }
+
+run "only_some_names" {
+  command = apply
+  module {
+    source = "../../terraform/production/3-names"
+  }
+  variables {
+    state_bucket = "example-terraform-state"
+    only         = ["ting"]
+  }
+  assert {
+    condition     = keys(aws_route53_zone.backend) == ["ting"] && keys(aws_route53_record.backend) == ["ting"]
+    error_message = "In a move in waves, an open app gets its public address back, and the others stay inside."
+  }
+}
+
+run "refuses_an_unknown_app" {
+  command = plan
+  module {
+    source = "../../terraform/production/3-names"
+  }
+  variables {
+    state_bucket = "example-terraform-state"
+    only         = ["tingg"]
+  }
+  expect_failures = [var.only]
+}

@@ -4,7 +4,7 @@
 # Nobody can call it: it has no key and no program that listens. Whoever may use AWS Session Manager in our account can work on it.
 # It joins firewall groups that exist already, because the old databases let only those in. So no existing rule changes.
 # Its role reads only the named secrets and only adds files to one folder of one bucket.
-# Price: less than 1 cent an hour.
+# Price: less than 1 cent an hour. The restored database costs as much as the live one, as long as it exists.
 
 terraform {
   required_version = ">= 1.11, < 2.0"
@@ -89,6 +89,21 @@ variable "disk_gb" {
   default = 20
 }
 
+variable "restored" {
+  description = <<-EOT
+    Off when null. A throwaway copy of one old database, made from a snapshot. Briefcase needs it: its row rules hide rows even from the main
+    user, and only in a copy may that user get the right to skip them. The snapshot is made by hand, so it stays as a backup when this folder is destroyed.
+    The copy keeps the main password that the live database had when the snapshot was made.
+  EOT
+  type = object({
+    snapshot       = string
+    type           = string # like db.t4g.small
+    subnet_group   = string
+    firewall_group = string # must let the helper in
+  })
+  default = null
+}
+
 provider "aws" {
   region              = var.region
   allowed_account_ids = var.account_id == null ? null : [var.account_id]
@@ -170,6 +185,34 @@ resource "aws_instance" "helper" {
   }
 
   depends_on = [aws_iam_role_policy.helper, aws_iam_role_policy_attachment.session_manager]
+}
+
+resource "aws_db_instance" "restored" {
+  count                      = var.restored == null ? 0 : 1
+  identifier                 = "silicon-move-restored"
+  snapshot_identifier        = var.restored.snapshot # encrypted if the snapshot is
+  instance_class             = var.restored.type
+  db_subnet_group_name       = var.restored.subnet_group
+  vpc_security_group_ids     = [var.restored.firewall_group]
+  publicly_accessible        = false
+  multi_az                   = false
+  auto_minor_version_upgrade = false
+  apply_immediately          = true
+
+  # Only a copy for a few hours: nothing of it is kept.
+  backup_retention_period  = 0
+  delete_automated_backups = true
+  skip_final_snapshot      = true
+  deletion_protection      = false
+
+  timeouts {
+    create = "90m"
+  }
+}
+
+output "restored_database" {
+  description = "The address of the restored copy, or null"
+  value       = one(aws_db_instance.restored[*].address)
 }
 
 output "helper" {

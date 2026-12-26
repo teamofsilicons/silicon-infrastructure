@@ -2,19 +2,19 @@
 
 Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`), without tax. The AWS manager keeps the full calculation; (est.) marks what we assume.
 
-**About $300 a month** for 22 backends on Kubernetes, production only.
+**About $277 a month** for 22 backends on Kubernetes, production only, with one copy of each app on two servers with 4 GB. With two servers of 8 GB it is about $305: AWS takes them by itself when the small ones are full, and two copies of every app need them.
 
 | Part | A month |
 |---|---:|
 | Kubernetes itself (EKS), one cluster | $73 |
 | Postgres `db.t4g.medium`, one zone, 30 GB | $65 |
-| Servers: one normal and one Spot `t4g.large` | $49 |
+| Servers: one normal and one Spot `t4g.medium` (4 GB each) | $25 |
 | Load balancer for web traffic, with an address in each of three zones | $30 |
-| Entrance for Stream's UDP. The installed programs need it from the start | $29 |
+| Entrance for Stream's UDP, with an address in each of three zones. It is on from the start, because the installed programs know nothing else | $29 |
 | Server for live calls, `t4g.medium` | $24 |
-| AWS looks after the servers (EKS Auto Mode) | $8 |
-| Addresses and disks of the two large servers | $12 |
-| Files, traffic, logs, images (est.) | $15 |
+| AWS looks after these two servers (EKS Auto Mode) | $4 |
+| Addresses and disks of these two servers | $12 |
+| Files, traffic, logs, images, the small zone for Stream's certificate (est.) | $15 |
 | Way out to the internet (NAT gateway), secrets, alarms | $0 |
 
 ## What makes it more
@@ -31,7 +31,7 @@ Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`
 - One load balancer for all apps. Autoscaling has an upper limit for every app and for the servers.
 - An alarm mail at 50, 80 and 100 % of $350, and when AWS expects more than that.
 
-For the practice with copies of the data, an internal load balancer runs too, about $1 a day.
+**During the move** some small things run too: an internal load balancer (about $1 a day), the helper in the old region (less than 1 cent an hour) and Briefcase's restored database for a few hours. The old setup costs its usual price until the CTO says that it can go.
 
 Sources: [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [EKS](https://aws.amazon.com/eks/pricing/), [RDS](https://aws.amazon.com/rds/postgresql/pricing/), [load balancer](https://aws.amazon.com/elasticloadbalancing/pricing/),
 [addresses and NAT](https://aws.amazon.com/vpc/pricing/), [S3](https://aws.amazon.com/s3/pricing/), [CloudFront](https://aws.amazon.com/cloudfront/faqs/), all read on 2026-12-26.

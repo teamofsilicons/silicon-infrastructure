@@ -14,15 +14,18 @@
 #   hook  /private/hook.old  /private/hook.new  RIGHTS=keep
 # The list and the files are private and never go into a repo.
 #   PRACTICE=yes   the old programs keep running
-#   SOME=yes       the list holds only some of the databases. Without this word nothing is put in as long as one is missing
+#   ONLY=core      this is the first wave of the move: Accounts, Contacts, Interfaces, Organizations and Payments must be in the list
+#   ONLY=others    this is the second wave: all others must be in the list
+#   SOME=yes       the list holds only some of the databases. Without one of these words nothing is put in as long as one is missing
 set -euo pipefail; here="$(cd "$(dirname "$0")" && pwd)"; do=all; case "${1:-}" in connected|take|put|still) do="$1"; shift;; esac
 list="${1:?the list is missing}"; began=$SECONDS; bad=0; . "$here/facts.sh"
 lines() { grep -vE '^[[:space:]]*(#|$)' "$list"; }; many=$(lines | wc -l | tr -d ' ')
 [ "$do" = connected ] || { out="${2:?the folder is missing}"; mkdir -p "$out"; }
 
 everything_named() { # an app whose data was forgotten would start with an empty database, and nobody would see an error
-  local missing; [ "${SOME:-}" != yes ] || return 0
-  missing=$(comm -23 <({ echo briefcase; awk '!/^#/ && NF && $3 != "sorted=own" {print $1}' "$here/databases.txt"; } | sort) <(lines | awk '{print $1}' | sort) | xargs)
+  local missing core='^(accounts|contacts|interfaces|organizations|payments)$' wave; [ "${SOME:-}" != yes ] || return 0
+  case "${ONLY:-}" in "") wave=(cat);; core) wave=(grep -E "$core");; others) wave=(grep -vE "$core");; *) echo "STOPPED: ONLY is core or others."; exit 2;; esac
+  missing=$(comm -23 <({ echo briefcase; awk '!/^#/ && NF && $3 != "sorted=own" {print $1}' "$here/databases.txt"; } | "${wave[@]}" | sort) <(lines | awk '{print $1}' | sort) | xargs)
   [ -z "$missing" ] || { echo "STOPPED: not in the list: $missing. Nothing was done. If that is right, say SOME=yes."; exit 2; }
 }
 connected_all() {

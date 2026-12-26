@@ -1,6 +1,6 @@
 # Copy tool: test results
 
-26 December 2026, 18:11 IST, on GitHub, with the files of the commit that brought this text. Throwaway databases in Docker, made-up data, `tests/move/run.sh`. **216 of 216 checks good.**
+26 December 2026, 18:11 IST, on GitHub, with the files of the commit that brought this text. Throwaway databases in Docker, made-up data, `tests/move/run.sh`. **216 of 216 checks good.** Two more for the waves (`ONLY`) came later and were good with Postgres 16; the "Copy tool" run on `main` repeats all of them.
 
 | From | Into | Copy | Damage is noticed | Users and rights | While people work, all at once, and in parts |
 |---|---|---|---|---|---|
