@@ -38,6 +38,10 @@ run "at_first_nothing_gets_out" {
     condition     = length(aws_vpc_security_group_egress_rule.internet) == 0 && length(aws_vpc_security_group_ingress_rule.ssh) == 0
     error_message = "The image starts everything by itself: until somebody opens the way, nothing gets out. And nobody has SSH who isn't named."
   }
+  assert {
+    condition     = yamldecode(aws_instance.server.user_data).bootcmd[1] == "printf '[Unit]\\nConditionPathExists=/etc/beetle-may-start\\n' > /etc/systemd/system/beetle.service.d/hold.conf"
+    error_message = "Beetle doesn't start by itself: it waits for a file that only a person makes."
+  }
 }
 
 run "beetle" {

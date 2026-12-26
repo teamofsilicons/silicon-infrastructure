@@ -6,8 +6,9 @@
 #     everybody else, and it can't even try the database, a pod or another server. Those don't let it in either.
 #   - Its role is for Session Manager only: no secret, no file, nothing of the cluster.
 #
-# Why nothing out at first: the image starts all its programs by itself, with the same sign-ins as the old server, which may still run. Session Manager
-# needs a way out too, so until then only `ssh_from` leads in.
+# Why nothing out at first: the image holds all sign-ins, and the old server may still run. If a copied program renews one, the live one stops being valid.
+# Beetle itself waits as well, until its manager makes the file /etc/beetle-may-start. Session Manager needs a way out too, so until then only `ssh_from`
+# leads in; afterwards its program must be started again once, or it asks again only after up to an hour.
 #
 # This folder only adds things, and nothing in another folder. Price in Mumbai with 200 GB: about 62 dollars a month with m6a.large, 87 with t3.large, where
 # processor time beyond 30 percent costs extra. Copies and traffic apart.
@@ -233,12 +234,21 @@ resource "aws_instance" "server" {
     delete_on_termination = false # people's data
   }
 
+  # Runs at every start before the network counts as ready, and Beetle's service waits for the network.
+  user_data = <<-EOT
+    #cloud-config
+    bootcmd:
+      - mkdir -p /etc/systemd/system/beetle.service.d
+      - printf '[Unit]\nConditionPathExists=/etc/beetle-may-start\n' > /etc/systemd/system/beetle.service.d/hold.conf
+      - systemctl daemon-reload
+  EOT
+
   tags        = { Name = local.name }
   volume_tags = { Name = local.name, project = "silicon-pods", "silicon-environment" = "production" }
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes  = [ami, subnet_id] # nothing may replace it: the data is on its disk
+    ignore_changes  = [ami, subnet_id, user_data] # nothing may replace it: the data is on its disk
   }
 
   depends_on = [aws_iam_role_policy_attachment.session_manager]

@@ -11,6 +11,12 @@ rm -f "$out"/*.txt "$out"/lock/* "$out/passed"; started=0
 export TF_IN_AUTOMATION=1
 terraform fmt -check -recursive -diff terraform > "$out/fmt.txt" 2>&1 && terraform fmt -check -recursive -diff tests/terraform >> "$out/fmt.txt" 2>&1 && { echo "ok   fmt"; echo fmt >> "$out/passed"; } || echo "BAD  fmt"
 started=1
+# AWS takes only some characters in the texts of a firewall, no apostrophe for example. `terraform plan` doesn't notice, only `apply` fails.
+if bad=$(find terraform -name '*.tf' | xargs awk '
+  /^resource "(aws_security_group|aws_security_group_rule|aws_vpc_security_group_[a-z_]+)"/ { inside = 1 }
+  /^}/ { inside = 0 }
+  inside && /^ *description *= *"/ { t = $0; sub(/^[^"]*"/, "", t); sub(/"[^"]*$/, "", t); gsub(/[$][{][^}]*[}]/, "x", t); gsub(/[]A-Za-z0-9 ._:\/()#,@[+=&;{}!$*-]/, "", t); if (t != "") print FILENAME ":" FNR ": " t }' 2>&1) && [ -z "$bad" ]; then echo "ok   texts of firewalls"; echo texts >> "$out/passed"; else echo "BAD  texts of firewalls, AWS refuses these characters:"; echo "$bad"; fi
+started=$((started + 1))
 
 one() { # $1 name, $2 folder, $3 command after init
   s=$(date +%s)

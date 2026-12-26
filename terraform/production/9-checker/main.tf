@@ -269,7 +269,7 @@ resource "aws_security_group" "this" {
 
 resource "aws_vpc_security_group_ingress_rule" "apps" {
   security_group_id            = aws_security_group.this.id
-  description                  = "The cluster's normal servers. Which app may call is a rule in the cluster"
+  description                  = "From the normal servers of the cluster. That only Apps may call is a rule in the cluster"
   referenced_security_group_id = data.aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
   ip_protocol                  = "tcp"
   from_port                    = local.port
