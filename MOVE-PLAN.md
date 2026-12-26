@@ -22,7 +22,7 @@ Last updated: 2026-12-26. A plan only: nothing here has been started. The steps 
 
 | App | Condition |
 |---|---|
-| Accounts | Its server handles a new database's transaction numbers (`xid8`). After every copy `migrate` runs before the first start |
+| Accounts | From commit `3606281` on. `ACCOUNTS_WORKER_ENABLED=false` and `ACCOUNTS_ENVIRONMENT=test`, or it sends waiting webhooks, emails and SMS. `migrate` before the first start, because of the transaction numbers (`xid8`) |
 | Payments | Met from commit `9550458` on: `PAYMENTS_TIMER=off`, because the timer renews subscriptions and charges cards. Also `PAYMENTS_ENVIRONMENT=staging` and made-up keys. If its log doesn't say "PAYMENTS_TIMER is off", stop it at once. Compare before `migrate`, which adds columns. Nobody can sign in there, so it proves only the start, `migrate` and the comparison |
 | Browser | `SB_PRACTICE_COPY=true` is tested |
 | Waveform | `WAVEFORM_TIMED_WORK` exists. The made-up `WAVEFORM_ENCRYPTION_KEY` has 64 characters from 0-9 and a-f |
@@ -64,7 +64,7 @@ Without the same keys every number is right and people's data still can't be rea
 
 | Project | Names |
 |---|---|
-| Accounts | `ACCOUNTS_TOKEN_PEPPER`, `ACCOUNTS_ENCRYPTION_KEYRING`, `ACCOUNTS_JWT_PRIVATE_KEY`, `ACCOUNTS_JWT_KEY_ID` |
+| Accounts | `ACCOUNTS_TOKEN_PEPPER`, `ACCOUNTS_ENCRYPTION_KEYRING`, `ACCOUNTS_JWT_PRIVATE_KEY`, and exactly the same name in `ACCOUNTS_JWT_KEY_ID`, or every sign-in from before stops working. It also starts without these three, so check that they are set: `ACCOUNTS_SITE_KEY` (as on the site), `ACCOUNTS_INTERNAL_TOKEN` (as in Apps), `ACCOUNTS_INTERFACES_INTERNAL_TOKEN` (as in Interfaces) |
 | Organizations | `ORGANIZATIONS_SESSION_KEY` |
 | Interfaces | `INTERFACES_SEAL_KEY` |
 | Payments | `PAYMENTS_ENCRYPTION_KEY`. With a wrong one it still reports ready, so check it right after the start. Leave `PAYMENTS_POSTMARK_TOKEN` unset as today, or all old waiting emails go out at once |
