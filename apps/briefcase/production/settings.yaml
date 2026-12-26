@@ -2,12 +2,12 @@ env:
   BRIEFCASE_ENVIRONMENT: production
   BRIEFCASE_S3_REGION: ap-south-1
   BRIEFCASE_S3_KEY_PREFIX: accounts
+  # Makes previews and reads text: terraform/production/5-functions. Never take this name away: without it, new PDFs and videos would be marked as done, without
+  # a preview and without text for the search, and nobody makes that up later. While the name is here but the function isn't, they wait.
+  BRIEFCASE_RENDER_FUNCTION: silicon-production-briefcase-render
 # The bucket of before: saved files still carry its name. Which apps may act for an account. How files were read for the search: a change makes that search useless.
-# BRIEFCASE_RENDER_FUNCTION: the function in Mumbai that makes previews. It must be there before the start: without it, new PDFs and videos would be marked as
-# done, without a preview and without text for the search, and nobody makes that up later. So the app doesn't start while this name is missing.
 from_store:
-  [BRIEFCASE_S3_FORMER_BUCKET, BRIEFCASE_PROOF_ISSUERS, BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS, BRIEFCASE_GEMINI_EMBEDDING_MODEL, BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS,
-   BRIEFCASE_RENDER_FUNCTION]
+  [BRIEFCASE_S3_FORMER_BUCKET, BRIEFCASE_PROOF_ISSUERS, BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS, BRIEFCASE_GEMINI_EMBEDDING_MODEL, BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS]
 optional_secrets: [BRIEFCASE_GEMINI_API_KEY]
 # Left out: BRIEFCASE_FILES_URL (no CloudFront in front of the new bucket yet; files then come straight from the bucket) and BRIEFCASE_S3_ACCELERATE (made for uploads to another continent).
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

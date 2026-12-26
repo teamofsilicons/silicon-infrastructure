@@ -20,6 +20,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 | `terraform/production/2-cluster` | Everything with a monthly price: cluster, servers, database, load balancer settings, alarms |
 | `terraform/production/3-names` | Private names inside our network. Off; only for the practice before a move |
 | `terraform/production/4-checker` | Private way to Apps' package checker in another region. Off |
+| `terraform/production/5-functions` | The functions that Briefcase and Browser call. Off |
 | `.github/workflows/` | `deploy.yml` and `check.yml`, which every app repo calls; `record-release.yml`; this repository's own checks |
 | `deploys/` | Scripts of the deploy workflow |
 | `move/` | Copying and comparing databases |

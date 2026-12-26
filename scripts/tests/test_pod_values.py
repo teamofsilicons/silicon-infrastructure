@@ -644,6 +644,13 @@ class Databases(unittest.TestCase):
             if need["migrate_secrets"]:
                 self.assertTrue(set(main[0][1]) <= set(need["migrate_secrets"]), f"{app}: the owner's address is only for migrate")
 
+    def test_names_of_the_functions(self):
+        """Terraform makes the functions, and the apps call them by these names."""
+        made = (self.here / "terraform/production/5-functions/main.tf").read_text()
+        for app, setting in {"briefcase": "BRIEFCASE_RENDER_FUNCTION", "browser": "SB_RECORDINGS_COMPRESSOR"}.items():
+            name = yaml.safe_load((self.here / f"apps/{app}/production/settings.yaml").read_text())["env"][setting]
+            self.assertIn(f'= "{name}"', made)
+
 
 if __name__ == "__main__":
     unittest.main()
