@@ -133,10 +133,10 @@ def proved(what, good, **numbers):
 def look_around():
     """What the cluster says about what isn't running."""
     try:
-        bad = [line for line in kube("get", "pods", "-A", "--no-headers", check=False).splitlines() if not re.search(r"(\d+)/\1 +Running|Completed", line)]
-        logs = [kube("-n", line.split()[0], "logs", line.split()[1], "--tail=3", check=False).strip() for line in bad[:3]]
+        bad = [line for line in kube("get", "pods", "-A", "-o", "wide", "--no-headers", check=False).splitlines() if not re.search(r"(\d+)/\1 +Running|Completed", line)]
+        logs = [said for line in bad[:3] for said in kube("-n", line.split()[0], "logs", line.split()[1], "--tail=10", check=False).strip().splitlines()]
         events = kube("get", "events", "-A", "--field-selector=type=Warning", "--sort-by=.lastTimestamp", "--no-headers", check=False).splitlines()[-4:]
-        return "\n".join(re.sub(r" {2,}", " ", line)[:230] for line in bad[:4] + logs + events)
+        return "\n".join(re.sub(r" {2,}", " ", line)[:300] for line in bad[:4] + events + logs)
     except (RuntimeError, subprocess.TimeoutExpired) as problem:
         return str(problem)[:300]
 
