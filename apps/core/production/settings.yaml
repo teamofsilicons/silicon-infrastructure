@@ -2,5 +2,5 @@ env: {}
 from_store: []
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
 move_data:                 # `deploys/by_hand.py start` takes this part away too
-  commands: [["node", "/app/server.js", "move-data", "--from", "/old"]]   # /old/subscriptions.sqlite, sealed with MCP_STORAGE_KEY
+  commands: [["/nodejs/bin/node", "/app/server.js", "move-data", "--from", "/old"]]   # /old/subscriptions.sqlite, sealed with MCP_STORAGE_KEY
   room: 1Gi
