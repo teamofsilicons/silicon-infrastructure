@@ -40,6 +40,10 @@ class Values:
     def secret(self, name, kind="text"):
         return base.secret(f"{self.app}:{name}", kind)
 
+    def if_listed(self, name, value):
+        """For a setting that comes with a later version: versions whose deploy/pod.yaml does not list it yet run without it."""
+        return value if name in names(self.pod.get("env")) + names(self.pod.get("secrets")) else None
+
     def shared(self, name, kind="text"):
         """A secret that two backends know. Both use the same name."""
         return base.secret("shared:" + name, kind)

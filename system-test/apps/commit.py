@@ -11,6 +11,7 @@ def settings(c):
         "COMMIT_API_DATABASE_URL": c.db("api"), "COMMIT_WORKER_DATABASE_URL": c.db("worker"), "COMMIT_MIGRATOR_DATABASE_URL": c.db(),
         "COMMIT_APP_SECRET": c.app_secret, "COMMIT_ACCOUNTS_WEBHOOK_SECRET": c.webhook_secret(), "COMMIT_POSTMARK_SERVER_TOKEN": "made-up",
         "COMMIT_PROOF_ISSUERS": "commit.todos.list=" + c.id_of("hook"),  # for the test of proofs
+        "COMMIT_REPORT_RECIPIENTS": c.if_listed("COMMIT_REPORT_RECIPIENTS", "reports@example.com"),
     }
 
 

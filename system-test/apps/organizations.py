@@ -1,5 +1,6 @@
 def settings(c):
-    return {"ORGANIZATIONS_DATABASE_URL": c.db(), "ORGANIZATIONS_APP_SECRET": c.app_secret, "ORGANIZATIONS_SESSION_KEY": c.secret("session"), "ORGANIZATIONS_ENVIRONMENT": "production"}
+    return {"ORGANIZATIONS_DATABASE_URL": c.db(), "ORGANIZATIONS_APP_SECRET": c.app_secret, "ORGANIZATIONS_SESSION_KEY": c.secret("session"), "ORGANIZATIONS_ENVIRONMENT": "production",
+            "ORGANIZATIONS_REPORT_RECIPIENTS": c.if_listed("ORGANIZATIONS_REPORT_RECIPIENTS", "reports@example.com")}
 
 
 def sign_in(person):
