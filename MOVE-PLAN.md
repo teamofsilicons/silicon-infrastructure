@@ -22,7 +22,7 @@ Last updated: 2026-12-26. A plan only: nothing here has been started. The steps 
 
 | App | Condition |
 |---|---|
-| Accounts | From commit `3606281` on. `ACCOUNTS_WORKER_ENABLED=false` (in `settings.yaml` under `env_unlisted`) and `ACCOUNTS_ENVIRONMENT=test`, or it sends waiting webhooks, emails and SMS. `migrate` before the first start, because of the transaction numbers (`xid8`) |
+| Accounts | From commit `3606281` on. `ACCOUNTS_WORKER_ENABLED=false` (in `settings.yaml` under `env_unlisted`) and `ACCOUNTS_ENVIRONMENT=test`, or it sends waiting webhooks, emails and SMS. Also `ACCOUNTS_DELIVERY=local` and `ACCOUNTS_REPORT_RECIPIENTS=nobody@example.com`: left out, bug reports go to the three real people in the program. `migrate` before the first start, because of the transaction numbers (`xid8`) |
 | Payments | Met from commit `9550458` on: `PAYMENTS_TIMER=off`, because the timer renews subscriptions and charges cards. Also `PAYMENTS_ENVIRONMENT=staging` and made-up keys. If its log doesn't say "PAYMENTS_TIMER is off", stop it at once. Compare before `migrate`, which adds columns. Nobody can sign in there, so it proves only the start, `migrate` and the comparison |
 | Browser | `SB_PRACTICE_COPY=true` is tested |
 | Waveform | `WAVEFORM_TIMED_WORK` exists. The made-up `WAVEFORM_ENCRYPTION_KEY` has 64 characters from 0-9 and a-f |

@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 17:37 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 17:39 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai. Extend may start later (step 14).
@@ -66,7 +66,6 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 | Vercel: the 13 new projects exist (26 December). For the sign-in tables of step 2, six of the 13 project names still have to be confirmed. They are in another account, which the Websites manager may not read yet | CTO, then Websites manager |
 | 15 page addresses must be added to their projects at Vercel, each with a certificate and one TXT record (step 1). Without that, visitors would get an error there | co-CTO says yes, then Websites manager |
 | How the copy tool reaches the old databases and the new ones at the same time. Found on 26 December, when we walked through this page on paper | AWS manager, infrastructure manager |
-| One line in Accounts' `deploy/pod.yaml` (`ACCOUNTS_REPORT_RECIPIENTS` is optional), or its release is refused | Accounts manager |
 | The websites' keys must get from our store at AWS to Vercel. The program for it is ready and tested with made-up values, never with the real Vercel. The CTO starts it in step 4, because it hands keys to another company | CTO, AWS manager |
 | The test of all apps together, with their final versions | system test |
 
