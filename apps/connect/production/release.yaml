@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/connect
+  digest: sha256:5868831ae0833815e1fa00c601194f911faec35574fb2281825a1c3e1d3f3b65
+commit: 0cea827c04bdb5b5fc052eee2746c7699066b3b6
+repo: teamofsilicons/silicon-connect
+released_at: '2026-12-26T13:56:32Z'

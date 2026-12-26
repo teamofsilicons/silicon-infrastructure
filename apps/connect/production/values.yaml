@@ -1,0 +1,90 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: connect
+environment: production
+group: app
+commit: 0cea827c04bdb5b5fc052eee2746c7699066b3b6
+host: backend.connect.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/connect
+  digest: sha256:5868831ae0833815e1fa00c601194f911faec35574fb2281825a1c3e1d3f3b65
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    CONNECT_ACCOUNTS_WEBHOOK_SECRET: CONNECT_ACCOUNTS_WEBHOOK_SECRET
+    CONNECT_APP_SECRET: CONNECT_APP_SECRET
+    CONNECT_MASTER_KEY: CONNECT_MASTER_KEY
+    DATABASE_URL: DATABASE_URL
+    CONNECT_ADMINS: CONNECT_ADMINS
+    CONNECT_APP_ID: CONNECT_APP_ID
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+moveData:
+  commands:
+  - - /server
+    - move-data
+    - --from
+    - /old
+  settings: {}
+  secrets: {}
+  beforeMigrate: true
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  room: 2Gi
+workers: []
+jobs: []
+settings: {}
+buckets: []
+secrets:
+  path: /silicon/production/connect
+  version: '1'
+  shared:
+  - CONNECT_ACCOUNTS_WEBHOOK_SECRET
+  - CONNECT_APP_SECRET
+  - CONNECT_MASTER_KEY
+  - DATABASE_URL
+  - CONNECT_ADMINS
+  - CONNECT_APP_ID
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 600
+maxRequestSeconds: 620
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
