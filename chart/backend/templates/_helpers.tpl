@@ -125,20 +125,24 @@ The old copies keep their old settings until the update has worked, so a failed 
 
 {{/*
 On which servers the copies run. Called with a dict: root, component, scale, callsServer.
-Two or more copies: never two on one server if another one is free, and spread over zones and kinds of price (Spot or not) where possible.
-One copy: better not on a Spot server, which AWS may take away.
+Two or more copies: never two on one server if another one is free, and spread over zones where possible.
+Releases recorded until 26 December 2026 have `strictSpread` in their values. They keep the rules about servers that AWS may take back, although there are
+none any more: without them, all 22 apps would restart at the same moment. Each app loses them with its next release. When no values.yaml has it: delete.
 */}}
 {{- define "backend.placement" -}}
 {{- $ := .root -}}{{- $component := .component -}}
 {{- $many := ge (int .scale.min) 2 -}}
+{{- $old := hasKey $.Values "strictSpread" -}}
 {{- if .callsServer }}
 nodeSelector: { silicon/group: calls }
+{{- end }}
+{{- if and $old .callsServer }}
 affinity:
   nodeAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:   # never on Spot: a call can't move to another server
+    requiredDuringSchedulingIgnoredDuringExecution:
       nodeSelectorTerms:
         - matchExpressions: [{ key: karpenter.sh/capacity-type, operator: NotIn, values: [spot] }]
-{{- else if not $many }}
+{{- else if and $old (not $many) }}
 affinity:
   nodeAffinity:
     preferredDuringSchedulingIgnoredDuringExecution:
@@ -148,7 +152,7 @@ affinity:
 {{- end }}
 topologySpreadConstraints:
 {{- $rules := dict "kubernetes.io/hostname" (ternary "DoNotSchedule" "ScheduleAnyway" $many) "topology.kubernetes.io/zone" "ScheduleAnyway" }}
-{{- if and $many (not .callsServer) }}{{ $_ := set $rules "karpenter.sh/capacity-type" (ternary "DoNotSchedule" "ScheduleAnyway" $.Values.strictSpread) }}{{ end }}
+{{- if and $old $many (not .callsServer) }}{{ $_ := set $rules "karpenter.sh/capacity-type" (ternary "DoNotSchedule" "ScheduleAnyway" $.Values.strictSpread) }}{{ end }}
 {{- range $key, $rule := $rules }}
   - topologyKey: {{ $key }}
     maxSkew: 1

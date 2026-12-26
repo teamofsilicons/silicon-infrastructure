@@ -11,7 +11,6 @@ image:
   repository: silicon/sample
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server

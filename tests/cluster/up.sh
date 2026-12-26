@@ -40,7 +40,7 @@ URL="" node server server --disable=traefik,servicelb,local-storage --tls-san="$
 until_true 90 "Kubernetes" kube get --raw /readyz
 until_true 60 "the names service" kube -n kube-system get deployment coredns metrics-server
 URL="https://$C-server:6443" node a agent --node-label=topology.kubernetes.io/zone=zone-a --node-label=karpenter.sh/capacity-type=on-demand &
-URL="https://$C-server:6443" node b agent --node-label=topology.kubernetes.io/zone=zone-b --node-label=karpenter.sh/capacity-type=spot &
+URL="https://$C-server:6443" node b agent --node-label=topology.kubernetes.io/zone=zone-b --node-label=karpenter.sh/capacity-type=on-demand &
 until_true 90 "three servers" sh -c "[ \"\$(docker exec $C-server kubectl get nodes --no-headers | grep -cw Ready)\" = 3 ]"
 say "three servers are ready"
 wait "$building"

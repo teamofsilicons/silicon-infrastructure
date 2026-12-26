@@ -14,7 +14,6 @@ platform:
   loadBalancerCidrs: ["10.0.0.0/20", "10.0.16.0/20"]
   loadBalancers: [public, internal]
   packageChecker: 192.0.2.77/32
-strictSpread: true
 server:
   command: ["/server", "serve"]
   size: { cpu: "1", memory: 512Mi, memory_limit: 1Gi, tmp: 256Mi }

@@ -81,9 +81,10 @@ for case, objects in cases.items():
             rule(case, f"{name}: scales", by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["minReplicas"] >= 1)
             two = by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["minReplicas"] >= 2
             spread = {t["topologyKey"]: t["whenUnsatisfiable"] for t in spec["topologySpreadConstraints"]}
-            rule(case, f"{name}: spread", spread == ({"kubernetes.io/hostname": "DoNotSchedule", "topology.kubernetes.io/zone": "ScheduleAnyway", "karpenter.sh/capacity-type": "DoNotSchedule" if case == "everything" else "ScheduleAnyway"}
+            old = case == "real-ring"   # recorded before 27 December 2026, so it has strictSpread in its values and keeps the old rules until its next release
+            rule(case, f"{name}: spread", spread == ({"kubernetes.io/hostname": "DoNotSchedule", "topology.kubernetes.io/zone": "ScheduleAnyway", **({"karpenter.sh/capacity-type": "ScheduleAnyway"} if old else {})}
                  if two else {"kubernetes.io/hostname": "ScheduleAnyway", "topology.kubernetes.io/zone": "ScheduleAnyway"}))
-            rule(case, f"{name}: a single copy prefers on-demand", two == ("affinity" not in spec))
+            rule(case, f"{name}: rules about the price of a server only in old releases", ("affinity" in spec) == (old and not two))
             metric = by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["metrics"][0]["resource"]["target"]
             rule(case, f"{name}: scales at 200m or more", metric["type"] == "AverageValue" and int(metric["averageValue"][:-1]) >= 200)
         labels = template["metadata"]["labels"]
@@ -209,12 +210,12 @@ def to_checker(case):
 rule("everything", "one port of the package checker is in reach", to_checker("everything") == [[{"port": 4312, "protocol": "TCP"}]])
 rule("practice", "the package checker is not in reach", to_checker("practice") == [])
 
-# Live calls (Ring): two programs on their own servers, never on Spot. One of them has the ports open on the server.
+# Live calls (Ring): two programs on their own servers. One of them has the ports open on the server.
 calls = {o["metadata"]["name"]: t["spec"] for o, t in pods(cases["calls"])}
 livekit, media = calls["calls-livekit"], calls["calls-media"]
 parts = {(o["kind"], o["metadata"]["name"]): o for o in cases["calls"]}
 for name, spec, cpu in (("livekit", livekit, "1"), ("media", media, "500m")):
-    rule("calls", f"{name}: own servers, never on Spot", spec["nodeSelector"] == {"silicon/group": "calls"} and "NotIn" in str(spec["affinity"]) and "spot" in str(spec["affinity"]))
+    rule("calls", f"{name}: own servers", spec["nodeSelector"] == {"silicon/group": "calls"} and "affinity" not in spec)
     rule("calls", f"{name}: may run there, reserves all it needs", any(t.get("value") == "calls" for t in spec["tolerations"]) and spec["containers"][0]["resources"]["requests"]["cpu"] == cpu)
     rule("calls", f"{name}: five hours to finish", spec["terminationGracePeriodSeconds"] >= 18005)
 rule("calls", "ports on the server", {(x["hostPort"], x["protocol"]) for x in livekit["containers"][0]["ports"] if "hostPort" in x} == {(7881, "TCP"), (3478, "UDP"), (7882, "UDP"), (7883, "UDP")})
@@ -235,7 +236,7 @@ rule("calls", "7880: our own pods and the load balancer", parts[("NetworkPolicy"
 # Ring's own Valkey: it stays through releases, only Ring's pods reach it, and it reaches nothing.
 ring = {(o["kind"], o["metadata"]["name"]): o for o in cases["real-ring"]}
 valkey = ring[("Deployment", "ring-valkey")]
-rule("real-ring", "Valkey: one copy, never two, never on Spot", valkey["spec"]["replicas"] == 1 and valkey["spec"]["strategy"] == {"type": "Recreate"}
+rule("real-ring", "Valkey: one copy, never two", valkey["spec"]["replicas"] == 1 and valkey["spec"]["strategy"] == {"type": "Recreate"}
      and valkey["spec"]["template"]["spec"]["nodeSelector"] == {"karpenter.sh/capacity-type": "on-demand"})
 rule("real-ring", "Valkey: runs before the programs that need it", wave(valkey) == "-1")
 rule("real-ring", "Valkey: a release doesn't restart it", "silicon/release" not in str(valkey) and "silicon/commit" not in str(valkey) and "configMapRef" not in str(valkey))
