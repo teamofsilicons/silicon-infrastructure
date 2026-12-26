@@ -311,8 +311,8 @@ But Accounts reports signed-out and deleted people to it for only 72 hours.
 **First:** Extend is in `main` with all tests green, and its image is in our image store (step 3). Its certificate, sign-in table and settings were made with the others in steps 2 and 4.
 
 1. **Data:** ask its old database whether anybody wrote since step 7 (`move/copy-postgres.sh still`). If somebody did, copy it once more into a new, empty database.
-2. **Unused pairings** ran on while it was off, and many would end within seconds of the start. So one line gives all of them the time of the pause back (co-CTO, 26 December). Count them before and after.
-3. `deploys/by_hand.py release extend`, then `start extend`. No address leads there yet, so ask the load balancer directly. The new database must hold as many paired devices as the old one.
+2. `deploys/by_hand.py release extend`: `migrate` runs, the app stays off. The new database must hold as many paired devices as the old one.
+3. **Unused pairings** ran on while it was off, and many would end within seconds of the start. So one line gives all of them the time of the pause back (co-CTO, 26 December): `deploy/pods/after-the-pause.sql` in Extend's repo, once, after `migrate` and before the start. Count them before and after. Then ask the load balancer directly for **both** names, `backend.` and `api.`: each must say 503 with the right certificate, never 404. Now `start extend`, with one copy, and both names must say 200.
 4. The co-CTO sends the list with **Extend's two addresses.** A device that was paired before must come back online by itself, within about a minute and a half once it knows the new address.
 5. Put its new website online and sign in once. Then its page opens for visitors.
 6. If more than 72 hours have passed: Accounts sends its failed reports to Extend once more.
