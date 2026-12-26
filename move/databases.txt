@@ -2,7 +2,7 @@
 #
 # database   app            settings          its users, and the names under which their addresses are stored. The first user owns the database.
 #
-# `sorted=own`: there is no old Postgres to take the sorting from. CONNECTIONS: the most for each user; 40 if nothing is said.
+# `sorted=own`: there is no old Postgres. The app's data comes from files, or the database starts empty (remind_test). CONNECTIONS: the most for each user; 40 if nothing is said.
 accounts       accounts       CONNECTIONS=120   accounts=ACCOUNTS_DATABASE_URL
 apps           apps           sorted=own        apps=DATABASE_URL
 browser        browser        sorted=own        browser=SB_DATABASE_URL
@@ -18,7 +18,7 @@ organizations  organizations  -                 organizations=ORGANIZATIONS_DATA
 payments       payments       -                 payments=PAYMENTS_DATABASE_URL
 present        present        -                 present=PRESENT_DATABASE_URL
 remind         remind         -                 remind_migrator=REMIND_MIGRATOR_DATABASE_URL remind_runtime=REMIND_DATABASE_URL
-remind_test    remind         -                 remind_testing=REMIND_TEST_DATABASE_URL,REMIND_TEST_MIGRATOR_DATABASE_URL
+remind_test    remind         sorted=own        remind_testing=REMIND_TEST_DATABASE_URL,REMIND_TEST_MIGRATOR_DATABASE_URL
 ring           ring           sorted=own        ring=DATABASE_URL
 starter        starter        -                 starter=STARTER_DATABASE_URL
 stream         stream         sorted=own        stream=DATABASE_URL
