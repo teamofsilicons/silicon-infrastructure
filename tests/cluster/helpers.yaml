@@ -1,0 +1,100 @@
+# Stand-ins for what AWS gives us. All on the first server, whose network plays the role of the load balancer's and the databases' networks.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: coredns-custom, namespace: kube-system }
+data:   # like our private DNS: backend.<app>.teamofsilicons.com is the load balancer inside our network
+  names.override: |
+    rewrite stop name regex (.*)\.teamofsilicons\.com load-balancer.trial.svc.cluster.local answer auto
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: trial }
+spec: { selector: { app: postgres }, ports: [{ port: 5432 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: postgres, namespace: trial }
+spec:
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      nodeName: server
+      securityContext: { runAsUser: 999, runAsGroup: 999, fsGroup: 999 }
+      containers:
+        - name: postgres
+          image: postgres:18
+          args: [-c, ssl=on, -c, ssl_cert_file=/tls/tls.crt, -c, ssl_key_file=/tls/tls.key, -c, max_connections=300, -c, fsync=off]
+          env: [{ name: POSTGRES_PASSWORD_FILE, value: /tls/postgres-password }]
+          readinessProbe: { exec: { command: [pg_isready, -h, localhost, -U, postgres] }, periodSeconds: 2 }
+          volumeMounts: [{ name: tls, mountPath: /tls }, { name: data, mountPath: /var/lib/postgresql }]
+      volumes:
+        - { name: tls, secret: { secretName: trial, defaultMode: 0440 } }
+        - { name: data, emptyDir: {} }
+---
+# The load balancer: Traefik, for both classes. It talks to the pods directly, like the real one, and asks only copies that are ready.
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata: { name: alb }
+spec: { controller: traefik.io/ingress-controller }
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata: { name: alb-internal }
+spec: { controller: traefik.io/ingress-controller }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: load-balancer, namespace: trial }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: trial-load-balancer }
+rules:
+  - { apiGroups: ["", networking.k8s.io, discovery.k8s.io], resources: [services, secrets, nodes, endpointslices, ingresses, ingressclasses], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: trial-load-balancer }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: trial-load-balancer }
+subjects: [{ kind: ServiceAccount, name: load-balancer, namespace: trial }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: load-balancer, namespace: trial }
+data: { tls.yaml: "tls: { stores: { default: { defaultCertificate: { certFile: /tls/tls.crt, keyFile: /tls/tls.key } } } }" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: load-balancer, namespace: trial }
+spec: { selector: { app: load-balancer }, ports: [{ name: https, port: 443 }, { name: http, port: 80 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: load-balancer, namespace: trial }
+spec:
+  selector: { matchLabels: { app: load-balancer } }
+  template:
+    metadata: { labels: { app: load-balancer } }
+    spec:
+      nodeName: server
+      serviceAccountName: load-balancer
+      containers:
+        - name: traefik
+          image: traefik:v3
+          args:
+            - --entrypoints.http.address=:80
+            - --entrypoints.https.address=:443
+            - --entrypoints.https.http.tls=true
+            - --entrypoints.https.transport.respondingTimeouts.readTimeout=0
+            - --providers.kubernetesingress=true
+            - --providers.file.filename=/config/tls.yaml
+            - --ping=true
+            - --log.level=WARN
+          ports: [{ containerPort: 443, hostPort: 443 }, { containerPort: 80, hostPort: 80 }]
+          readinessProbe: { httpGet: { path: /ping, port: 8080 }, periodSeconds: 2 }
+          volumeMounts: [{ name: tls, mountPath: /tls }, { name: config, mountPath: /config }]
+      volumes:
+        - { name: tls, secret: { secretName: trial } }
+        - { name: config, configMap: { name: load-balancer } }

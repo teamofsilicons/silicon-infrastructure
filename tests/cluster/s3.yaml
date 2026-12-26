@@ -1,0 +1,14 @@
+# Stands for S3: http://s3.trial.svc.cluster.local:9090. add.sh makes the buckets.
+apiVersion: v1
+kind: Service
+metadata: { name: s3, namespace: trial }
+spec: { selector: { app: s3 }, ports: [{ port: 9090 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: s3, namespace: trial }
+spec:
+  selector: { matchLabels: { app: s3 } }
+  template:
+    metadata: { labels: { app: s3 } }
+    spec: { nodeName: server, containers: [{ name: s3, image: "adobe/s3mock:latest", ports: [{ containerPort: 9090 }], readinessProbe: { tcpSocket: { port: 9090 } } }] }

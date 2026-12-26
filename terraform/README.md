@@ -85,7 +85,7 @@ life plus ending together; we use 14 days and 6 hours ([source](https://docs.aws
 
 **AWS also runs Argo CD for you.** We don't use it: it takes $0.03 an hour plus $0.0015 per app and hour, needs AWS Identity Center for sign-ins, and stops every update
 after 120 seconds, while our database changes may take 15 minutes. It would remove one part and add another.
-([source](https://docs.aws.amazon.com/eks/latest/userguide/argocd-considerations.html))
+([needs](https://docs.aws.amazon.com/eks/latest/userguide/argocd-considerations.html), [limits](https://docs.aws.amazon.com/eks/latest/userguide/argocd-comparison.html), [price](https://aws.amazon.com/eks/pricing/))
 
 ## Not checked on a real cluster yet
 

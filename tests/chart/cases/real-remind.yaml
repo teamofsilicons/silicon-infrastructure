@@ -1,0 +1,107 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: remind
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.remind.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/remind
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    REMIND_ACCOUNTS_WEBHOOK_SECRET: REMIND_ACCOUNTS_WEBHOOK_SECRET
+    REMIND_APP_SECRET: REMIND_APP_SECRET
+    REMIND_DATABASE_URL: REMIND_DATABASE_URL
+    REMIND_ENCRYPTION_KEYRING: REMIND_ENCRYPTION_KEYRING
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /remind-worker
+  health: true
+  reachable: false
+  internet: true
+  size:
+    cpu: 50m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 2
+    max: 3
+    cpu_percent: 70
+  settings: {}
+  secrets:
+    REMIND_DATABASE_URL: REMIND_DATABASE_URL
+    REMIND_APP_SECRET: REMIND_APP_SECRET
+    REMIND_ACCOUNTS_WEBHOOK_SECRET: REMIND_ACCOUNTS_WEBHOOK_SECRET
+    REMIND_ENCRYPTION_KEYRING: REMIND_ENCRYPTION_KEYRING
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  REMIND_APP_ID: example
+  REMIND_DATABASE_MAX_CONNECTIONS: example
+  REMIND_ENCRYPTION_CURRENT_VERSION: example
+  REMIND_ENVIRONMENT: example
+  REMIND_LOG_FILTER: example
+  REMIND_PROOF_ISSUERS: example
+  REMIND_WORKER_OPERATIONAL_BIND_ADDR: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_REMIND_BACKEND_URL: example
+  SILICON_REMIND_DOCS_URL: example
+  SILICON_TING_BACKEND_URL: example
+buckets: []
+secrets:
+  path: /silicon/production/remind
+  version: '1'
+  shared:
+  - REMIND_ACCOUNTS_WEBHOOK_SECRET
+  - REMIND_APP_SECRET
+  - REMIND_DATABASE_URL
+  - REMIND_ENCRYPTION_KEYRING
+  migrate:
+  - REMIND_MIGRATOR_DATABASE_URL
+  - REMIND_TEST_MIGRATOR_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 15
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

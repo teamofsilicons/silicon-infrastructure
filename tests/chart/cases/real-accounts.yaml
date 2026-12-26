@@ -1,0 +1,110 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: accounts
+environment: production
+group: core
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.accounts.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/accounts
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 250m
+    memory: 256Mi
+    memory_limit: 512Mi
+    tmp: 16Mi
+  scale:
+    min: 2
+    max: 6
+    cpu_percent: 70
+  secrets:
+    ACCOUNTS_DATABASE_URL: ACCOUNTS_DATABASE_URL
+    ACCOUNTS_ENCRYPTION_KEYRING: ACCOUNTS_ENCRYPTION_KEYRING
+    ACCOUNTS_INTERFACES_INTERNAL_TOKEN: ACCOUNTS_INTERFACES_INTERNAL_TOKEN
+    ACCOUNTS_INTERNAL_TOKEN: ACCOUNTS_INTERNAL_TOKEN
+    ACCOUNTS_JWT_PRIVATE_KEY: ACCOUNTS_JWT_PRIVATE_KEY
+    ACCOUNTS_POSTMARK_SERVER_TOKEN: ACCOUNTS_POSTMARK_SERVER_TOKEN
+    ACCOUNTS_SITE_KEY: ACCOUNTS_SITE_KEY
+    ACCOUNTS_TOKEN_PEPPER: ACCOUNTS_TOKEN_PEPPER
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  ACCOUNTS_APPLE_KEY_ID: example
+  ACCOUNTS_APPLE_SERVICES_ID: example
+  ACCOUNTS_APPLE_TEAM_ID: example
+  ACCOUNTS_COOKIE_SECURE: example
+  ACCOUNTS_DATABASE_MAX_CONNECTIONS: example
+  ACCOUNTS_DELIVERY: example
+  ACCOUNTS_DOCS_URL: example
+  ACCOUNTS_ENCRYPTION_CURRENT_VERSION: example
+  ACCOUNTS_ENVIRONMENT: example
+  ACCOUNTS_EXTRA_ALLOWED_ORIGINS: example
+  ACCOUNTS_GOOGLE_CLIENT_ID: example
+  ACCOUNTS_IP_TIMEZONE_HEADERS: example
+  ACCOUNTS_IRIS_BASE_URL: example
+  ACCOUNTS_JWT_KEY_ID: example
+  ACCOUNTS_LOG_FILTER: example
+  ACCOUNTS_POSTMARK_API_URL: example
+  ACCOUNTS_POSTMARK_FROM: example
+  ACCOUNTS_PROFILE_DIRECTORY_APP_IDS: example
+  ACCOUNTS_PUBLIC_URL: example
+  ACCOUNTS_REPORT_RECIPIENTS: example
+  ACCOUNTS_SERVER_THREADS: example
+  ACCOUNTS_TWILIO_API_URL: example
+  ACCOUNTS_TWILIO_FROM: example
+  ACCOUNTS_TWILIO_MESSAGING_SERVICE_SID: example
+  ACCOUNTS_TWILIO_VERIFY_API_URL: example
+  ACCOUNTS_TWILIO_VERIFY_SERVICE_SID: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_APPS_URL: example
+  SILICON_DEVELOPERS_URL: example
+  SILICON_INTERFACES_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_URL: example
+  SILICON_TING_BACKEND_URL: example
+buckets: []
+secrets:
+  path: /silicon/production/accounts
+  version: '1'
+  shared:
+  - ACCOUNTS_DATABASE_URL
+  - ACCOUNTS_ENCRYPTION_KEYRING
+  - ACCOUNTS_INTERFACES_INTERNAL_TOKEN
+  - ACCOUNTS_INTERNAL_TOKEN
+  - ACCOUNTS_JWT_PRIVATE_KEY
+  - ACCOUNTS_POSTMARK_SERVER_TOKEN
+  - ACCOUNTS_SITE_KEY
+  - ACCOUNTS_TOKEN_PEPPER
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 300
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

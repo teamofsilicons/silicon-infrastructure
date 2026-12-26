@@ -1,0 +1,22 @@
+[package]
+name = "sample"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "server"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dependencies.sqlx]   # with TLS, because our databases take nothing else
+version = "0.8"
+default-features = false
+features = ["postgres", "runtime-tokio", "tls-rustls-ring"]
+
+[profile.release]
+strip = true

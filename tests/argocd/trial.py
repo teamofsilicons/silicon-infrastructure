@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""Runs inside the trial cluster (run.sh starts it). It is a stand-in for GitHub: git over HTTP, commit statuses, starting a
+workflow. And it makes the releases with the same commands as .github/workflows/deploy.yml. Everything else is real: Argo CD,
+the chart, the sample app, release.py, record_release.py, setup.sh. Five apps, side by side, one for each way a release can go."""
+import base64
+import contextlib
+import datetime
+import hashlib
+import http.client
+import http.server
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from pathlib import Path
+
+HOST, REPO = "github.trial.svc", "teamofsilicons/silicon-infrastructure"
+WORK = Path("/tmp/work")
+SERVER, COPY, KEY, TOOLS = WORK / f"git/{REPO}.git", WORK / "copy", WORK / "key.pem", WORK / "bin"
+APPS = ("good", "never", "crash", "errors", "migrate")
+BEGAN, LOCK = time.time(), threading.Lock()
+failures, finished = [], []
+
+
+def say(app, text):
+    now = int(time.time() - BEGAN)
+    print(f"{now // 60:2}:{now % 60:02} {app:8} {text}", flush=True)
+
+
+def check(app, right, text):
+    say(app, ("ok      " if right else "FAILED  ") + text)
+    if not right:
+        failures.append(f"{app}: {text}")
+
+
+def run(*command, give=None, env=None, limit=300, fine=True, folder=WORK):
+    done = subprocess.run([str(c) for c in command], input=give, capture_output=True, text=True, timeout=limit, check=False, cwd=folder, env={**os.environ, **(env or {})})
+    if fine and done.returncode != 0:
+        raise RuntimeError(f"{' '.join(map(str, command))[:200]}\n{done.stdout[-1500:]}\n{done.stderr[-1500:]}")
+    return done.stdout if fine else done
+
+
+def k(*command, **options):
+    return run("kubectl", *command, **options)
+
+
+def get(*command):
+    return json.loads(k("get", *command, "-o", "json"))
+
+
+def seconds(text):
+    return datetime.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+
+
+# ---------------------------------------------------------------- the stand-in for GitHub and for AWS
+
+def commit(app, number):
+    return hashlib.sha1(f"{app} {number}".encode()).hexdigest()
+
+
+ORDER = {commit(app, n): n for app in APPS for n in (1, 2)}
+statuses, runs, answers = {}, {}, {app: [] for app in APPS}     # answers: (time, code, pod) of a visitor, 5 a second for each app
+
+
+def record_release(inputs, number):
+    """What record-release.yml does: a fresh copy of the repo, then the script."""
+    folder, output = WORK / f"run-{number}", WORK / f"output-{number}"
+    with LOCK:
+        run("git", "clone", "-q", SERVER, folder)
+        env = {k.upper(): v for k, v in inputs.items()} | {"GITHUB_TOKEN": "t", "GITHUB_OUTPUT": str(output), "GITHUB_ACTIONS": "true", "GITHUB_API_URL": "http://localhost:8080/api/v3"}
+        done = run(sys.executable, folder / "deploys/record_release.py", env=env, fine=False, folder=folder)
+    if done.returncode:
+        print(done.stdout + done.stderr, flush=True)
+    found = re.search(r"^answer=(.*)$", output.read_text() if output.exists() else "", re.M)
+    runs[number] = {"status": "completed", "conclusion": "failure" if done.returncode else "success", "answer": found and found[1]}
+
+
+class GitHub(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def answer(self, code, what, kind="application/json"):
+        data = what if isinstance(what, bytes) else json.dumps(what).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self):
+        if "chunked" in self.headers.get("Transfer-Encoding", ""):
+            data = b""
+            while size := int(self.rfile.readline().strip() or b"0", 16):
+                data += self.rfile.read(size)
+                self.rfile.readline()
+            self.rfile.readline()
+            return data
+        return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+
+    def git(self, path, query, data):
+        if not self.headers.get("Authorization"):                # Argo CD must sign in with the cluster App's token
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="git"')
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        env = {"GIT_PROJECT_ROOT": str(WORK / "git"), "GIT_HTTP_EXPORT_ALL": "1", "PATH_INFO": path, "QUERY_STRING": query, "REQUEST_METHOD": self.command,
+               "CONTENT_TYPE": self.headers.get("Content-Type", ""), "HTTP_CONTENT_ENCODING": self.headers.get("Content-Encoding", ""),
+               "GIT_PROTOCOL": self.headers.get("Git-Protocol", ""), "REMOTE_USER": "x", "CONTENT_LENGTH": str(len(data))}
+        done = subprocess.run(["git", "http-backend"], input=data, capture_output=True, check=False, env={**os.environ, **env})
+        head, _, rest = done.stdout.partition(b"\r\n\r\n")
+        fields = dict(line.split(": ", 1) for line in head.decode().split("\r\n") if ": " in line)
+        self.answer(int(fields.get("Status", "200").split()[0]), rest, fields.get("Content-Type", "text/plain"))
+
+    def do_GET(self):  # noqa: N802
+        data = self.body()
+        address = urllib.parse.urlsplit(self.path)
+        path, query = address.path, dict(urllib.parse.parse_qsl(address.query))
+        if ".git/" in path:
+            return self.git(path, address.query, data)
+        if found := re.fullmatch(r"/numbers/(\w+)", path):
+            part = [code for at, code, _ in answers[found[1]] if float(query["from"]) <= at < float(query["to"])]
+            return self.answer(200, {"requests": len(part), "errors": sum(code >= 500 for code in part)})
+        path = path.removeprefix("/api/v3")
+        if re.fullmatch(r"/app/installations/\d+/access_tokens", path):
+            header, claims, signature = self.headers["Authorization"].split()[1].split(".")
+            (WORK / "signature").write_bytes(base64.urlsafe_b64decode(signature + "=="))
+            right = subprocess.run(["openssl", "dgst", "-sha256", "-verify", f"{KEY}.pub", "-signature", WORK / "signature"], input=f"{header}.{claims}".encode(),
+                                   capture_output=True, check=False).returncode == 0
+            until = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+            return self.answer(201 if right else 401, {"token": "short-lived", "expires_at": until.strftime("%Y-%m-%dT%H:%M:%SZ")})
+        if path.endswith("/dispatches"):
+            number = len(runs) + 1
+            runs[number] = {"status": "in_progress", "conclusion": None}
+            threading.Thread(target=record_release, args=(json.loads(data)["inputs"], number), daemon=True).start()
+            return self.answer(200, {"workflow_run_id": number, "run_url": "", "html_url": ""})
+        if found := re.search(r"/actions/runs/(\d+)(/artifacts)?$", path):
+            one = runs[int(found[1])]
+            return self.answer(200, {"artifacts": [{"name": one["answer"]}]} if found[2] else {k: one[k] for k in ("status", "conclusion")})
+        if found := re.fullmatch(r"/repos/example/(\w+)/statuses/(\w+)", path):
+            status = json.loads(data) | {"created_at": time.time()}
+            statuses.setdefault(found[2], []).insert(0, status)
+            say(found[1], f"status of version {ORDER[found[2]]}: {status['state']}, {status['description']}")
+            return self.answer(201, {})
+        if found := re.fullmatch(r"/repos/example/\w+/commits/(\w+)/statuses", path):
+            return self.answer(200, statuses.get(found[1], []))
+        if found := re.fullmatch(r"/repos/example/\w+/compare/(\w+)\.\.\.(\w+)", path):
+            a, b = ORDER.get(found[1], 99), ORDER.get(found[2], 0)
+            return self.answer(200, {"status": "ahead" if b > a else "behind" if b < a else "identical"})
+        if found := re.fullmatch(r"/repos/example/(\w+)/contents/deploy/pod.yaml", path):
+            return self.answer(200, pod_yaml(found[1]).encode(), "text/plain")
+        if path == "/installation/token":
+            return self.answer(200, {})
+        return self.answer(404, {"message": path})
+
+    do_POST = do_DELETE = do_GET
+
+
+def visitor(app):
+    """Somebody who asks for the start page 5 times a second, with a new connection each time."""
+    while True:
+        start, code, pod = time.time(), 0, None
+        with contextlib.suppress(OSError, http.client.HTTPException, ValueError):
+            connection = http.client.HTTPConnection(f"{app}.{app}.svc", 8080, timeout=3)
+            connection.request("GET", "/")
+            answer = connection.getresponse()
+            code, pod = answer.status, json.loads(answer.read() or b"{}").get("pod")
+            connection.close()
+        answers[app].append((start, code, pod))
+        time.sleep(max(0, 0.2 - (time.time() - start)))
+
+
+def load_balancers():
+    """Stands for AWS: gives every Ingress an address, because Argo CD waits for one."""
+    while True:
+        with contextlib.suppress(Exception):
+            for one in get("ingress", "-A")["items"]:
+                if not one["status"].get("loadBalancer"):
+                    k("-n", one["metadata"]["namespace"], "patch", "ingress", one["metadata"]["name"], "--subresource=status", "--type=merge",
+                      "-p", '{"status":{"loadBalancer":{"ingress":[{"hostname":"lb.example.com"}]}}}')
+        time.sleep(2)
+
+
+memory = {}
+
+
+def measure():
+    while True:
+        for namespace in ("argocd", "external-secrets"):
+            for line in run("kubectl", "-n", namespace, "top", "pod", "--no-headers", fine=False).stdout.splitlines():
+                name, _, used = line.split()[:3]
+                name = re.sub(r"(-[0-9a-f]{8,10}-\w{5}|-0)$", "", name)
+                memory[name] = max(memory.get(name, 0), int(used.rstrip("Mi")))
+        time.sleep(10)
+
+
+# ---------------------------------------------------------------- preparing
+
+def pod_yaml(app):
+    text = Path("/repo/sample-app/deploy/pod.yaml").read_text(encoding="utf-8")
+    return text.replace("name: sample\n", f"name: {app}\n", 1).replace("backend.sample.", f"backend.{app}.")
+
+
+def prepare():
+    WORK.mkdir()                                                 # every program runs in here, never in the repo
+    for folder in (SERVER.parent, TOOLS):
+        folder.mkdir(parents=True)
+    run("openssl", "genrsa", "-out", KEY, "2048")
+    run("openssl", "rsa", "-in", KEY, "-pubout", "-out", f"{KEY}.pub")
+    images = {}
+    for line in Path("/images/list").read_text().splitlines():
+        repository, digest, version = line.split()
+        app = repository.split("/")[1].removesuffix("-renderer")
+        images.setdefault(repository, {}).setdefault(digest, []).extend(commit(app, n) for n in (1, 2) if version == "renderer" or (n == 1) == (version == "one"))
+    (WORK / "images.json").write_text(json.dumps(images))
+    (TOOLS / "aws").write_text(f"""#!{sys.executable}
+import json, sys
+a = sys.argv
+if a[1] == "ssm":
+    print(json.dumps({{"app_id": 1, "installation_id": 2, "private_key": open("{KEY}").read()}}))
+else:
+    digest = a[a.index("--image-ids") + 1].split("=")[1]
+    tags = json.load(open("{WORK}/images.json")).get(a[a.index("--repository-name") + 1], {{}}).get(digest)
+    if tags is None:
+        sys.exit("ImageNotFoundException")
+    print(json.dumps({{"imageDetails": [{{"imageDigest": digest, "imageTags": tags}}]}}))
+""")
+    (TOOLS / "aws").chmod(0o755)
+    os.environ["PATH"] = f"{TOOLS}:{os.environ['PATH']}"
+    run("git", "config", "--global", "user.name", "trial")
+    run("git", "config", "--global", "user.email", "trial@example.com")
+    run("git", "config", "--global", "safe.directory", "*")
+    # A copy of this repo with the stand-in's address and shorter times. Everything else stays as it is.
+    COPY.mkdir()
+    for name in ("argocd", "chart", "deploys", "scripts"):
+        shutil.copytree(f"/repo/{name}", COPY / name)
+    (COPY / "argocd/production/platform.yaml").unlink(missing_ok=True)     # AWS's parts, not in this test
+    for file in (COPY / "argocd").rglob("*.yaml"):
+        text = file.read_text().replace(f"https://github.com/{REPO}.git", f"http://{HOST}/{REPO}.git")
+        text = text.replace("appID: $github-appID", f"enterpriseBaseURL: http://{HOST}/api/v3\n    appID: $github-appID")
+        text = text.replace("            platform:\n", "            progressDeadlineSeconds: 60\n            platform:\n              watch: { minutes: 2, "
+                            f"errorsFrom: 'http://{HOST}:443/numbers/{{{{ index .path.segments 1 }}}}' }}\n")
+        file.write_text(text)
+    (COPY / "deploys/known-apps.json").write_text(json.dumps({app: f"example/{app}" for app in APPS}))
+    for app in APPS:
+        folder = COPY / f"apps/{app}/production"
+        folder.mkdir(parents=True)
+        (folder / "settings.yaml").write_text("env: { SAMPLE_GREETING: Hello }\nscale: { min: 2 }\n")
+        (WORK / f"{app}.yaml").write_text(pod_yaml(app))
+        run(sys.executable, COPY / "scripts/pod_values.py", "needs", "--app", app, "--from", WORK / f"{app}.yaml")
+    run("git", "init", "-q", "-b", "main", COPY)
+    run("git", "-C", COPY, "add", "-A")
+    run("git", "-C", COPY, "commit", "-qm", "start")
+    run("git", "clone", "-q", "--bare", COPY, SERVER)
+    for port in (8080, 443):
+        threading.Thread(target=http.server.ThreadingHTTPServer(("", port), GitHub).serve_forever, daemon=True).start()
+    for work in (load_balancers, measure):
+        threading.Thread(target=work, daemon=True).start()
+
+
+def install():
+    """External Secrets with made-up secrets, the databases, and Argo CD with our own setup.sh."""
+    run("helm", "repo", "add", "external-secrets", "https://charts.external-secrets.io")
+    run("helm", "install", "external-secrets", "external-secrets/external-secrets", "--version", "3.0.0", "-n", "external-secrets", "--create-namespace",
+        "--set", "webhook.create=false,certController.create=false", "--wait", "--timeout", "4m")
+    address = "postgres://postgres:test-only@postgres.trial.svc:5432/"
+    data = [{"key": f"/silicon/production/{app}/{name}", "value": address + app} for app in APPS for name in ("DATABASE_URL", "SAMPLE_MIGRATOR_DATABASE_URL")]
+    store = {"apiVersion": "external-secrets.io/v1", "kind": "ClusterSecretStore", "metadata": {"name": "aws"}, "spec": {"provider": {"fake": {"data": data}}}}
+    k("apply", "-f", "-", give=json.dumps(store))
+    for app in APPS:
+        k("-n", "trial", "exec", "postgres", "--", "createdb", "-U", "postgres", app)
+    say("cluster", "External Secrets and databases are ready")
+    folder = "/var/run/secrets/kubernetes.io/serviceaccount"
+    k("config", "set-cluster", "trial", "--server=https://kubernetes.default.svc", f"--certificate-authority={folder}/ca.crt")
+    k("config", "set-credentials", "trial", f"--token={Path(folder, 'token').read_text()}")
+    k("config", "set-context", "trial", "--cluster=trial", "--user=trial")
+    print(run("bash", COPY / "argocd/install/setup.sh", "trial", limit=420, env={
+        "REGISTRY": "registry.test:5000", "BUCKET_PREFIX": "example", "LOAD_BALANCER_CIDRS": '["10.42.0.0/16"]', "REPOSITORY": f"http://{HOST}/{REPO}.git",
+        "GITHUB_API": f"http://{HOST}/api/v3"})[-300:])
+    say("cluster", "Argo CD is ready")
+
+
+# ---------------------------------------------------------------- the releases
+
+def script(app, *arguments):
+    """release.py, exactly as deploy.yml calls it."""
+    output = WORK / f"answer-{app}"
+    output.write_text("")
+    done = run(sys.executable, "/repo/deploys/release.py", *arguments, fine=False, limit=1500, env={
+        "GITHUB_API_URL": "http://localhost:8080/api/v3", "GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": f"example/{app}", "GITHUB_OUTPUT": str(output)})
+    return done.returncode, dict(line.split("=", 1) for line in output.read_text().splitlines()), done.stdout + done.stderr
+
+
+def release(app, number):
+    images = json.loads((WORK / "images.json").read_text())
+    wanted = commit(app, number)
+    digests = {name: next(d for d, tags in images[repo].items() if wanted in tags)
+               for name, repo in (("server", f"silicon/{app}"), ("renderer", f"silicon/{app}-renderer"))}
+    code, answer, text = script(app, "record", "--action", "release", "--app", app, "--commit", wanted, "--images", json.dumps(digests))
+    if code:
+        raise RuntimeError(text)
+    return answer
+
+
+def wait(app, answer, limit=900):
+    code, _, text = script(app, "wait", "--commit", answer["commit"], "--released-at", answer["released_at"], "--limit", str(limit))
+    return code, text
+
+
+def back(app, *arguments):
+    code, answer, text = script(app, "record", "--action", "back", "--app", app, *arguments)
+    if code:
+        raise RuntimeError(text)
+    return answer
+
+
+def sets(app):
+    """The server's ReplicaSets, the oldest first."""
+    found = [r for r in get("-n", app, "replicaset", "-l", "app.kubernetes.io/component=server")["items"]]
+    return sorted(found, key=lambda r: r["metadata"]["creationTimestamp"])
+
+
+def job(app, name):
+    return [j for j in get("-n", app, "job")["items"] if j["metadata"]["name"].startswith(name)]
+
+
+def first_release(app):
+    begun = time.time()
+    code, text = wait(app, release(app, 1))
+    if code:
+        print(text, k("-n", "argocd", "get", "application", app, "-o", "jsonpath={.status.operationState.message} {.status.health}", fine=False).stdout,
+              k("-n", app, "get", "pod,job,externalsecret", fine=False).stdout, flush=True)
+        raise RuntimeError("the first release did not go through")
+    check(app, True, f"first release is live and watched after {time.time() - begun:.0f} s")
+    threading.Thread(target=visitor, args=(app,), daemon=True).start()
+    time.sleep(3)
+
+
+def bad_release(app, words, *, disturbs):
+    """Version 2 is broken. It must turn red, and version 1 must come back."""
+    old, begun = sets(app)[-1], time.time()
+    answer = release(app, 2)
+    code, text = wait(app, answer)
+    red = time.time()
+    check(app, code == 1 and words in text, f"version 2 turned red after {red - begun:.0f} s: {text.strip().splitlines()[-1]}")
+    after = back(app, "--failed", answer["commit"])
+    check(app, after["commit"] == commit(app, 1), "the way back leads to version 1")
+    code, text = wait(app, after)
+    check(app, code == 0, f"version 1 is live again {time.time() - red:.0f} s after the red status, {time.time() - begun:.0f} s after the start")
+    time.sleep(2)
+    seen = [a for a in answers[app] if a[0] >= begun]
+    wrong = [a for a in seen if a[1] != 200]
+    right = [a for a in seen[-10:] if a[1] == 200 and (a[2] or "").startswith(old["metadata"]["name"])]
+    check(app, len(right) == 10, "the last 10 answers all came from version 1")
+    if disturbs:
+        check(app, bool(wrong), f"from the first wrong answer to the last one: {wrong[-1][0] - wrong[0][0]:.0f} s ({len(wrong)} of {len(seen)} answers)" if wrong else "no wrong answer at all")
+    else:
+        check(app, not wrong, f"visitors noticed nothing: {len(wrong)} of {len(seen)} answers were wrong")
+    return old, begun
+
+
+def good():
+    first_release("good")
+    begun = time.time()
+    answer = release("good", 2)
+    code, text = wait("good", answer)
+    ended = time.time()
+    check("good", code == 0, f"version 2 is live and watched after {ended - begun:.0f} s {'' if code == 0 else text}")
+    migrate, new = job("good", "good-migrate")[0], sets("good")[-1]
+    check("good", seconds(migrate["status"]["completionTime"]) <= seconds(new["metadata"]["creationTimestamp"]), "migrate was done before the first new copy")
+    watched = job("good", f"watch-{answer['commit'][:8]}")
+    green = next(s for s in statuses[answer["commit"]] if s["state"] == "success")
+    check("good", len(watched) == 1 and seconds(watched[0]["status"]["completionTime"]) <= green["created_at"] + 1, "green came only after the watch had ended")
+    check("good", len(job("good", "watch-")) == 1, "the watch job of version 1 is gone")
+    check("good", len(statuses[answer["commit"]]) == 1 and len(statuses[commit("good", 1)]) == 1, "each release has exactly one status")
+    wrong = [a for a in answers["good"] if begun <= a[0] <= ended and a[1] != 200]
+    check("good", not wrong, f"visitors noticed nothing: {len(wrong)} wrong answers in {ended - begun:.0f} s")
+    # A change by hand.
+    k("-n", "good", "set", "env", "deployment/good", "BY_HAND=yes")
+    k("-n", "good", "delete", "service", "good-renderer")
+    begun = time.time()
+    while time.time() - begun < 90:
+        env = get("-n", "good", "deployment", "good")["spec"]["template"]["spec"]["containers"][0]["env"]
+        if all(e["name"] != "BY_HAND" for e in env) and k("-n", "good", "get", "service", "good-renderer", fine=False).returncode == 0:
+            break
+        time.sleep(1)
+    check("good", time.time() - begun < 90, f"a change by hand and a deleted service were put right after {time.time() - begun:.0f} s")
+    # A person goes back.
+    begun = time.time()
+    after = back("good", "--commit", commit("good", 1)[:9])
+    code, _ = wait("good", after)
+    check("good", code == 0 and after["commit"] == commit("good", 1), f"going back by hand took {time.time() - begun:.0f} s")
+    # A server is replaced while a release is watched: the watch must not call that trouble.
+    answer = release("good", 2)
+    while not [j for j in job("good", "watch-") if j["metadata"]["name"].startswith(f"watch-{answer['commit'][:8]}") and j["status"].get("active")]:
+        time.sleep(2)
+    time.sleep(10)
+    pod = get("-n", "good", "pod", "-l", "app.kubernetes.io/component=watch", "--field-selector=status.phase=Running")["items"][0]["metadata"]["name"]
+    eviction = {"apiVersion": "policy/v1", "kind": "Eviction", "metadata": {"name": pod, "namespace": "good"}}
+    k("create", "--raw", f"/api/v1/namespaces/good/pods/{pod}/eviction", "-f", "-", give=json.dumps(eviction))
+    code, text = wait("good", answer)
+    check("good", code == 0, f"the watch went on after its pod was moved to another server {'' if code == 0 else text}")
+
+
+def never():
+    first_release("never")
+    bad_release("never", "did not get ready", disturbs=False)
+
+
+def crash():
+    first_release("crash")
+    bad_release("crash", "crashed", disturbs=True)
+
+
+def errors():
+    first_release("errors")
+    bad_release("errors", "too many error answers", disturbs=True)
+
+
+def migrate():
+    first_release("migrate")
+    before = len(sets("migrate"))
+    bad_release("migrate", "migrate did not finish", disturbs=False)
+    check("migrate", len(sets("migrate")) == before, "no new copy was ever started")
+
+
+def one(scenario):
+    try:
+        scenario()
+        finished.append(scenario.__name__)
+    except Exception as problem:  # pylint: disable=broad-except
+        check(scenario.__name__, False, f"stopped: {type(problem).__name__} {problem}")
+
+
+def main():
+    prepare()
+    install()
+    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(1080)
+    if sorted(finished) != sorted(APPS):                         # counted, so that a part that died silently is noticed too
+        check("all", False, f"only these came to their end within 18 minutes: {finished}")
+    print("\nMost memory in use, MiB: " + ", ".join(f"{name} {used}" for name, used in sorted(memory.items())))
+    if failures:
+        for app in {f.split(":")[0] for f in failures} & set(APPS):
+            print(f"--- {app}\n" + k("-n", app, "get", "pod,job", fine=False).stdout
+                  + k("-n", "argocd", "get", "application", app, "-o", "jsonpath={.status.sync.status} {.status.health} {.status.operationState.phase} {.status.operationState.message}", fine=False).stdout)
+        print(k("-n", "argocd", "logs", "deploy/argocd-notifications-controller", "--tail=15", fine=False).stdout[-3000:])
+        print(k("-n", "argocd", "logs", "deploy/argocd-applicationset-controller", "--tail=8", fine=False).stdout[-2500:])
+    print(f"\n{'FAILED: ' + '; '.join(failures) if failures else 'ALL GOOD'}", flush=True)
+    os._exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

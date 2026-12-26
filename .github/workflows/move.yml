@@ -24,4 +24,5 @@ jobs:
           for v in 16 17 18; do for part in copy damage users live; do
             ( if OLD_VERSION=$v tests/move/run.sh $part > $v.$part.txt 2>&1 < /dev/null; then echo ok > $v.$part.passed; fi ) &
           done; done; wait
-          cat 1*.txt; passed=$(find . -maxdepth 1 -name '*.passed' | wc -l); echo "$passed of 12 parts passed"; [ "$passed" -eq 12 ]
+          cat 1*.txt; for f in 1*.txt; do [ -f "${f%.txt}.passed" ] || .github/scripts/note.sh "$f" "$f"; done
+          passed=$(find . -maxdepth 1 -name '*.passed' | wc -l); echo "$passed of 12 parts passed"; [ "$passed" -eq 12 ]

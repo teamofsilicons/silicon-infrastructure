@@ -1,0 +1,81 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: organizations
+environment: production
+group: core
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.organizations.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/organizations
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 2
+    max: 6
+    cpu_percent: 70
+  secrets:
+    ORGANIZATIONS_APP_SECRET: ORGANIZATIONS_APP_SECRET
+    ORGANIZATIONS_DATABASE_URL: ORGANIZATIONS_DATABASE_URL
+    ORGANIZATIONS_SESSION_KEY: ORGANIZATIONS_SESSION_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  ORGANIZATIONS_BIND: example
+  ORGANIZATIONS_DATABASE_CONNECTIONS: example
+  ORGANIZATIONS_DELIVERY: example
+  ORGANIZATIONS_ENVIRONMENT: example
+  ORGANIZATIONS_LOG: example
+  ORGANIZATIONS_TING_APP_ID: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_ACCOUNTS_URL: example
+  SILICON_APPS_BACKEND_URL: example
+  SILICON_CONTACTS_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_URL: example
+  SILICON_TING_BACKEND_URL: example
+  TOKIO_WORKER_THREADS: example
+buckets: []
+secrets:
+  path: /silicon/production/organizations
+  version: '1'
+  shared:
+  - ORGANIZATIONS_APP_SECRET
+  - ORGANIZATIONS_DATABASE_URL
+  - ORGANIZATIONS_SESSION_KEY
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 60
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

@@ -1,0 +1,86 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: spacestation
+environment: production
+group: core
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.spacestation.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/spacestation
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    CLICKHOUSE_QUERY_PASSWORD: CLICKHOUSE_QUERY_PASSWORD
+    CLICKHOUSE_URL: CLICKHOUSE_URL
+    DATABASE_URL: DATABASE_URL
+    REDIS_URL: REDIS_URL
+    SILICON_ACCOUNTS_APP_SECRET: SILICON_ACCOUNTS_APP_SECRET
+    SILICON_ACCOUNTS_WEBHOOK_SECRET: SILICON_ACCOUNTS_WEBHOOK_SECRET
+    SS_KEY: SS_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  DATABASE_CONNECTIONS: example
+  RUST_LOG: example
+  SILICON_ACCOUNTS_APP_ID: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_SPACESTATION_BACKEND_URL: example
+  SILICON_SPACESTATION_URL: example
+  TOKIO_WORKER_THREADS: example
+buckets: []
+secrets:
+  path: /silicon/production/spacestation
+  version: '1'
+  shared:
+  - CLICKHOUSE_QUERY_PASSWORD
+  - CLICKHOUSE_URL
+  - DATABASE_URL
+  - REDIS_URL
+  - SILICON_ACCOUNTS_APP_SECRET
+  - SILICON_ACCOUNTS_WEBHOOK_SECRET
+  - SS_KEY
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: true
+  otherPorts:
+  - 8123
+  - 8443
+  - 9000
+  - 9440
+stop:
+  seconds: 30
+maxRequestSeconds: 60
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

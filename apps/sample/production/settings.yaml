@@ -1,0 +1,5 @@
+# Values for production. Names come from pod.yaml. Never a secret here: those are in the AWS Parameter Store (/silicon/production/sample).
+env:
+  SAMPLE_GREETING: Hello from production
+# Two copies, as an example of an override.
+scale: { min: 2 }

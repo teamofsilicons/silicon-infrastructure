@@ -1,0 +1,69 @@
+# Tells GitHub how a release went: a status `silicon/production` on the app's commit. The deploy workflow waits for it.
+# Green: these images run, are ready, and were watched. Red: something failed, and the workflow puts the last good release back.
+# The app repos are public, so the text only says what failed, never a message from the cluster.
+#
+# The words in [ ] are the release's `released_at`, its name. A status is written only when the commit of this repo that
+# Argo CD compared with, or updated to, is at least that new. So an old version that is still healthy gives no green, and
+# an old failure gives no red. Pull requests here must be squashed, never rebased: a rebase keeps an older time.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+data:
+  service.github: |
+    appID: $github-appID
+    installationID: $github-installationID
+    privateKey: $github-privateKey
+  trigger.release-ready: |
+    - when: >-
+        app.status?.sync?.status == 'Synced'
+        and app.status?.health?.status == 'Healthy'
+        and app.status?.operationState?.phase not in ['Running', 'Terminating']
+        and all(split(app.metadata.annotations['silicon/digests'], ','), {toJSON(app.status?.summary?.images) contains #})
+        and repo.GetCommitMetadata(app.status.sync.revision).Date.Unix() >= time.Parse(app.metadata.annotations['silicon/released-at']).Unix()
+      oncePer: app.metadata.annotations['silicon/released-at']
+      send: [release-ready]
+  trigger.release-failed: |
+    # The update stopped with an error: migrate, a rollout that got nowhere, or the watch.
+    - when: >-
+        app.status?.operationState?.phase in ['Error', 'Failed']
+        and app.status?.operationState?.operation?.sync?.revision != nil
+        and repo.GetCommitMetadata(app.status.operationState.operation.sync.revision).Date.Unix() >= time.Parse(app.metadata.annotations['silicon/released-at']).Unix()
+      oncePer: app.metadata.annotations['silicon/released-at']
+      send: [release-failed]
+    # Or everything is in place, but something in it is broken. Only in the first two hours, so that later trouble that has
+    # nothing to do with the release doesn't turn an old commit red.
+    - when: >-
+        app.status?.sync?.status == 'Synced'
+        and app.status?.health?.status == 'Degraded'
+        and app.status?.operationState?.phase not in ['Running', 'Terminating']
+        and time.Now().Unix() - time.Parse(app.metadata.annotations['silicon/released-at']).Unix() < 7200
+        and repo.GetCommitMetadata(app.status.sync.revision).Date.Unix() >= time.Parse(app.metadata.annotations['silicon/released-at']).Unix()
+      oncePer: app.metadata.annotations['silicon/released-at']
+      send: [release-failed]
+  template.release-ready: |
+    message: '[{{index .app.metadata.annotations "silicon/released-at"}}] live: ready, watched, and well'
+    github:
+      repoURLPath: 'https://github.com/{{index .app.metadata.annotations "silicon/repo"}}'
+      revisionPath: '{{index .app.metadata.annotations "silicon/commit"}}'
+      status:
+        state: success
+        label: silicon/production
+        targetURL: 'https://github.com/{{index .app.metadata.annotations "silicon/repo"}}/commit/{{index .app.metadata.annotations "silicon/commit"}}'
+  template.release-failed: |
+    message: >-
+      {{- $all := toJson .app.status -}}
+      [{{index .app.metadata.annotations "silicon/released-at"}}] failed:
+      {{if contains "exit code 11" $all}}the new copies crashed
+      {{- else if contains "exit code 12" $all}}the new copies stopped being ready
+      {{- else if contains "exit code 13" $all}}too many error answers
+      {{- else if regexMatch "\"hookPhase\":\"(Failed|Error)\",\"hookType\":" $all}}migrate did not finish, the old copies keep running
+      {{- else if contains "backoff limit" $all}}the job that watches the release could not run
+      {{- else}}the new copies did not get ready, the old ones keep running{{end}}
+    github:
+      repoURLPath: 'https://github.com/{{index .app.metadata.annotations "silicon/repo"}}'
+      revisionPath: '{{index .app.metadata.annotations "silicon/commit"}}'
+      status:
+        state: failure
+        label: silicon/production
+        targetURL: 'https://github.com/{{index .app.metadata.annotations "silicon/repo"}}/commit/{{index .app.metadata.annotations "silicon/commit"}}'

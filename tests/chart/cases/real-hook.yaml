@@ -1,0 +1,111 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: hook
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.hook.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/hook
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    HOOK_ACCOUNTS_WEBHOOK_SECRET: HOOK_ACCOUNTS_WEBHOOK_SECRET
+    HOOK_APP_SECRET: HOOK_APP_SECRET
+    HOOK_CURSOR_SIGNING_KEY: HOOK_CURSOR_SIGNING_KEY
+    HOOK_DATABASE_URL: HOOK_DATABASE_URL
+    HOOK_ENCRYPTION_KEYS: HOOK_ENCRYPTION_KEYS
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /server
+  - worker
+  health: true
+  reachable: false
+  internet: true
+  size:
+    cpu: 50m
+    memory: 32Mi
+    memory_limit: 128Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 2
+    cpu_percent: 70
+  settings: {}
+  secrets:
+    HOOK_DATABASE_URL: HOOK_WORKER_DATABASE_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  HOOK_API_DATABASE_ROLE: example
+  HOOK_APP_ID: example
+  HOOK_CONCURRENCY_LIMIT: example
+  HOOK_DATABASE_MAX_CONNECTIONS: example
+  HOOK_ENCRYPTION_CURRENT_VERSION: example
+  HOOK_LOG_FILTER: example
+  HOOK_SHUTDOWN_DRAIN_SECONDS: example
+  HOOK_SHUTDOWN_TIMEOUT_SECONDS: example
+  HOOK_THREADS: example
+  HOOK_TING_APP_ID: example
+  HOOK_WORKER_DATABASE_MAX_CONNECTIONS: example
+  HOOK_WORKER_DATABASE_ROLE: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_HOOK_BACKEND_URL: example
+  SILICON_TING_BACKEND_URL: example
+buckets: []
+secrets:
+  path: /silicon/production/hook
+  version: '1'
+  shared:
+  - HOOK_ACCOUNTS_WEBHOOK_SECRET
+  - HOOK_APP_SECRET
+  - HOOK_CURSOR_SIGNING_KEY
+  - HOOK_DATABASE_URL
+  - HOOK_ENCRYPTION_KEYS
+  - HOOK_WORKER_DATABASE_URL
+  migrate:
+  - HOOK_MIGRATOR_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 15
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

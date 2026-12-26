@@ -1,0 +1,81 @@
+{{- /* What must be there before the migrate job runs: ServiceAccount, settings, secrets. */ -}}
+{{- $order := include "backend.order" (list $ "-3" "first") -}}
+{{- $labels := include "backend.labels" (list $ "server") -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "backend.serviceAccount" . }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "backend.settingsName" . }}
+  labels: {{- $labels | nindent 4 }}
+  annotations:
+    {{- $order | nindent 4 }}
+    argocd.argoproj.io/sync-options: PruneLast=true   # the old settings go only after the new copies work
+immutable: true
+data: {{- include "backend.settingsData" . | nindent 2 }}
+---
+# From https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem. With it a program can be sure that it talks to our database:
+# the stored addresses end with ?sslmode=verify-full&sslrootcert=/certificates/rds.pem
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.app }}-rds-certificates
+  labels: {{- $labels | nindent 4 }}
+  annotations:
+    {{- $order | nindent 4 }}
+    argocd.argoproj.io/sync-options: ServerSideApply=true   # otherwise Argo CD writes the whole file into a note of limited size as well
+data:
+  rds.pem: |
+    {{- $file := .Files.Get "files/rds-certificates.txt" }}
+    {{- if not (contains "BEGIN CERTIFICATE" $file) }}{{ fail "files/rds-certificates.txt is missing or empty in the chart" }}{{ end }}
+    {{- $file | nindent 4 }}
+{{- if eq .Values.secrets.source "external" }}
+{{- $sets := dict (include "backend.secretsName" .) .Values.secrets.shared }}
+{{- if .Values.migrate.command }}
+{{- $_ := set $sets (include "backend.migrateSecretsName" .) .Values.secrets.migrate }}
+{{- end }}
+{{- range $name, $keys := $sets }}
+{{- if $keys }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}
+  labels: {{- $labels | nindent 4 }}
+  annotations:
+    {{- $order | nindent 4 }}
+    argocd.argoproj.io/sync-options: PruneLast=true
+spec:
+  refreshPolicy: Periodic
+  refreshInterval: {{ $.Values.secrets.refreshInterval }}
+  secretStoreRef: { kind: ClusterSecretStore, name: {{ $.Values.secrets.store }} }
+  target: { name: {{ $name }}, creationPolicy: Owner, deletionPolicy: Retain }
+  data:
+    {{- range $keys }}
+    - secretKey: {{ . }}
+      remoteRef: { key: {{ $.Values.secrets.path }}/{{ . }} }
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.certificate }}
+---
+# cert-manager fetches the certificate and renews it. The pod waits until it is there.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.app }}
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "-3" "") | nindent 4 }}
+spec:
+  secretName: {{ .Values.app }}-certificate
+  dnsNames: [{{ .Values.certificate }}]
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { group: cert-manager.io, kind: ClusterIssuer, name: {{ .Values.platform.certificateIssuer }} }
+{{- end }}
