@@ -4,6 +4,7 @@ practice: true
 environment: production
 group: core
 host: backend.every.example.com
+alsoHosts: [api.every.example.com]
 commit: "1111111111111111111111111111111111111111"
 image: { repository: silicon/every-thing, digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111" }
 platform:

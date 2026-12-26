@@ -40,6 +40,7 @@ FILLED_IN = {"TRUSTED_PROXY_NETWORKS", "PEERS_HOST", "POD_IP", "POD_NAME", "HOST
 # The addresses of all our apps. The chart gives them to every pod, so nobody writes them a second time.
 ADDRESS_FILE = Path(__file__).resolve().parent.parent / "chart/backend/files/addresses.yaml"
 ADDRESS = re.compile(r"^SILICON_[A-Z0-9_]+_URL$")
+OUR_DOMAIN = ".teamofsilicons.com"
 OLD_NAMES = {"ACCOUNTS_BACKEND_URL": "SILICON_ACCOUNTS_BACKEND_URL", "ACCOUNTS_URL": "SILICON_ACCOUNTS_BACKEND_URL"}
 RESERVED = {"server", "migrate", "watch", "peers", "public", "practice", "certificate", "settings", "secrets", "reachable", "closed", "out"}
 AWS_ACTION = re.compile(r"^[a-z0-9-]+:[A-Za-z0-9]+\*?$")
@@ -309,7 +310,7 @@ def check_schedule(p, where, value):
 
 POD_KEYS = ["name", "group", "host", "serve", "migrate", "port", "needs", "env", "secrets", "migrate_secrets", "calls", "size", "scale",
             "live_connections", "workers", "jobs", "optional", "data_today", "max_request_mb", "max_request_seconds", "stop_seconds",
-            "peers", "calls_server", "practice_stand_ins", "update", "inner_ports", "public_ports", "paths", "signed_in_path"]
+            "peers", "calls_server", "practice_stand_ins", "update", "inner_ports", "public_ports", "paths", "signed_in_path", "also_hosts"]
 WORKER_KEYS = ["name", "command", "size", "scale", "health", "dockerfile", "reachable", "secrets", "internet", "calls_server", "env",
                "update", "stop_seconds", "inner_ports", "public_ports"]
 
@@ -326,6 +327,16 @@ def check_pod(data, file="pod.yaml"):
         p.error("group", f"must be core or app, not `{pod['group']}`")
     if pod["host"] and not HOST.match(str(pod["host"])):
         p.error("host", f"`{pod['host']}`: only the name, without https:// and without a path, for example backend.hook.teamofsilicons.com")
+    pod["also_hosts"] = names(p, "also_hosts", data.get("also_hosts"), HOST, "api.hook.teamofsilicons.com")   # older names of the same server
+    if len(pod["also_hosts"]) > 9:
+        p.error("also_hosts", f"{len(pod['also_hosts'])} names are too many, 9 is the most")
+    for name in pod["also_hosts"]:
+        if not name.endswith(OUR_DOMAIN):
+            p.error("also_hosts", f"`{name}` must end in {OUR_DOMAIN}")
+        elif name == pod["host"]:
+            p.error("also_hosts", f"`{name}` is already the `host`")
+        elif any(address == f"https://{name}" for key, address in ADDRESSES.items() if key.endswith("_BACKEND_URL")):
+            p.error("also_hosts", f"`{name}` is the address of another backend")
     if data.get("port", 8080) != 8080:
         p.error("port", "every backend answers on port 8080")
     pod["serve"] = command(p, "serve", data["serve"]) if data.get("serve") else []
@@ -557,7 +568,7 @@ def worker_secrets(p, where, worker, pod):
 # ---------------------------------------------------------------- needs.yaml: what an app may have on AWS
 
 NEEDS_KEYS = ["name", "group", "host", "postgres", "postgres_users", "files", "aws", "valkey", "other", "tcp", "udp", "certificate",
-              "calls_server", "secrets", "migrate_secrets", "images"]
+              "calls_server", "secrets", "migrate_secrets", "images", "also_hosts"]
 NEEDS_HEADER = """# What this app may have on AWS. Terraform reads this file and nothing else of the app.
 # Made by: scripts/pod_values.py needs --app {app} --from POD_YAML
 # A person looks at every change here, because the app itself must not be able to give itself rights.
@@ -573,17 +584,18 @@ def needs_of(pod):
         "aws": sorted(pod["aws"]), "valkey": pod["valkey"], "other": sorted(pod["other"]), "tcp": pod["tcp"], "udp": pod["udp"],
         "certificate": pod["certificate"], "calls_server": pod["calls_server"] or any(w["calls_server"] for w in pod["workers"]),
         "secrets": pod["stored"], "migrate_secrets": sorted(pod["migrate_secrets"]),
-        "images": sorted(w["name"] for w in pod["workers"] if w["own_image"]),
+        "images": sorted(w["name"] for w in pod["workers"] if w["own_image"]), "also_hosts": sorted(pod["also_hosts"]),
     }
 
 
 def check_needs(data, file):
-    """Checks a needs.yaml. Every key must be there, so that nothing is allowed or forbidden by accident."""
+    """Checks a needs.yaml. Every key must be there, so that nothing is allowed or forbidden by accident. Only also_hosts may be left out: none."""
     p = Problems(file)
     known(p, "", data, NEEDS_KEYS)
     for key in NEEDS_KEYS:
-        if data.get(key) is None:
+        if data.get(key) is None and key != "also_hosts":
             p.error("", f"`{key}` is missing")
+    names(p, "also_hosts", data.get("also_hosts"), HOST, "api.hook.teamofsilicons.com")
     for key in ("postgres", "valkey", "calls_server"):
         yes_no(p, key, data, key, False)
     names(p, "postgres_users", data.get("postgres_users"), DB_USER, "hook_worker")
@@ -621,6 +633,7 @@ def too_much(asked, allowed):
             result.append(f"files: {bucket['name']} with browser: true")
     for key in ("aws", "other", "tcp", "udp", "secrets", "images"):
         result += [f"{key}: {item}" for item in asked[key] if item not in allowed[key]]
+    result += [f"also_hosts: {name}" for name in asked["also_hosts"] if name not in (allowed.get("also_hosts") or [])]
     # A secret of the server may become one of the migrate command only. The other way round gives the server more.
     result += [f"migrate_secrets: {item}" for item in asked["migrate_secrets"] if item not in allowed["migrate_secrets"] + allowed["secrets"]]
     return result
@@ -645,13 +658,21 @@ def doubled_users(p, root, app, users):
             p.error("postgres_users", f"the database user `{user}` already belongs to the app `{others[user]}`. Two apps must not share one")
 
 
+def doubled_hosts(p, root, app, hosts):
+    for file in sorted(root.glob("apps/*/needs.yaml")):
+        other = load(file) if file.parent.name != app else {}
+        for host in hosts:
+            if host == other.get("host") or host in (other.get("also_hosts") or []):
+                p.error("also_hosts", f"`{host}` already belongs to the app `{file.parent.name}`")
+
+
 def merge_needs(all_needs):
     """Everything that any of them asks for: staging and production may run different versions."""
     result = dict(all_needs[0])
     for other in all_needs[1:]:
         for key in ("postgres", "valkey", "calls_server", "certificate"):
             result[key] = result[key] or other[key]
-        for key in ("postgres_users", "aws", "other", "tcp", "udp", "secrets", "migrate_secrets", "images"):
+        for key in ("postgres_users", "aws", "other", "tcp", "udp", "secrets", "migrate_secrets", "images", "also_hosts"):
             result[key] = sorted(set(result[key]) | set(other[key]))
         buckets = {b["name"]: dict(b) for b in result["files"]}
         for bucket in other["files"]:
@@ -690,7 +711,7 @@ def build_values(pod, env, folder):
     p = Problems(file)
     raw = load(file)
     data = known(p, "", raw, ["env", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
-                          "cpu_request", "strict_spread", "practice", "practice_stand_ins"])
+                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused"])
     practice = yes_no(p, "practice", data, "practice", False)
     store = f"/silicon/{'practice' if practice else env}/{app}"
     no_private(p, "", file.read_text(encoding="utf-8"))
@@ -820,7 +841,8 @@ def build_values(pod, env, folder):
     values = {
         "app": app, "environment": env, "group": pod["group"], "commit": release.get("commit"),
         "host": pod["host"] if env == "production" else STAGING_HOST.format(app=app),
-        "practice": practice, "image": image, "cpuRequest": str(data.get("cpu_request") or ""),
+        "alsoHosts": sorted(pod["also_hosts"]) if env == "production" else [],
+        "practice": practice, "paused": yes_no(p, "paused", data, "paused", False), "image": image, "cpuRequest": str(data.get("cpu_request") or ""),
         "strictSpread": yes_no(p, "strict_spread", data, "strict_spread", False),
         "server": server, "migrate": {"command": [] if back else pod["migrate"]}, "workers": workers, "jobs": jobs,
         "settings": dict(sorted(settings.items())), "buckets": [{"name": b["name"], "env": b["env"]} for b in pod["buckets"] if b["env"]],
@@ -896,6 +918,7 @@ def run_needs(root, app, files):
             for text in too_much(needs_of(pod), new):
                 p.error("", f"{env} runs a version that still needs {text}. Add: --from {file}")
     doubled_users(p, root, app, new["postgres_users"])
+    doubled_hosts(p, root, app, new["also_hosts"])
     if not show(p):
         return False
     old = load(target) if target.exists() else {}
@@ -926,6 +949,7 @@ def render_one(root, app, env, only_check):
     for text in too_much(needs_of(pod), allowed):
         problems.error("", f"pod.yaml in {env} asks for something that isn't allowed yet: {text}")
     doubled_users(problems, root, app, allowed["postgres_users"])
+    doubled_hosts(problems, root, app, allowed.get("also_hosts") or [])
     if not show(problems):
         print(f"If this is wanted, a person runs `scripts/pod_values.py needs --app {app} --from {folder / env / 'pod.yaml'}`, "
               "looks at the change, runs Terraform, and starts the release again.", file=sys.stderr)

@@ -60,6 +60,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 - Port 8080, `/healthz`, `/readyz`. User and group 65532, not root, read-only disk, all capabilities dropped, `RuntimeDefault` seccomp, no ServiceAccount token.
 - Every pod gets `AWS_REGION` and `AWS_EC2_METADATA_DISABLED=true` from the chart. An app doesn't list them.
 - The load balancer ends a silent connection after 900 seconds, the same as the longest `max_request_seconds`.
+- Optional: `also_hosts` in pod.yaml, at most 9 older names below our domain that lead to the same server (approved through needs.yaml, not in a practice copy), and `paused: true` in settings.yaml: only `migrate` runs, everything else stays at 0 copies until the line is gone.
 - One copy of every program is normal. `update: stop_first` stops the old copy before the new one starts: then `max` is 1 and `stop_seconds` at most 30. Programs for live calls never use it.
 - Network rules: pods of one namespace may reach each other on every port (Stream passes frames between its copies). From outside only the load balancer reaches the server. A worker with `internet: false` has no way out except to answer.
 - A program believes `X-Forwarded-For` only from the networks in `TRUSTED_PROXY_NETWORKS`, and takes the last address in it that is not one of them. The chart sets it for every app to the load balancers'

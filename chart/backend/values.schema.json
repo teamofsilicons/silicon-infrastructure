@@ -80,6 +80,8 @@
     "group": {"enum": ["core", "app"]},
     "commit": {"type": "string"},
     "host": {"$ref": "#/definitions/text"},
+    "alsoHosts": {"type": "array", "maxItems": 9, "uniqueItems": true, "items": {"$ref": "#/definitions/text"}},
+    "paused": {"type": "boolean"},
     "image": {"$ref": "#/definitions/image"},
     "server": {
       "type": "object",

@@ -1,4 +1,5 @@
-{{- range $job := ternary list .Values.jobs .Values.practice }}
+{{- /* Paused: none at all, because Argo CD doesn't count a suspended one as healthy. */}}
+{{- range $job := ternary list .Values.jobs (or .Values.practice .Values.paused) }}
 ---
 apiVersion: batch/v1
 kind: CronJob

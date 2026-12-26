@@ -202,6 +202,15 @@ stop_seconds: 30
             if name not in ("SILICON_REMIND_DOCS_URL",):
                 self.assertEqual(address, f"https://{'backend.' if 'BACKEND' in name else ''}{app}.teamofsilicons.com")
 
+    def test_wrong_older_names(self):
+        self.good("also_hosts: [api.hook.teamofsilicons.com]\n")
+        self.bad("must end in .teamofsilicons.com", "also_hosts: [api.hook.example.com]\n")
+        self.bad("is already the `host`", "also_hosts: [backend.hook.teamofsilicons.com]\n")
+        self.bad("is the address of another backend", "also_hosts: [backend.ting.teamofsilicons.com]\n")
+        self.bad("isn't a usable name", "also_hosts: ['*.hook.teamofsilicons.com']\n")
+        self.bad("is there twice", "also_hosts: [api.hook.teamofsilicons.com, api.hook.teamofsilicons.com]\n")
+        self.bad("9 is the most", f"also_hosts: [{', '.join(f'a{i}.hook.teamofsilicons.com' for i in range(10))}]\n")
+
     def test_calls_and_peers(self):
         self.good("peers: { tcp: [8090], udp: [8781] }\n")
         self.bad("List them in needs.tcp and needs.udp", "calls_server: true\n")
@@ -281,6 +290,33 @@ class Render(Base):
         other = "practice_stand_ins: { SILICON_TING_BACKEND_URL: 'https://ting.invalid' }\n"
         self.assertEqual(self.values(pod=pod, settings=SETTINGS + "practice: true\n" + other)["settings"]["SILICON_TING_BACKEND_URL"], "https://ting.invalid")
         self.assertNotIn("SILICON_TING_BACKEND_URL", self.values(pod=pod, settings=SETTINGS + other)["settings"])
+
+    def test_paused(self):
+        running, paused = self.values(), self.values(settings=SETTINGS + "paused: true\n")
+        self.assertEqual((running.pop("paused"), paused.pop("paused")), (False, True))
+        self.assertEqual(running, paused)                     # the chart does the rest, and migrate stays
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("must be true or false", settings=SETTINGS + "paused: soon\n")
+
+    def test_also_hosts(self):
+        pod = POD + "also_hosts: [old.hook.teamofsilicons.com, api.hook.teamofsilicons.com]\n"
+        both = ["api.hook.teamofsilicons.com", "old.hook.teamofsilicons.com"]
+        self.assertEqual(self.values(pod=pod)["alsoHosts"], both)
+        self.assertEqual(yaml.safe_load((self.root / "apps/hook/needs.yaml").read_text())["also_hosts"], both)
+        self.assertEqual(self.values()["alsoHosts"], [])
+        needs = self.root / "apps/hook/needs.yaml"            # a file from before this line existed allows none
+        needs.write_text(needs.read_text().replace("also_hosts: []\n", ""))
+        self.assertEqual(self.render()[0], 0)
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("isn't allowed yet: also_hosts: api.hook.teamofsilicons.com", pod=pod, needs=False)
+
+    def test_two_apps_with_the_same_older_name(self):
+        line = "also_hosts: [api.hook.teamofsilicons.com]\n"
+        self.app(pod=POD + line)
+        ting = self.app(name="ting", pod=POD.replace("name: hook", "name: ting").replace("backend.hook", "backend.ting") + line, needs=False)
+        code, said = self.needs("ting", ting / "pod.yaml")
+        self.assertEqual(code, 1)
+        self.assertIn("`api.hook.teamofsilicons.com` already belongs to the app `hook`", said)
 
     def test_signed_in_path(self):
         self.assertEqual(self.values()["signedInPath"], "")

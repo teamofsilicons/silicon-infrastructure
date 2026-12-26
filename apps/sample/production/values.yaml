@@ -4,7 +4,9 @@ environment: production
 group: app
 commit: '0000000000000000000000000000000000000000'
 host: backend.sample.teamofsilicons.com
+alsoHosts: []
 practice: false
+paused: false
 image:
   repository: silicon/sample
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

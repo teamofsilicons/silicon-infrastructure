@@ -28,6 +28,8 @@ environment: ""            # production (staging may come later)
 group: app                 # core or app
 commit: ""                 # commit of the project the image was built from
 host: ""                   # public address
+alsoHosts: []              # older names that lead to the same server. Not in a practice copy
+paused: false              # true: migrate runs, everything else stays at 0 copies (before move-data)
 
 image:
   repository: ""           # silicon/<app>

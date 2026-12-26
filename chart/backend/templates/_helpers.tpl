@@ -348,7 +348,11 @@ spec:
 
 {{- define "backend.deploymentSpec" -}}
 {{- $ := .root -}}
+{{- if $.Values.paused }}
+replicas: 0                        # paused
+{{- else }}
 # No `replicas` here: the HorizontalPodAutoscaler owns that number. With it, every sync by Argo CD would undo the scaling.
+{{- end }}
 revisionHistoryLimit: 3
 minReadySeconds: 5
 progressDeadlineSeconds: {{ $.Values.progressDeadlineSeconds }}

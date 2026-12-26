@@ -62,7 +62,9 @@ for case, objects in cases.items():
         wait = box.get("lifecycle", {}).get("preStop", {}).get("sleep", {}).get("seconds", 0)
         rule(case, f"{name}: enough time to stop", spec["terminationGracePeriodSeconds"] >= wait + 10)
         rule(case, f"{name}: has Amazon's certificates", {"name": "rds", "mountPath": "/certificates", "readOnly": True} in box["volumeMounts"])
-        if item["kind"] == "Deployment":
+        if item["kind"] == "Deployment" and case == "paused":
+            rule(case, f"{name}: 0 copies", item["spec"]["replicas"] == 0)
+        elif item["kind"] == "Deployment":
             rule(case, f"{name}: no replicas", "replicas" not in item["spec"])
             alone = item["metadata"]["name"] in STOP_FIRST
             rule(case, f"{name}: update", item["spec"]["strategy"] == ({"type": "Recreate"} if alone else {"type": "RollingUpdate", "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1}})
@@ -158,6 +160,16 @@ def without_migrate(case):
 
 rule("sample", "has a migrate job", any(o["metadata"]["name"] == "sample-migrate" for o in cases["sample"]))
 rule("sample-back", "no migrate job, the rest identical", [str(o) for o in cases["sample-back"]] == [t.replace("sample.svc", "sample-back.svc") for t in without_migrate("sample")])
+
+# Paused: migrate runs, everything else is there with 0 copies.
+kinds = [o["kind"] for o in cases["paused"]]
+rule("paused", "migrate, but no autoscaler and no timed jobs", kinds.count("Job") == 1 and kinds.count("Deployment") == 2 and not {"HorizontalPodAutoscaler", "PodDisruptionBudget", "CronJob"} & set(kinds))
+rule("paused", "the load balancer part stays", "Ingress" in kinds and "Service" in kinds)
+
+# Older names lead to the same server, but not in a practice copy.
+rules = every[("Ingress", "every-thing")]["spec"]["rules"]
+rule("everything", "older names have the same rules", [r["host"] for r in rules] == ["backend.every.example.com", "api.every.example.com", "old.every.example.com"] and all(r["http"] == rules[0]["http"] for r in rules))
+rule("practice", "no older names", [r["host"] for o in cases["practice"] if o["kind"] == "Ingress" for r in o["spec"]["rules"]] == ["backend.every.example.com"])
 
 # A practice copy: nothing real in reach.
 practice = cases["practice"]

@@ -34,6 +34,7 @@ python3 -m unittest discover -s scripts/tests                           # its ow
 | `strict_spread` | true: two copies are never both on Spot servers |
 | `secrets_version` | Raise it by one after changing a secret's value. New copies then start with the new value |
 | `public_load_balancer` | true: `needs.tcp` and `needs.udp` get a load balancer of their own (Stream) |
+| `paused` | true: only `migrate` runs, everything else stays at 0 copies. For `move-data` before the server starts. Taking the line away starts everything |
 | `practice`, `practice_stand_ins` | See "Practice copies" in `chart/README.md` |
 
 **Addresses of our own apps** (`SILICON_<APP>_BACKEND_URL`, `SILICON_<APP>_URL`) stand only in `chart/backend/files/addresses.yaml`. Every pod gets the whole list, so

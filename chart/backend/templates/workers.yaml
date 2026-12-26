@@ -16,8 +16,10 @@ spec: {{- include "backend.deploymentSpec" (dict "root" $ "component" $worker.na
     "ports" $worker.ports "callsServer" $worker.callsServer
     "wait" (ternary $.Values.stop.waitSeconds 0 (and $called (ne $update "stop_first"))) "stop" ($worker.stopSeconds | default $.Values.stop.seconds)
     "scale" $worker.scale "update" $update) | nindent 2 }}
+{{- if not $.Values.paused }}
 ---
 {{ include "backend.scaling" (dict "root" $ "component" $worker.name "name" $name "scale" $worker.scale "size" $worker.size) }}
+{{- end }}
 {{- $paths := list }}{{ range $.Values.paths }}{{ if eq .worker $worker.name }}{{ $paths = append $paths .path }}{{ end }}{{ end }}
 {{- if $called }}
 ---
