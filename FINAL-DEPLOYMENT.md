@@ -1,9 +1,9 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 17:27 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 17:29 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
-**In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai.
+**In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai. Extend may start later (step 14).
 
 **The CTO's order (26 December):**
 1. Merge everything into `main`. This has begun, and it deploys nothing.
@@ -15,6 +15,9 @@ More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact co
 
 **Going back:** until step 11 we can stop at any moment and start the old apps again. Nobody loses anything they saved.
 **From step 11 on, people save new things in Mumbai, so from then on we repair and don't go back.** Nobody has tested a copy back to the old servers.
+
+**The move doesn't wait for Extend (CTO, 26 December).** If Extend is on `main` with all tests green before the pause, it goes along with the others.
+If not, it is stopped and copied together with them, its devices wait, and step 14 starts it on its own. The other 21 apps don't need it.
 
 ## All steps at a glance
 
@@ -29,10 +32,11 @@ More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact co
 | 7 | Copy and compare | AWS manager | 30 min | **yes** | yes |
 | 8 | Put the data in place | infrastructure manager, AWS manager | 45 min | **yes** | yes |
 | 9 | Change what must be different in the copy | Accounts and Waveform managers | 15 min | **yes** | yes |
-| 10 | Start 18 apps and try each one | all managers | 90 min | **yes** | yes |
+| 10 | Start 17 apps (18 with Extend) and try each one | all managers | 90 min | **yes** | yes |
 | 11 | **Switch:** backends, then websites, then visitors come back | co-CTO, Websites manager | 45 min | **yes**, until this is done | only in the first minutes |
 | 12 | Start the last 4 apps | their managers | 30 min | only these 4 | no |
 | 13 | Watch | all | 1 hour | no | one app at a time |
+| 14 | **Extend on its own,** if it wasn't ready for the pause | Extend manager, AWS manager, co-CTO | 1 hour | only Extend, since step 6 | until its addresses change |
 
 **Where the times come from.** Measured on 26 December: the backup of everything took 20 minutes, and GitHub needed 4 to 12 minutes to build and test the image of one app on `main`.
 In a test cluster a new app was live after about 2 minutes. The rest is estimated.
@@ -42,13 +46,12 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 2. **One or two copies of each app?** I recommend one for the start, and two soon after for the apps that can. With one copy, an app can be away for up to two minutes when a server dies.
    Two of every app need larger servers, about $28 more a month (estimate).
 3. **Linux packages in Apps:** may we connect their checker, which stays in the old region, to Mumbai? Until then nobody can upload one. Everything else in Apps works.
-4. **Bug reports of Accounts:** which people get them? The new version needs the list before step 4.
-5. **The yes for step 11,** when they have seen the results of step 10.
+4. **The yes for step 11,** when they have seen the results of step 10.
 
 ## What is still missing before the pause can start
 | What | Who |
 |---|---|
-| Not all 22 apps are in `main` yet | app managers |
+| All 21 apps are in `main`. Not every one of these versions has passed all its tests there yet. Extend is still missing, but the move doesn't wait for it | app managers |
 | 19 of 22 certificates still need their record at Namecheap (step 1). Extend also gets a new one, with its two addresses | co-CTO |
 | Vercel: 13 new projects (ten websites, three documentation sites). The sign-in tables of step 2 need their names | CTO, then Websites manager |
 | Two new keys must have the same value at AWS and at Vercel. How they get there without anybody seeing them isn't decided | AWS manager, Websites manager |
@@ -128,19 +131,20 @@ After 2 to 5 minutes a script asks all 23. Only when each one shows the page, we
 
 1. **Look first.** Payments: no payment or refund is running, and no bank transfer is under way. Connect: its program reads a fresh backup without an error.
 2. **No new work:** Browser, Waveform and Ring take nothing new and finish what runs, at most 20 minutes.
-3. **Everything that starts an old app by itself:** the backup timers, and the AWS group that replaces Briefcase's server.
+3. **Everything that starts an old app by itself:** the backup timers. The AWS group that replaces Briefcase's server has been paused since 26 December; check that it still is.
 4. **Remind, Commit, Payments and DM.** Remind's sender must stop before Ting, Accounts and Hook, or it gives up reminders.
 5. **Extend, Stream, Starter, Briefcase, Calc, Connect, Present, Write, Apps, Interfaces,** then Browser, Waveform and Ring.
 6. **Contacts, Organizations, Hook, Ting, and Accounts last.**
 
 Every program is also switched off for a restart of its server. Apps, Browser, Connect and Ting make one last backup after the stop, and we move that one. Stream's file is copied again too.
 **The old addresses may only say "away" (502 or 503) or nothing.** Never "OK": Razorpay would think its message arrived. Never "not found": installed programs would throw away their sign-in.
+**Extend's two addresses stay on its old server** until its real data is in place in Mumbai. With its program stopped, the web server there says 502, and Extend's devices just try again, for days if they must. So that web server keeps running.
 
 **Good when:** no program is connected to any old database, and every old address says "away".
 **If it fails:** start the old programs again, in the order of step 10, then send the way-back list for the pages to Namecheap. About 25 minutes.
 
 ### Step 7. Copy and compare
-- **Databases:** `move/all.sh` copies all of them from the same moment and compares every row. It refuses to start while anybody is still connected.
+- **Databases:** `move/all.sh` copies all of them from the same moment and compares every row. It refuses to start while anybody is still connected. Extend's is among them, even if Extend starts later.
 - **Files:** Briefcase, Browser and Ring, only what changed since step 5. Browser's recordings at the earliest 15 minutes after its stop.
 - **Before step 8 changes anything:** Commit, Payments and Write do their own check on the copy.
 
@@ -148,7 +152,7 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **If it fails:** one difference is enough, and we don't go on. Copy that database again into a new, empty one. If it happens twice, we start the old apps and look for the reason in peace.
 
 ### Step 8. Put the data in place
-- `deploys/by_hand.py release <apps>` records all 22 apps, still off. The cluster brings each database to the new version.
+- `deploys/by_hand.py release <apps>` records the 21 apps, still off, and Extend if it goes along. The cluster brings each database to the new version.
 - `move/send-files.sh <app>` brings the old files of Apps, Browser, Calc, Connect, Interfaces, Present, Ring, Starter, Stream, Ting and Write. Each app's own program compares every file and row.
 - Briefcase reads every copied file and compares it with its database. Remind's script sets the rights of its database users.
 
@@ -162,9 +166,9 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **Good when:** the Accounts manager's list is done, line by line.
 **If it fails:** the old data still has the old addresses. Correct the line, or go back as in step 6.
 
-### Step 10. Start 18 apps and try each one
+### Step 10. Start 17 apps and try each one
 `deploys/by_hand.py start <app>`, in this order:
-**Accounts, Organizations, Contacts, Apps, Interfaces, Ting, Hook, Briefcase, Starter, Stream, Extend, Ring, Browser, Calc, Connect, Present, Waveform, Write.**
+**Accounts, Organizations, Contacts, Apps, Interfaces, Ting, Hook, Briefcase, Starter, Stream, Ring, Browser, Calc, Connect, Present, Waveform, Write.** If Extend goes along, it comes after Stream.
 
 - **Nobody opens a `backend.` address by name yet.** Ten of them don't exist before step 11, and a network that asks too early can remember "no such name" for up to an hour. Ask the load balancer directly (`curl --connect-to`).
 - Try each app that way, with a test account: read something old, open something encrypted, save something new.
@@ -182,9 +186,9 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 2. **The CTO says yes.** With the next line installed programs come back and save new things, so this is the last moment to go back without losing anything.
 3. **Backends:** send the list that points the `backend.` addresses to Mumbai (not Extend's two), and Stream's own one. Each must answer; the four that are still off say 503.
 4. **Websites:** put the finished builds online at Vercel, Accounts first, then in the order of the Websites manager. Visitors still see "We'll be back soon". We open each website directly at Vercel and sign in once.
-5. When these work, change **Extend's two addresses last.** Once a device has talked to the new Extend, there is no way back for it.
+5. If Extend goes along: when these work, change **its two addresses last.** Once a device has talked to the new Extend, there is no way back for it. If it doesn't, leave both alone.
 6. Switch the inner addresses off. Then one real message from Accounts must reach another app.
-7. **At the very end:** new websites may publish themselves again. Then the co-CTO sends the list "open", and the visitors come back. Payments, DM, Commit and Remind keep the page until step 12.
+7. **At the very end:** new websites may publish themselves again. Then the co-CTO sends the list "open", and the visitors come back. Payments, DM, Commit and Remind keep the page until step 12, and Extend until step 14.
 
 **Good when:** every address answers from Mumbai or Vercel, and a person can sign in on each website.
 **If it fails:** one app: its page stays on "We'll be back soon" while we repair it, and the others open. All of them: only in the first minutes, before anybody saved something, we go back. Pause the new apps, start the old ones, then the way-back lists and the old websites.
@@ -203,6 +207,20 @@ Errors, sign-ins, waiting messages. Switch on the two alarms of the load balance
 **Good when:** an hour passes without a new kind of error.
 **If one app fails:** `deploys/by_hand.py back <app> <version>`, or repair it and `release` again.
 
+### Step 14. Extend on its own, if it wasn't ready for the pause
+**When:** any time after step 11, best within two days. Its devices come back by themselves, also after days. But Accounts reports signed-out and deleted people to it for only 72 hours, and pairings that nobody uses can expire while it is off.
+**First:** Extend is in `main` with all tests green, and its image is in our image store (step 3). Its certificate, sign-in table and settings were made with the others in steps 2 and 4.
+
+1. **Data:** ask its old database whether anybody wrote since step 7 (`move/copy-postgres.sh still`). If somebody did, copy it once more into a new, empty database.
+2. `deploys/by_hand.py release extend`, then `start extend`. No address leads there yet, so ask the load balancer directly, as in step 10. The new database must hold as many paired devices as the old one.
+3. The co-CTO sends the list with **Extend's two addresses.** A device that was paired before must come back online by itself.
+4. Put its new website online and sign in once. Then its page opens for visitors.
+5. If more than 72 hours have passed: Accounts sends its failed reports to Extend once more.
+
+**Good when:** an old pairing works again, and a new one too.
+**If it fails before point 3:** `deploys/by_hand.py pause extend` and repair. The devices keep waiting, and nothing is lost.
+**After point 3 we only repair.** The old server never starts again on its old data: it wouldn't know new pairings, and those devices would lose them.
+
 ## If something goes wrong
 - **An app must stop at once:** `kubectl -n <app> scale deployment --all --replicas=0`. Then `deploys/by_hand.py pause <app>`, so that it stays off.
 - **The pause gets too long:** after 24 hours Razorpay switches off its webhook, and Silicons must read their conversations in DM again. **So after 12 hours at the latest we decide: go on, or start the old apps.**
@@ -211,7 +229,7 @@ Errors, sign-ins, waiting messages. Switch on the two alarms of the load balance
 
 ## Afterwards
 - **New versions** go out with `deploys/by_hand.py release <app>` at first. For "merge and it is live by itself", somebody makes two GitHub Apps and one key ([DEPLOYS.md](DEPLOYS.md), "Keys"). That takes about a quarter of an hour, and can wait.
-- **The page "We'll be back soon":** `back_soon_page` off, `argocd/install/setup.sh` once more, then `kubectl -n platform delete ingress back-soon`. Its certificate is free and stays.
+- **The page "We'll be back soon",** when Extend runs too: `back_soon_page` off, `argocd/install/setup.sh` once more, then `kubectl -n platform delete ingress back-soon`. Its certificate is free and stays.
 - **Two copies** for the apps that can do it, if the CTO says yes.
 - **The checker for Linux packages,** if the CTO says yes: `terraform/production/4-checker`, one way back and one firewall rule on the old side, then its address in `2-cluster`.
   Test it with the largest package (180 MB): it must be done within 100 seconds. Way back: `terraform destroy` in that folder.

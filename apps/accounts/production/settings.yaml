@@ -1,4 +1,5 @@
-# The values under from_store are private or must be exactly today's: the token issuer, the name of the signing key, who gets reports.
+# The values under from_store are private or must be exactly today's: the token issuer, the name of the signing key.
+# ACCOUNTS_REPORT_RECIPIENTS stays out: without it the same people as today get the bug reports.
 env:
   ACCOUNTS_ENVIRONMENT: production
   ACCOUNTS_DOCS_URL: https://docs.teamofsilicons.com
@@ -6,7 +7,7 @@ env:
   ACCOUNTS_DELIVERY: providers
   ACCOUNTS_DATABASE_MAX_CONNECTIONS: "15"     # some requests need a second one while they hold the first. With 5, five of them at once would block a copy
 from_store:
-  [ACCOUNTS_PUBLIC_URL, ACCOUNTS_POSTMARK_FROM, ACCOUNTS_REPORT_RECIPIENTS, ACCOUNTS_JWT_KEY_ID, ACCOUNTS_ENCRYPTION_CURRENT_VERSION, ACCOUNTS_EXTRA_ALLOWED_ORIGINS,
+  [ACCOUNTS_PUBLIC_URL, ACCOUNTS_POSTMARK_FROM, ACCOUNTS_JWT_KEY_ID, ACCOUNTS_ENCRYPTION_CURRENT_VERSION, ACCOUNTS_EXTRA_ALLOWED_ORIGINS,
    ACCOUNTS_PROFILE_DIRECTORY_APP_IDS, ACCOUNTS_GOOGLE_CLIENT_ID, ACCOUNTS_APPLE_SERVICES_ID, ACCOUNTS_APPLE_TEAM_ID, ACCOUNTS_APPLE_KEY_ID, ACCOUNTS_TWILIO_VERIFY_SERVICE_SID]
 # Without these there is no sign-in with Google or Apple, and no SMS.
 optional_secrets: [ACCOUNTS_GOOGLE_CLIENT_SECRET, ACCOUNTS_APPLE_PRIVATE_KEY, ACCOUNTS_TWILIO_ACCOUNT_SID, ACCOUNTS_TWILIO_AUTH_TOKEN]
