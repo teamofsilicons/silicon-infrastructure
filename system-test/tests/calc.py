@@ -122,8 +122,9 @@ def comments(w):
     assert len(tings(hers, "commentCreated", id_)) == 6, "a ting came though she had switched Calc off"
     assert ada.app("calc").get("/v1/me/notifications")["enabled"] is False, "Calc switched itself on again"
 
-    # She allows it again: she gets what comes from now on, and not what was said while it was off.
-    lets_calc_ting(ada)
+    # She allows it again, which works only in Ting: she gets what comes from now on, and not what was said while it was off.
+    ting.put(f"/v1/subscriptions/{mine['id']}", {"active": True})
+    assert ada.app("calc").get("/v1/me/notifications")["enabled"] is True
     comment(7)
     hers.wait(lambda _: "Remark 7" in str(tings(hers, "commentCreated", id_)), 20, "the ting about the newest comment")
     time.sleep(20)

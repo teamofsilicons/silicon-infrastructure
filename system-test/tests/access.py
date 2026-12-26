@@ -21,15 +21,18 @@ def signed_in(person, apps):
 
 def refused_everywhere(entries, what, seconds=90):
     """Asks every copy of every app until it refuses. Fails with the list of the apps that still let the person in."""
-    t0, open_, took = time.time(), {(a, c): v for a, v in entries.items() for c in base_copies(a)}, {}
+    t0, open_, took, last = time.time(), {(a, c): v for a, v in entries.items() for c in base_copies(a)}, {}, {}
     while open_ and time.time() - t0 < seconds:
         for (a, c), (path, token, *method) in list(open_.items()):
             r = Http(base_url=f"http://{c}:8080", **signed(a, token)).c.request(method[0] if method else "GET", path)
+            last[c] = r
             if r.status_code in (401, 403, 404):
                 took[a] = max(took.get(a, 0), round(time.time() - t0, 1)); del open_[(a, c)]
         time.sleep(0.5)
     slow = {a: s for a, s in took.items() if s > FAST}
     text = f"{what}: refused after " + ", ".join(f"{a} {s} s" for a, s in sorted(took.items(), key=lambda x: -x[1]))
+    if open_ and all(last[c].status_code >= 400 for _, c in open_):  # nobody lets the person in, but the number is wrong
+        raise Unexpected(f"{what}: " + "; ".join(f"{c} answered {last[c].status_code}, expected 401 or 403 or 404: {last[c].text[:300]}" for _, c in open_) + f". {text}")
     if open_:
         raise Unexpected(f"{what}, but after {seconds} s these still let the person in: {', '.join(sorted({c for _, c in open_}))}. {text}")
     return text + (f". SLOW: {', '.join(slow)}" if slow else "")

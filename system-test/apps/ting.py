@@ -8,4 +8,10 @@ def sign_in(person):
     return Http("ting", ip=person.ip).post("/v1/session", {"slt": person.slt("ting")}, key=True)["session_token"]
 
 
-APP = {"settings": settings, "sign_in": sign_in, "me": "/v1/me", "webhook": "/v1/accounts/webhook"}
+def after_start(c):
+    from st import base, stack
+    if stack.copies("apps"):
+        base.module("apps", "apps").tell_ting()
+
+
+APP = {"settings": settings, "sign_in": sign_in, "me": "/v1/me", "webhook": "/v1/accounts/webhook", "after_start": after_start}

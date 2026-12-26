@@ -87,13 +87,16 @@ def after_start(c):
         else:
             http.put(f"/v1/apps/{app_id}/mcp", {"endpoint": {"url": base.url(a) + "/mcp", "oauth": False}}, key=True)
         http.post(f"/v1/apps/{app_id}/publish", {}, key=True)
-    if copies("ting"):
-        # The same as the command `/server ting-register` (crates/server/src/ting.rs, register_type). Neither serve nor migrate does it.
-        base.finding("apps", "a step by hand once Ting runs: `/server ting-register`. Without it no live hint goes through Ting. Payments, Connect, Write and Present register their kinds of tings by themselves")
-        proof = Http("accounts", basic=(c.app_id, c.app_secret)).post("/v1/proofs/app-verification", {"receiving_app": c.id_of("ting"), "scopes": ["types.manage"]}, key=True)["proof_token"]
-        Http("ting", bearer=proof).post(f"/v1/apps/{c.app_id}/types", {
-            "type": "silicon-apps.eventsAvailable", "description": "An active Silicon Apps event watcher should reconcile its authorized event feed.",
-            "schema": {"type": "object", "properties": {}, "additionalProperties": False}})
+
+
+def tell_ting():
+    """The same as the command `/server ting-register` (crates/server/src/ting.rs, register_type). Neither serve nor migrate does it. Ting starts after Apps, so apps/ting.py calls this."""
+    base.finding("apps", "a step by hand once Ting runs: `/server ting-register`. Without it no live hint goes through Ting. Payments, Connect, Write and Present register their kinds of tings by themselves")
+    me = base.app_id("apps")
+    proof = Http("accounts", basic=(me, base.app_secret("apps"))).post("/v1/proofs/app-verification", {"receiving_app": base.app_id("ting"), "scopes": ["types.manage"]}, key=True)["proof_token"]
+    Http("ting", bearer=proof).post(f"/v1/apps/{me}/types", {
+        "type": "silicon-apps.eventsAvailable", "description": "An active Silicon Apps event watcher should reconcile its authorized event feed.",
+        "schema": {"type": "object", "properties": {}, "additionalProperties": False}})
 
 
 def copies(app):
