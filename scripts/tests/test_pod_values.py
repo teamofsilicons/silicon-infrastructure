@@ -483,6 +483,14 @@ class Render(Base):
         self.assertEqual((values["secrets"]["shared"], values["secrets"]["migrate"]), (["DATABASE_URL", "HOOK_ADMINS"], ["HOOK_ADMINS", "MIGRATOR_URL"]))
         self.assertNotIn("HOOK_ADMINS", values["settings"])
 
+    def test_names_that_pod_yaml_does_not_mention(self):
+        self.assertEqual(self.values(settings=SETTINGS + "env_unlisted: { HOOK_TIMER: 'off' }\n")["settings"],
+                         {"HOOK_LINK_URL": "https://backend.accounts.example.com", "HOOK_TIMER": "off"})
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        for name in ("HOOK_LINK_URL", "DATABASE_URL", "SILICON_TING_BACKEND_URL"):
+            self.refused(f"env_unlisted: `{name}` is known already", settings=SETTINGS + f"env_unlisted: {{ {name}: x }}\n")
+        self.refused("env_unlisted: must be `NAME: value` lines", settings=SETTINGS + "env_unlisted: [HOOK_TIMER]\n")
+
     def test_buckets(self):
         pod = POD.replace("files: []", "files: [{ name: uploads, holds: Photos, env: HOOK_BUCKET }]").replace("secrets: [", "  HOOK_BUCKET: The bucket\nsecrets: [")
         self.assertEqual(self.values(pod=pod)["buckets"], [{"name": "uploads", "env": "HOOK_BUCKET"}])

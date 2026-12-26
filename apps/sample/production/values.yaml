@@ -121,6 +121,7 @@ privateAccess:
   postgres: true
   valkey: false
   otherPorts: []
+  packageChecker: false
 stop:
   seconds: 30
 maxRequestSeconds: 10

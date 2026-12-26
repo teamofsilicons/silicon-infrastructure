@@ -717,7 +717,7 @@ def build_values(pod, env, folder):
     file = folder / "settings.yaml"
     p = Problems(file)
     raw = load(file)
-    data = known(p, "", raw, ["env", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
+    data = known(p, "", raw, ["env", "env_unlisted", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
                           "cpu_request", "strict_spread", "practice", "practice_ting", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data", "own_valkey"])
     practice, practice_ting = yes_no(p, "practice", data, "practice", False), yes_no(p, "practice_ting", data, "practice_ting", False)
     if practice_ting and not practice:
@@ -774,6 +774,14 @@ def build_values(pod, env, folder):
         return result
 
     settings = values_for("env", raw_text.get("env"), pod["env"])
+    extra = raw_text.get("env_unlisted") or {}
+    for name, value in extra.items() if isinstance(extra, dict) else [("env_unlisted", None)]:
+        if not isinstance(value, str) or not SETTING.match(name):
+            p.error("env_unlisted", "must be `NAME: value` lines")
+        elif name in set(pod["env"]) | secret_names | from_buckets | FILLED_IN | set(ADDRESSES) | set(from_store):
+            p.error("env_unlisted", f"`{name}` is known already. Take it out")
+        else:
+            settings[name] = value
 
     # optional secrets are used only when somebody says that they are filled in for this environment
     filled = names(p, "optional_secrets", data.get("optional_secrets"))

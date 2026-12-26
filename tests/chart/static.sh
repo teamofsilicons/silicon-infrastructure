@@ -3,7 +3,8 @@
 # Needs Docker. Run it from anywhere: tests/chart/static.sh
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"; cd "$root" || exit 1
-out="$root/.test-output/chart"; mkdir -p "$out/rendered"; rm -f "$out"/rendered/* "$out"/part-*; id="silicon-infra-chart-static-$$"
+. tests/again.sh
+out="$root/.test-output/chart"; mkdir -p "$out/rendered" "$out/schemas"; rm -f "$out"/rendered/* "$out"/part-*; id="silicon-infra-chart-static-$$"
 KUBERNETES="${KUBERNETES:-1.37.4}"; started=0
 
 # Every part says "good" in its own file, and at the end we count. So a part that dies without a word is noticed too.
@@ -16,9 +17,9 @@ python_parts() {
 for image in alpine/helm:latest ghcr.io/yannh/kubeconform:latest python:3-alpine; do docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null & done; wait
 
 started=$((started + 1)); part helm docker run --rm --name "$id-helm" -v "$root:/repo:ro" -v "$out/rendered:/out" -w /repo --entrypoint sh alpine/helm:latest tests/chart/helm-checks.sh
-started=$((started + 1)); part kubeconform docker run --rm --name "$id-kubeconform" -v "$root/tests/chart/schemas:/schemas:ro" -v "$out/rendered:/rendered:ro" \
-  ghcr.io/yannh/kubeconform:latest -strict -summary -kubernetes-version "$KUBERNETES" -schema-location default \
-  -schema-location '/schemas/{{ .ResourceKind }}{{ .KindSuffix }}.json' /rendered &
+started=$((started + 1)); part kubeconform again docker run --rm --name "$id-kubeconform" -v "$out/schemas:/cache" -v "$root/tests/chart/schemas:/schemas:ro" -v "$out/rendered:/rendered:ro" \
+  ghcr.io/yannh/kubeconform:latest -strict -summary -kubernetes-version "$KUBERNETES" -cache /cache \
+  -schema-location '/schemas/{{ .ResourceKind }}{{ .KindSuffix }}.json' -schema-location default /rendered &
 started=$((started + 1)); part python python_parts &
 wait
 for name in helm kubeconform python; do echo "--- $name"; cat "$out/part-$name.txt"; done

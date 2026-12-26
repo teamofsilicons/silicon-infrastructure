@@ -3,6 +3,7 @@
 # It needs Docker, git, openssl and Python 3 with PyYAML (another Python: PYTHON=/path/to/python).
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"; cd "$root" || exit 1
+. tests/again.sh
 python="${PYTHON:-python3}"; out="$root/.test-output/argocd/check"; mkdir -p "$out"
 actionlint=rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 shellcheck=koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
@@ -29,9 +30,9 @@ shell() {
 chart() { tests/chart/static.sh; } # lint, render, kubeconform, the script's tests, and whether all values.yaml are up to date
 unit() { "$python" -m unittest discover -s deploys/tests; }
 conform() { # folder with the schemas of other people's kinds, then the paths to check
-  local schemas="$1"; shift
-  inside -v "$out:/out:ro" "$kubeconform" -strict -summary -skip CustomResourceDefinition,APIService -kubernetes-version 1.37.4 \
-    -schema-location default -schema-location "/out/$schemas/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json" "$@"
+  local schemas="$1"; shift; mkdir -p "$out/cache-$schemas"
+  again inside -v "$out:/out:ro" "$kubeconform" -strict -summary -skip CustomResourceDefinition,APIService -kubernetes-version 1.37.4 -cache "/out/cache-$schemas" \
+    -schema-location "/out/$schemas/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json" -schema-location default "$@"
 }
 argocd() { # our own files, and Argo CD as it is after our changes to it
   "$python" tests/argocd/argo_schemas.py "$out/argocd-schemas" && mkdir -p "$out/argocd-install" || return 1
