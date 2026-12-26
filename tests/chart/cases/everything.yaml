@@ -34,7 +34,7 @@ jobs:
       size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi } }
   - { name: letters, command: ["/server", "letters"], schedule: "*/5 8-18 * * 1-5", max_minutes: 4, suspend: true,
       size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi } }
-settings: { TEXT: "with \"quotes\", a : colon and $(NOT_REPLACED)", NUMBER: "007", YES: "yes" }
+settings: { TEXT: "with \"quotes\", a : colon and $(NOT_REPLACED)", NUMBER: "007", "YES": "yes" }
 buckets:
   - { name: uploads, env: UPLOADS_BUCKET }
   - { name: old-photos, env: PHOTOS_BUCKET }

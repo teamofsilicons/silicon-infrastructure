@@ -41,9 +41,9 @@ def fill(text, params):
     folder = OUT / "fill"
     (folder / "templates").mkdir(parents=True, exist_ok=True)
     (folder / "Chart.yaml").write_text("{apiVersion: v2, name: fill, version: 1.0.0}")
-    (folder / "templates/all.yaml").write_text("{{ tpl .Values.text .Values.params }}")
+    (folder / "templates/all.yaml").write_text("filled: {{ tpl .Values.text .Values.params | toJson }}")  # a list alone is no object for Helm
     (folder / "values.yaml").write_text(yaml.safe_dump({"text": text, "params": params}))
-    return yaml.safe_load(helm("template", "fill", "/out/fill"))
+    return yaml.safe_load(yaml.safe_load(helm("template", "fill", "/out/fill"))["filled"])
 
 
 def objects(text):
