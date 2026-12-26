@@ -7,7 +7,7 @@ organizations  958b6ec7e0b387909b682754c2c8b759947d37d9  ready
 contacts       fc8960be7df7944acace0b2572542314bf257e08  ready
 payments       1bc8a2086c7e8fe9f9af5b8f3b349de37bdf42fb  ready
 interfaces     433591731ca8f833b943c371a0b1602d042b4660  ready
-briefcase      ea954959a84a62d14ad1f07fa2be081e6cb0cefa  helper
+briefcase      a87d2b7fe04adcec2f3fb76863cab63098a026c4  ready
 starter        c15d781066c6c0bb0bc8282f38c897adaa120706  ready
 stream         b42af2191f3a9edd05dc178573e5114fe8f71b25  ready
 hook           5069c6192d2144f3d4411d384fe5aaa5c5418701  ready
