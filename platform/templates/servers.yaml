@@ -60,8 +60,12 @@ spec:
     # https://karpenter.sh/docs/concepts/disruption/#nodepool-disruption-budgets
     budgets:
       - { reasons: [Empty], nodes: "100%" }
+      {{- if $.Values.movePodsAtNight }}
       - { reasons: [Underutilized, Drifted], nodes: "1" }
       - { reasons: [Underutilized, Drifted], nodes: "0", schedule: "30 23 * * *", duration: 21h }
+      {{- else }}
+      - { reasons: [Underutilized, Drifted], nodes: "0" }   # never, also not at night
+      {{- end }}
 ---
 {{- end }}
 # Without this Auto Mode ignores every NetworkPolicy, without a word: all pods could reach each other, and practice copies the internet.

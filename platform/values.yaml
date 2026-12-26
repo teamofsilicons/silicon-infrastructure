@@ -11,6 +11,10 @@ certificateZoneId: ""
 
 callPortsNamespaces: [ring]  # the only place where a program may open ports on its server, and only LiveKit's (templates/call-ports.yaml)
 
+# true: from 02:00 to 05:00 in India pods may be moved, to merge or replace servers. false since 26 December 2026, the night of the move.
+# Back to true only after the co-CTO's word: change this line, push, and Argo CD does the rest.
+movePodsAtNight: false
+
 # Switches. Set them in terraform/production/2-cluster (settings.auto.tfvars), not here.
 switches:
   spot: true                 # also use cheap servers that AWS may take away with 2 minutes' notice
