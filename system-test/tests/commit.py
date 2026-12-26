@@ -60,7 +60,7 @@ def webhook(w):
     assert body["silicon_uuid"] == scout.uuid and body["type"] == "todo.status_changed" and todo["id"] in second["body"], body
 
 
-@test("access 6", needs=["accounts", "organizations"])
+@test("access 6: A Silicon takes tasks from strangers only after its custodian allowed them", needs=["accounts", "organizations"])
 def allowed(w):
     ada, ben, scout = w.carbon("ada"), w.carbon("ben"), w.silicon("scout")
     ask = {"title": "Do something for me", "assigned_to": scout.id}
@@ -74,7 +74,7 @@ def allowed(w):
     ben.app("commit").request("POST", f"{API}/todos", ask, headers={"Idempotency-Key": secrets.token_hex(12)}, expect=403)
 
 
-@test("access 7", needs=["accounts", "organizations"])
+@test("access 7: Whoever leaves a team in Organizations loses its projects in Commit at once", needs=["accounts", "organizations"])
 def team(w):
     org = w.org()
     member, act = org["member"], base.module("tests", "organizations").act
@@ -112,7 +112,7 @@ def closed(w):
     assert [t["title"] for t in ben.app("commit").get(path + "/tasks")["items"]] == ["still to do"]
 
 
-@test("access 8", needs=["accounts", "organizations"])
+@test("access 8: Another app acts for a person only where Commit allows that app", needs=["accounts", "organizations"])
 def proofs(w):
     ada, hook = w.carbon("ada"), w.app_http("hook")
     token = hook.post("/v1/oauth/token", data={"grant_type": "urn:silicon:params:oauth:grant-type:slt", "slt": ada.slt("hook")})["access_token"]

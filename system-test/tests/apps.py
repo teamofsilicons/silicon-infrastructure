@@ -52,7 +52,7 @@ def main_path(w):
     his.request("PATCH", f"/v1/apps/{app_id}", {"tagline": "taken over"}, expect=[403, 404], headers={"Idempotency-Key": secrets.token_hex(8)})
 
 
-@test("access 35", needs=["organizations"])
+@test("access 35: An organization's app is seen by its members only", needs=["organizations"])
 def organization(w):
     org = w.org()
     method, path = base.definition("apps")["org_check"](w, org["member"], org)
@@ -64,7 +64,7 @@ def organization(w):
     org["owner"].app("apps").request("PUT", path + "/organization-access", grant, expect=[400, 403, 422], headers={"Idempotency-Key": secrets.token_hex(8)})
 
 
-@test("access 36", needs=["ting"])
+@test("access 36: Ting lets the owner of an app make a kind of ting, and nobody else", needs=["ting"])
 def authors(w):
     kind = lambda: {"type": "hook.made" + secrets.token_hex(4), "description": "made by the system test", "schema": {"type": "object"}}  # noqa: E731
     made.owner().app("ting").post("/v1/apps/hook/types", kind())

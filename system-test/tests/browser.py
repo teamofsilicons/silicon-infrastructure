@@ -92,7 +92,7 @@ def one_browser(w):
     at(w, ada)[1].post(f"{API}/sessions/{won[0]}/end", {"note": "done"})
 
 
-@test("access 42")
+@test("access 42: Whoever gets the live link can watch, at either copy. A changed link opens nothing, and after the end nobody gets in")
 def live_link(w):
     scout, eve = w.silicon("scout"), w.carbon("eve")
     one, two = at(w, scout)

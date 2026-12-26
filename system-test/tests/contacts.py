@@ -56,7 +56,7 @@ def contact(w):
     assert next(m for m in out["items"] if m["id"] == sent["id"])["read_at"], "the sender does not see that it was read"
 
 
-@test("access 10")
+@test("access 10: Who refuses strangers gets messages only from saved contacts")
 def strangers(w):
     ben, cleo = w.carbon("ben"), w.carbon("cleo")
     ben.app("contacts").patch("/v1/settings", {"block_unknown": True})
@@ -92,7 +92,7 @@ def stays_off(w):
     return "registered again, and still off" if again else "not registered again"
 
 
-@test("access 11")
+@test("access 11: DM and Briefcase can ask whether one person saved another, and nobody else can")
 def asked_by_apps(w):
     ada, scout, ben = w.carbon("ada"), w.silicon("scout"), w.carbon("ben")
     save(ada, scout)
@@ -107,7 +107,7 @@ def asked_by_apps(w):
     ask("dm", *dm, scout, body={"recipient": ben.uuid, "sender": scout.uuid}, expect=403)  # a proof for one pair, a question about another
 
 
-@test("access 12")
+@test("access 12: Another app acts for a person only with their proof, and only as far as it goes")
 def proofs(w):
     ada, scout = w.carbon("ada"), w.silicon("scout")
     save(ada, scout)

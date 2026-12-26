@@ -101,7 +101,7 @@ def once(w):
     assert (len(found), n) == (1, 1), f"{len(found)} messages and {n} tings"
 
 
-@test("access 37", needs=["accounts", "contacts"])
+@test("access 37: Who lets only their contacts write hears from a stranger only after saving them in Contacts", needs=["accounts", "contacts"])
 def contacts_only(w):
     ben, dan = w.carbon("ben"), w.carbon("dan")
     ask(ben.app("dm"), "PUT", "/direct-settings", "direct_settings", {"contacts_only": True})
@@ -118,7 +118,7 @@ def contacts_only(w):
         ask(ben.app("dm"), "PUT", "/direct-settings", "direct_settings", {"contacts_only": False})
 
 
-@test("access 38", needs=["accounts"])
+@test("access 38: A custodian reads along with their Silicon. After giving it away in Accounts they can't, and the new one can", needs=["accounts"])
 def custodian(w):
     ada, ben, cleo = w.carbon("ada"), w.carbon("ben"), w.carbon("cleo")
     nova = ada.silicon("nova")

@@ -8,7 +8,7 @@
         hook = ada.app("hook")
         ...
 """
-import concurrent.futures, json, os, re, threading, time, traceback
+import concurrent.futures, json, re, threading, time, traceback
 from . import base, net, people, stack, talks
 
 TESTS = []
@@ -64,7 +64,7 @@ class World:
 
 
 def is_open(t, e):
-    """The log is public. A test called "access N" that fails may have found an open door, so it is only counted, unless something was plainly closed or broken."""
+    """A test called "access N" that fails has found an open door, unless something was plainly closed or broken. It counts as an access check then."""
     if not t.title.startswith("access "):
         return False
     if net.trail.open:
@@ -90,7 +90,7 @@ def run(files=None, keep_going=True):
     def one(name, t):
         missing = [a for a in ([name] if name in base.APPS else []) + list(t.needs) if a not in up]
         r = {"app": name, "title": t.title, "main": t.main}
-        net.trail.items, net.trail.open = [], False
+        net.trail.items, net.trail.open, net.trail.title = [], False, t.title if t.title.startswith("access ") else f"{name}, {t.title}"
         t0 = time.time()
         if missing:
             r["result"] = "waits"; r["why"] = "does not run yet: " + ", ".join(missing)
@@ -112,9 +112,7 @@ def run(files=None, keep_going=True):
             out.append("      " + r["why"])
         if t.title.startswith("access "):
             if r["result"] == "ok" or r.get("open"):
-                net.access.note(r.get("open") and f"{t.title}: {r['why']}")
-            if (r["result"] != "FAILS" or r.get("open")) and not os.environ.get("SST_PRIVATE"):
-                return r
+                net.access.note(r.get("open") and r["why"])
         print("\n".join(out))
         return r
 
@@ -136,7 +134,7 @@ def run(files=None, keep_going=True):
     bad = [r for r in shown if r["result"] == "FAILS"]
     stack.save_logs({r["app"] for r in bad})
     print(f"\n{sum(r['result'] == 'ok' for r in shown)} ok, {len(bad)} fail, {sum(r['result'] == 'waits' for r in shown)} wait for their backend")
-    print(f"access checks: {net.access.ok} ok, {len(net.access.bad)} failed (which ones is not public)")
-    if os.environ.get("SST_PRIVATE"):
-        print("\n".join("   " + x for x in net.access.bad))
+    print(f"access checks: {net.access.ok} ok, {len(net.access.bad)} failed")
+    for x in net.access.bad:
+        print("FAILS access check: " + x)
     return 1 if bad or net.access.bad else 0

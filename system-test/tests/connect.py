@@ -97,7 +97,7 @@ def own_computer(w):
     computer.request("POST", f"{API}/hosts/{host}/poll", {"registered_connections": [], "capabilities": {}}, expect=[401, 403, 404])
 
 
-@test("access 9", needs=["organizations"])
+@test("access 9: What an organization connects, its members may use as it allows, and strangers can't see", needs=["organizations"])
 def organization(w):
     org, ben = w.org(), w.carbon("ben")
     method, path = base.definition("connect")["org_check"](w, org["member"], org)

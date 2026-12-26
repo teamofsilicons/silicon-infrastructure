@@ -79,7 +79,7 @@ def main_path(w):
     assert n == 1, f"{n} tings that the sheet was shared"
 
 
-@test("access 41", needs=["accounts", "ting"])
+@test("access 41: Who loses access to a sheet sees nothing more, also in a live view that is open at the other copy", needs=["accounts", "ting"])
 def access(w):
     ada, ben = w.carbon("ada"), w.carbon("ben")
     one, two = w.copies("calc")[0], w.copies("calc")[-1]

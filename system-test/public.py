@@ -1,4 +1,4 @@
-"""Everybody can read the log of a run here. The tests themselves only count the checks about who may see or do what (st/check.py, st/net.py).
+"""Everybody can read the log of a run here. All people, data and keys in it are made up.
 This lets through the lines we know, and masks whatever looks like a key or a token."""
 import re, sys
 MASK = re.compile(r"eyJ[\w.-]+|(sa_app_\w+?_|slt_|whsec_|stk_|sst-)[\w-]{16,}|://[^:/ ]+:[^@ ]+@")

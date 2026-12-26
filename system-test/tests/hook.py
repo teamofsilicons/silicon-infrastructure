@@ -63,7 +63,7 @@ def webhook(w):
         ws.close()
 
 
-@test("access 13")
+@test("access 13: A forged webhook is kept away from the Silicon")
 def forged(w):
     scout = w.silicon("scout")
     hook = new_hook(scout, "github")
@@ -75,7 +75,7 @@ def forged(w):
         assert [b["reason_code"] for b in blocked] == ["signature_mismatch"], blocked
 
 
-@test("access 14")
+@test("access 14: Only who has access sees a Silicon's hooks")
 def access(w):
     ada, ben, scout = w.carbon("ada"), w.carbon("ben"), w.silicon("scout")
     path = f"{API}/silicons/{scout.uuid}/hooks"

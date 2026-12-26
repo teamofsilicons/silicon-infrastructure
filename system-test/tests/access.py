@@ -57,7 +57,7 @@ def base_copies(a):
     return copies(a)
 
 
-@test("access 28", needs=["accounts", "organizations", "ting"])
+@test("access 28: A person is removed from the organization: no app shows it any more", needs=["accounts", "organizations", "ting"])
 def removed(w):
     from importlib import import_module  # noqa: F401
     orgs = base.module("tests", "organizations")
@@ -84,7 +84,7 @@ def removed(w):
     return said
 
 
-@test("access 29", needs=["accounts"])
+@test("access 29: A person removes an app's access at Accounts: that app refuses, the others go on", needs=["accounts"])
 def one_app(w):
     p, apps, said = Carbon("emil"), sorted(running() - {"accounts"}), []
     for a in apps:
@@ -95,7 +95,7 @@ def one_app(w):
     return "; ".join(x.removeprefix("access removed: refused after ") for x in said)
 
 
-@test("access 30", needs=["accounts"])
+@test("access 30: A person signs out of an app: that sign-in ends", needs=["accounts"])
 def signed_out(w):
     p = Carbon("hana")
     entries, own = signed_in(p, sorted(running() - {"accounts"})), []
@@ -108,7 +108,7 @@ def signed_out(w):
     return refused_everywhere(strict(entries), "signed out") + (f". Not tested here, they keep their own sign-in: {', '.join(own)}" if own else "")
 
 
-@test("access 31", needs=["accounts"])
+@test("access 31: An account is closed: every sign-in of it ends", needs=["accounts"])
 def closed(w):
     p = Carbon("fay")
     entries = signed_in(p, sorted(running() - {"accounts"}))
@@ -117,7 +117,7 @@ def closed(w):
     return refused_everywhere(strict(entries), "account closed")
 
 
-@test("access 32", needs=["accounts"])
+@test("access 32: A Silicon gets a new key: old sign-ins end", needs=["accounts"])
 def new_key(w):
     from st.people import Silicon
     p = Silicon("gil", w.carbon("ada"))
@@ -128,7 +128,7 @@ def new_key(w):
     return refused_everywhere(entries, "new key")
 
 
-@test("access 33")
+@test("access 33: No backend answers without a sign-in, or with a made-up one")
 def nobody(w):
     answers = []
     for a in sorted(running()):
@@ -138,7 +138,7 @@ def nobody(w):
     all_refuse(answers)
 
 
-@test("access 34")
+@test("access 34: A sign-in for one app is refused by all others")
 def other_app(w):
     p, answers = w.carbon("ada"), []
     apps = [a for a in sorted(running() - {"accounts"}) if base.definition(a).get("sign_in") and base.definition(a).get("me")]

@@ -59,7 +59,7 @@ def blocks(w):
                         assert not listed
 
 
-@test("access 20", needs=["accounts"])
+@test("access 20: Signing out at one copy counts at the other", needs=["accounts"])
 def sign_out(w):
     ada, me = w.carbon("ada"), base.definition("starter")["me"]
     ada.forget("starter")

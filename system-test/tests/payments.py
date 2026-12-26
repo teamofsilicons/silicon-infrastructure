@@ -61,7 +61,7 @@ def add_money(w):
     assert n == 1, f"Ada was told {n} times"
 
 
-@test("access 17")
+@test("access 17: A message that Razorpay did not sign, and a payment that failed, add nothing")
 def nothing_added(w):
     hers = w.carbon("gia").app("payments")  # nobody else's test spends or adds money here meanwhile
     before = hers.get("/v1/balance")["total_cents"]
@@ -125,7 +125,7 @@ def organization(w):
     assert org["member"].uuid in [m["uuid"] for m in boss.get("/v1/org/members")["items"]]
 
 
-@test("access 18", needs=["apps"])
+@test("access 18: Only the authors of an app see what it sold. Payments asks Apps who they are", needs=["apps"])
 def authors(w):
     owner = base.module("apps", "apps").owner().app("payments")
     assert "hook" in [a["app_id"] for a in owner.get("/v1/apps")["items"]]

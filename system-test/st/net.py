@@ -23,8 +23,7 @@ class Unexpected(AssertionError):
 
 
 class Access:
-    """Checks that something is refused or stays hidden. The log of a run is public, so they are only counted there, and nobody sees which one failed.
-    On a machine of our own, SST_PRIVATE=1 prints them."""
+    """Checks that something is refused or stays hidden. They are counted on their own, and the end of the log names those that failed."""
 
     def __init__(self):
         self.ok, self.bad, self.lock = 0, [], threading.Lock()
@@ -32,7 +31,7 @@ class Access:
     def note(self, wrong=None):
         with self.lock:
             if wrong:
-                self.bad.append(wrong); trail.open = True
+                self.bad.append(f"{getattr(trail, 'title', '')}: {wrong}"); trail.open = True
             else:
                 self.ok += 1
 
@@ -54,7 +53,7 @@ def private():
 
 
 class Broken(Unexpected):
-    """Something that is allowed did not work. That is no open door, so a test called "access N" may print it."""
+    """Something that is allowed did not work. That is no open door, so it doesn't count as a failed access check."""
 
 
 @contextlib.contextmanager

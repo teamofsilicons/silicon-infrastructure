@@ -111,7 +111,7 @@ def together(w):
     a.close()
 
 
-@test("access 27", needs=["accounts", "organizations"])
+@test("access 27: Who may only read can't write, and a picture is there for those who may see the doc", needs=["accounts", "organizations"])
 def readers(w):
     ada, ben, eve = w.carbon("ada"), w.carbon("ben"), w.carbon("eve")
     copies, tag = w.copies("write"), secrets.token_hex(3)
