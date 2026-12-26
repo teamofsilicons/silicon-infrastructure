@@ -1,0 +1,41 @@
+# Silicon infrastructure
+
+Last updated: 2026-12-26
+
+Everything that describes where and how the backends of all Silicon projects run: the servers and databases on AWS, the Kubernetes setup, and the automatic
+deploys. **State: prepared, nothing is running yet.** No AWS account, DNS or GitHub setting has been touched.
+
+New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without technical words.
+
+| Page | What it answers |
+|---|---|
+| [EXPLAINED.md](EXPLAINED.md) | What is a pod, what starts more of them, where is the central file |
+| [COSTS.md](COSTS.md) | What it costs each month, with sources |
+| [DEPLOYS.md](DEPLOYS.md) | What happens from a merge to production, and how to go back |
+| [MOVE-PLAN.md](MOVE-PLAN.md) | How each project moves without losing data |
+| [SPECIAL-CASES.md](SPECIAL-CASES.md) | Ring, Stream, Space Station, and converters |
+| [terraform/README.md](terraform/README.md) | The AWS part, certificates, and why EKS Auto Mode |
+| [CONTRACT.md](CONTRACT.md) | Names and rules that all parts keep to |
+
+## Folders
+
+| Folder | What is in it |
+|---|---|
+| `apps/` | One folder per app: what it may have, its settings, and which version runs |
+| `chart/backend/` | The one description of "a backend" that all apps share |
+| `scripts/` | Checks a project's `deploy/pod.yaml` and fills the chart with it |
+| `terraform/` | AWS: network, servers, databases, storage, rights |
+| `platform/` | The shared programs inside each cluster |
+| `argocd/` | What keeps the cluster the same as this repository |
+| `workflows-public/` | The deploy workflow for the app repos. It moves to a small public repository, because public repos can't use workflows from a private one |
+| `move/` | Copies and compares databases |
+| `costs/` | Works out the table in COSTS.md |
+| `sample-app/`, `tests/` | A small program and the tests. None needs an AWS account |
+
+## Rules
+- Changes go through a pull request. Argo CD brings what is on `main` into the cluster.
+- Nothing private in here: no secrets, account numbers, server addresses or names of live resources. They are settings outside this repository.
+- An app can't give itself rights on AWS. A person approves `apps/<app>/needs.yaml`.
+
+## Testing
+Each folder in `tests/` has a `RESULTS.md` that says what was really tested and what was not. Heavy tests run with `tests/remote.sh`.
