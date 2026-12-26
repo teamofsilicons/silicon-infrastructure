@@ -15,6 +15,7 @@ files:
 aws:
 - lambda:InvokeFunction
 - s3:DeleteObjectVersion
+- s3:GetObjectVersion
 - s3:ListBucketVersions
 valkey: false
 other: []
