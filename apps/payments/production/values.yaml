@@ -6,7 +6,7 @@ commit: 132fa98822edafd63669c8baef2262524615439b
 host: backend.payments.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/payments
   digest: sha256:f448322ae626887a4d260f05bad9e608eca72a20e713fd55f20305a8ca96e04d
