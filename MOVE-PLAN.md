@@ -42,7 +42,7 @@ All last copies come from the same pause, because apps remember how far they hav
 3. Each app's `migrate`, with `paused: true`: nothing else of the app starts. Check the rights with the tool.
    Then `move-data` for the apps with SQLite or files. **Always in this order** (only Connect's `move-data` comes before its `migrate`, `before_migrate: true`), and the server starts only when `move-data` has ended with 0: a running server writes at once, and then the comparison fails.
 4. **Change what Accounts keeps for the other apps:** ten webhook addresses and two sign-in return addresses still point to the old places. They are data, so they move along unchanged. The Accounts manager has the list.
-5. **Start the new pods,** first Accounts, then Organizations, Contacts and Ting, then all others, with the real keys. Hook after Ting.
+5. **Start the new pods** with the real keys, in the order of [FINAL-DEPLOYMENT.md](FINAL-DEPLOYMENT.md), step 10: Accounts first, Hook after Ting, Remind last.
 6. Test through the new load balancer's own address. Among themselves the new apps already need each other then, while the public addresses still lead to the old servers.
    So `terraform/production/3-names` is switched on before: inside our network every `backend.<app>` leads to the new apps. Webhooks between our apps fail until it is off again, because
    apps refuse private addresses. Accounts repeats them for 72 hours.
@@ -55,7 +55,7 @@ All last copies come from the same pause, because apps remember how far they hav
 | When | What we do | What is lost |
 |---|---|---|
 | Before step 8 | Stop the new pods, start the old programs | Nothing |
-| After step 8, new version did not change the structure | Pause again, copy back into a **new, empty** database next to the old one, start the old programs with it, change the addresses back | Nothing |
+| After step 8, new version did not change the structure. **Nobody has tested this way,** so we repair forward if we can | Pause again, copy back into a **new, empty** database next to the old one, start the old programs with it, change the addresses back | Nothing |
 | After step 8, structure changed | Old programs may refuse it (Payments, Waveform and Contacts say so). Then we repair forward | Nothing |
 
 Never copy back over an old database. It is the last proof of what was there. Workers are special: an old worker doesn't know what the new one has already sent, and would send it again.
