@@ -93,7 +93,7 @@ def phone(w):
     p.close()
 
 
-@test("A screenshot goes to Briefcase. Who made it and the phone's owner get it at both copies, others don't", needs=["briefcase"])
+@test("access 39", needs=["briefcase"])
 def screenshot(w):
     ada, scout, ben = w.carbon("ada"), w.silicon("scout"), w.carbon("ben")
     one, two = (w.copies(APP) * 2)[:2]
@@ -114,7 +114,7 @@ def screenshot(w):
     p.close()
 
 
-@test("Two Silicons start at the same moment at two copies: one gets the phone. Losing access stops a running command at once")
+@test("access 40")
 def one_at_a_time(w):
     ada, pair = w.carbon("ada"), (w.silicon("scout"), w.silicon("helper"))
     copies = (w.copies(APP) * 2)[:2]

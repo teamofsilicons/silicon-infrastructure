@@ -94,7 +94,7 @@ def retry(w):
     remind(scout).request("DELETE", "/api/v2/webhook")
 
 
-@test("Only the Silicon, its custodian and who they share with see its reminders")
+@test("access 19")
 def sharing(w):
     ada, ben, scout = w.carbon("ada"), w.carbon("ben"), w.silicon("scout")
     path = "/api/v2/schedules/" + remind(scout).post("/api/v2/schedules", {"text": "Every new year", "kind": "recurring", "cron": "0 0 1 1 *", "timezone": "Asia/Kolkata"}, expect=201, key=True)["id"]

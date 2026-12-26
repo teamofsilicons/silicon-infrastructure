@@ -1,7 +1,7 @@
 import io, math, secrets, struct, wave
 from concurrent.futures import ThreadPoolExecutor
 from st.check import test
-from st.net import Http, answer, outside, outside_now, until
+from st.net import Http, answer, outside, outside_now, private, until
 
 API, GEMINI = "/api/v1", "generativelanguage.googleapis.com"
 
@@ -74,7 +74,8 @@ def main_path(w):
     b, since = ben.app("waveform"), outside_now()
     b.post(f"{API}/stt", {"file_url": memo["permanent_url"]}, key=True, expect=[403, 404])
     b.request("GET", f"{API}/jobs/{said['request_id']}", expect=404)
-    assert text not in str(b.get(f"{API}/jobs")) and not outside(GEMINI, since)
+    with private():
+        assert text not in str(b.get(f"{API}/jobs")) and not outside(GEMINI, since)
 
 
 @test("If the first speech provider fails, the next one writes the recording down", needs=["accounts", "briefcase"])
@@ -87,7 +88,7 @@ def fallback(w):
     assert (r["transcript"], r["provider"]) == (words, "openai"), r
 
 
-@test("Without access to Briefcase, Waveform keeps the speech itself, for that person only, until they allow it again", needs=["accounts", "briefcase"])
+@test("access 24", needs=["accounts", "briefcase"])
 def access(w):
     eve, ben = w.carbon("eve"), w.carbon("ben")
     e = eve.app("waveform")
@@ -111,7 +112,7 @@ def access(w):
     assert held(speak(e, "Still over?")), "Waveform gave itself access to Briefcase again"
 
 
-@test("Another app speaks for a person only with their proof, for the allowed scope, and gets the speech back itself", needs=["accounts", "briefcase"])
+@test("access 25", needs=["accounts", "briefcase"])
 def for_another_app(w):
     ada = w.carbon("ada")
     i = by_app(w, "interface", ada, "waveform.tts")
@@ -126,7 +127,7 @@ def for_another_app(w):
     speak(by_app(w, "commit", ada, "waveform.tts"), "Said by Commit", expect=[401, 403])  # Waveform does not allow this app
 
 
-@test("A custodian sees the history of their Silicon until they give it away in Accounts", needs=["accounts", "briefcase"])
+@test("access 26", needs=["accounts", "briefcase"])
 def custodian(w):
     ada, ben = w.carbon("ada"), w.carbon("ben")
     nova, words = ada.silicon("nova"), "Nova says " + secrets.token_hex(3)

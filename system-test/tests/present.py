@@ -1,7 +1,7 @@
 import json, os, secrets, threading
 from st import base
 from st.check import test
-from st.net import Http
+from st.net import Http, private
 
 
 @test("Two people edit one presentation live, each at another copy", main=True, needs=["accounts", "organizations", "ting"])
@@ -87,7 +87,8 @@ def mention(w):
     assert [p["id"] for p in thread["mentionedWithoutAccess"]] == [eve.id], thread
     about = lambda m: isinstance(m, dict) and any(t["type"] == "present.mentionReceived" and deck in json.dumps(t["data"]) for t in m.get("tings", []))
     bells[0].wait(about, 60, "the ting about the mention")
-    assert not any(about(m) for m in bells[1].events), "Eve heard of a presentation that she can't see"
+    with private():
+        assert not any(about(m) for m in bells[1].events), "Eve heard of a presentation that she can't see"
     [b.close() for b in bells]
     reply = scout.app("present").post(f"/v1/threads/{thread['id']}/replies", {"body": "Done."})
     assert "Done." in json.dumps(hers.get(f"/v1/decks/{deck}/threads")) and reply

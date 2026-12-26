@@ -1,7 +1,7 @@
 import secrets, time
 from st import base, stack
 from st.check import test
-from st.net import Http, until
+from st.net import Http, private, until
 
 
 def save(person, other, **more):
@@ -33,7 +33,8 @@ def contact(w):
     for copy in w.copies("contacts"):
         found = w.direct(copy, bearer=ada.token("contacts")).get("/v1/contacts", params={"q": name[2:].upper()})
         assert [(x["uuid"], x["note"]) for x in found["items"]] == [(scout.uuid, "bakes on Fridays")], found
-    assert name not in str(scout.app("contacts").get("/v1/contacts")), "the other person sees the private note about them"
+    with private():
+        assert name not in str(scout.app("contacts").get("/v1/contacts")), "the other person sees the private note about them"
 
     ws = base.module("tests", "ting").listen(w, scout)
     key, text = secrets.token_hex(12), "Two breads please 🥖 " + secrets.token_hex(3)
@@ -55,7 +56,7 @@ def contact(w):
     assert next(m for m in out["items"] if m["id"] == sent["id"])["read_at"], "the sender does not see that it was read"
 
 
-@test("Who refuses strangers gets messages only from saved contacts")
+@test("access 10")
 def strangers(w):
     ben, cleo = w.carbon("ben"), w.carbon("cleo")
     ben.app("contacts").patch("/v1/settings", {"block_unknown": True})
@@ -91,7 +92,7 @@ def stays_off(w):
     return "registered again, and still off" if again else "not registered again"
 
 
-@test("DM and Briefcase can ask whether one person saved another, and nobody else can")
+@test("access 11")
 def asked_by_apps(w):
     ada, scout, ben = w.carbon("ada"), w.silicon("scout"), w.carbon("ben")
     save(ada, scout)
@@ -106,7 +107,7 @@ def asked_by_apps(w):
     ask("dm", *dm, scout, body={"recipient": ben.uuid, "sender": scout.uuid}, expect=403)  # a proof for one pair, a question about another
 
 
-@test("Another app acts for a person only with their proof, and only as far as it goes")
+@test("access 12")
 def proofs(w):
     ada, scout = w.carbon("ada"), w.silicon("scout")
     save(ada, scout)

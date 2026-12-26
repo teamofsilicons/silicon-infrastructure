@@ -68,7 +68,7 @@ def once(w):
     assert sum(t["id"] == a["id"] for t in scout.app("ting").get("/v1/inbox")["items"]) == 1
 
 
-@test("An app that nobody allowed can't send, and nobody reads another inbox")
+@test("access 23")
 def refused(w):
     ben = w.carbon("ben")
     token = w.app_token("remind", "ting", ["tings.send"])

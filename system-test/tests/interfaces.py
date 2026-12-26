@@ -86,7 +86,7 @@ def invited(w):
     assert hers.get(f"/v1/interfaces/{i}")["interface"]["description"] == "Written by Ben"
 
 
-@test("With a new secret, sign-ins through an interface end and the old secret is refused", needs=["accounts"])
+@test("access 15", needs=["accounts"])
 def new_secret(w):
     ada, i = w.carbon("ada"), "keys-" + secrets.token_hex(4)
     hers = ada.app("interfaces")

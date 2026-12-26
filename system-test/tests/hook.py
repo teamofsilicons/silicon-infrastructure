@@ -1,7 +1,7 @@
 import base64, hashlib, hmac, json, time, uuid
 from st import base
 from st.check import test
-from st.net import Http, until
+from st.net import Http, private, until
 
 API = "/api/v3"
 
@@ -47,7 +47,8 @@ def webhook(w):
         ting = about_it(ws.wait(lambda m: isinstance(m, dict) and about_it(m), 20, f"the ting for {who}"))[0]
         d = ting["data"]["data"]
         assert d["sender"] == "stripe" and d["metadata"]["silicon"]["uuid"] == scout.uuid, d
-        assert "4200" not in json.dumps(ting), "the content of the webhook must stay in Hook"
+        with private():
+            assert "4200" not in json.dumps(ting), "the content of the webhook must stay in Hook"
         ref = d["metadata"]
     # Both open the event at Hook, each with their own sign-in, and see exactly what the sender sent.
     for client in (mine, hers):
@@ -62,7 +63,7 @@ def webhook(w):
         ws.close()
 
 
-@test("A forged webhook is kept away from the Silicon")
+@test("access 13")
 def forged(w):
     scout = w.silicon("scout")
     hook = new_hook(scout, "github")
@@ -72,7 +73,7 @@ def forged(w):
     assert events(scout.app("hook"), scout, hook) == []
 
 
-@test("Only who has access sees a Silicon's hooks")
+@test("access 14")
 def access(w):
     ada, ben, scout = w.carbon("ada"), w.carbon("ben"), w.silicon("scout")
     path = f"{API}/silicons/{scout.uuid}/hooks"

@@ -16,7 +16,7 @@ def both_copies(w):
         w.direct(c, bearer=token).get("/v1/me", expect=200)
 
 
-@test("Signing out ends a sign-in at once, at both copies")
+@test("access 1")
 def sign_out(w):
     ben = w.carbon("ben")
     token = ben.bearer()
@@ -31,7 +31,7 @@ def sign_out(w):
         w.direct(c, bearer=token).request("GET", "/v1/me", expect=401)
 
 
-@test("A wrong code and somebody else's token are refused")
+@test("access 2")
 def refused(w):
     h = Http("accounts", ip="198.51.100.9")
     h.request("GET", "/v1/me", expect=401)

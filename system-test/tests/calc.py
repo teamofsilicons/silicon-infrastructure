@@ -2,7 +2,7 @@ import io, re, secrets, time, uuid, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from st import base
 from st.check import test
-from st.net import until
+from st.net import private, until
 
 
 def new(http, title="Quarter"):
@@ -79,7 +79,7 @@ def main_path(w):
     assert n == 1, f"{n} tings that the sheet was shared"
 
 
-@test("Who loses access to a sheet sees nothing more, also in a live view that is open at the other copy", needs=["accounts", "ting"])
+@test("access 41", needs=["accounts", "ting"])
 def access(w):
     ada, ben = w.carbon("ada"), w.carbon("ben")
     one, two = w.copies("calc")[0], w.copies("calc")[-1]
@@ -155,4 +155,5 @@ def contacts(w):
     ada.app("calc").post("/v1/contacts", {"id": nova.id, "name": name, "trust": 2})
     assert name in str(ada.app("contacts").get(f"/v1/contacts/{nova.uuid}"))
     assert nova.uuid in [p["uuid"] for p in ada.app("calc").get("/v1/people", params={"q": name})["items"]]
-    assert name not in str(ben.app("calc").get("/v1/people", params={"q": name}))
+    with private():
+        assert name not in str(ben.app("calc").get("/v1/people", params={"q": name}))

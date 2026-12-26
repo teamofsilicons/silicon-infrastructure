@@ -71,7 +71,7 @@ def main_path(w):
         r["entry"]["id"] == plan["id"] and r["content_hits"] for r in ada.app("briefcase").get(f"{API}/search", params={"q": word})["items"]), 100)
 
 
-@test("An app reaches only its own folder, and only what it may do")
+@test("access 3")
 def confined(w):
     ada = w.carbon("ada")
     mine = store(ada, f"private-{secrets.token_hex(3)}.md", "not for apps")
@@ -82,7 +82,7 @@ def confined(w):
     Http("briefcase", bearer=waveform).request("GET", f"{API}/entries/{mine['id']}/content", expect=[401, 403])  # Waveform's own sign-in is no key to Briefcase
 
 
-@test("A file shared with an organization: its members read it, others don't", needs=["organizations"])
+@test("access 4", needs=["organizations"])
 def organization(w):
     from st import base
     org, ben = w.org(), w.carbon("ben")
@@ -114,7 +114,7 @@ def large(w):
     assert read(ada.app("briefcase"), film, expect=206, Range=f"bytes={size - 5}-{size + 4}") == data[size - 5:size + 5]
 
 
-@test("A custodian opens the drive of their Silicon, somebody else doesn't")
+@test("access 5")
 def custodian(w):
     ada, ben, scout = w.carbon("ada"), w.carbon("ben"), w.silicon("scout")
     note = store(scout, f"log-{secrets.token_hex(3)}.md", "all quiet")

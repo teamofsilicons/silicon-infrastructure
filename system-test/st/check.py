@@ -8,8 +8,7 @@
         hook = ada.app("hook")
         ...
 """
-import concurrent.futures, json, re, threading, time, traceback
-import httpx
+import concurrent.futures, json, os, re, threading, time, traceback
 from . import base, net, people, stack, talks
 
 TESTS = []
@@ -64,24 +63,12 @@ class World:
         return net.Http(base_url=f"http://{container}:8080", **kw)
 
 
-ABOUT_ACCESS = re.compile(r"refus|can.t|strang|others|outside|only|lose|lost|remov|access|nobody|sign|forged|wrong|custodian|allow|who |another|secret|clos|revok", re.I)
-
-
-def may_be_public(name, title, e):
-    """The log of a run is public. A reason is shown only if something that should work didn't: that helps nobody to get in anywhere."""
-    text = str(e)
-    if name == "access":
+def is_open(t, e):
+    """The log is public. A test called "access N" that fails may have found an open door, so it is only counted, unless something was plainly closed or broken."""
+    if not t.title.startswith("access "):
         return False
-    if name == "trouble":
-        return True
-    if isinstance(e, AssertionError) and not isinstance(e, net.Unexpected):
-        return not ABOUT_ACCESS.search(title)
-    m = re.search(r" answered (\d+), expected ([\d or]+): ", text)
-    if m:
-        return int(m[1]) >= 400 and all(int(x) < 400 for x in re.findall(r"\d+", m[2]))
-    if ": not within " in text:
-        return not ABOUT_ACCESS.search(title + text.split(": not within ")[0])
-    return isinstance(e, (httpx.HTTPError, KeyError, TypeError, IndexError, NameError, AttributeError))
+    return not any(int(got) >= 400 and all(int(x) < 400 for x in re.findall(r"\d+", wanted))
+                   for got, wanted in re.findall(r" answered (\d+), expected ([\d or]+): ", str(e)))
 
 
 def running():
@@ -113,14 +100,19 @@ def run(files=None, keep_going=True):
             except Exception as e:  # noqa: BLE001 - one broken test must not stop the others
                 r["result"], r["why"] = "FAILS", f"{type(e).__name__}: {e}" if not isinstance(e, net.Unexpected) else str(e)
                 r["where"] = traceback.format_exc().strip().splitlines()[-4:]
-                r["trail"], r["public"] = net.trail.items[-14:], may_be_public(name, t.title, e)
+                r["trail"], r["open"] = net.trail.items[-14:], is_open(t, e)
         r["seconds"] = round(time.time() - t0, 1)
         out = [f"{r['result']:5} {name:14} {t.title} ({r['seconds']} s)" + (f"  [{r['note']}]" if r.get("note") else "")]
         if r["result"] == "FAILS":
-            out += ["      " + r["why"]] + ["      " + x.strip() for x in r["where"][:-1]] + ["        | " + (x if len(x) < 420 else x[:210] + " ... " + x[-200:]) for x in r["trail"][-5:]]
+            out += ["      " + r["why"]] + ["      " + x.strip() for x in r["where"][:-1] if x.strip(" ^~")] + ["        | " + (x if len(x) < 420 else x[:210] + " ... " + x[-200:]) for x in r["trail"][-5:]]
         elif r["result"] == "waits":
             out.append("      " + r["why"])
-        print("\n".join(("PUBLIC " if r.get("public") else "") + x for x in out))
+        if t.title.startswith("access "):
+            if r["result"] == "ok" or r.get("open"):
+                net.access.note(r.get("open") and f"{t.title}: {r['why']}")
+            if r["result"] != "FAILS" or r.get("open"):
+                return r
+        print("\n".join(out))
         return r
 
     # The apps side by side, the tests of one app one after the other. What disturbs everybody comes at the end, alone.
@@ -137,7 +129,11 @@ def run(files=None, keep_going=True):
         results += [one(n, t) | {"title": "Once more after the trouble: " + t.title} for n, t in order if t.main and not t.last]
     base.RESULTS.mkdir(exist_ok=True)
     (base.RESULTS / "test.json").write_text(json.dumps(results, indent=1, ensure_ascii=False))
-    bad = [r for r in results if r["result"] == "FAILS"]
-    stack.save_logs({r["app"] for r in bad if r["public"]})
-    print(f"\n{sum(r['result'] == 'ok' for r in results)} ok, {len(bad)} fail, {sum(r['result'] == 'waits' for r in results)} wait for their backend")
-    return 1 if bad else 0
+    shown = [r for r in results if not r["title"].startswith("access ") or r["result"] == "FAILS" and not r["open"]]
+    bad = [r for r in shown if r["result"] == "FAILS"]
+    stack.save_logs({r["app"] for r in bad})
+    print(f"\n{sum(r['result'] == 'ok' for r in shown)} ok, {len(bad)} fail, {sum(r['result'] == 'waits' for r in shown)} wait for their backend")
+    print(f"access checks: {net.access.ok} ok, {len(net.access.bad)} failed (which ones is not public)")
+    if os.environ.get("SST_PRIVATE"):
+        print("\n".join("   " + x for x in net.access.bad))
+    return 1 if bad or net.access.bad else 0

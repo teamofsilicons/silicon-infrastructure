@@ -1,7 +1,7 @@
 import html, json, re, secrets, threading, urllib.parse
 from st import base
 from st.check import test
-from st.net import Http, until
+from st.net import Http, private, until
 
 API = "/api/v1"
 
@@ -60,7 +60,8 @@ def outside_service(w):
     assert call(its, c, "whoami")["data"]["result"]["structuredContent"]["account"] == "ada-at-tools"
     call(its, c, "write", expect=403, text="not allowed")
     seen = its.request("GET", f"{API}/connections/{c}", expect=200).text + its.request("GET", f"{API}/connections/{c}/account", expect=None).text
-    assert "access-" not in seen and "renew-" not in seen, "the stored sign-in is visible"
+    with private():
+        assert "access-" not in seen and "renew-" not in seen, "the stored sign-in is visible"
     ben.app("connect").request("GET", f"{API}/connections/{c}", expect=[403, 404])
     hers.delete(f"{API}/connections/{c}/access/{scout.uuid}")
     call(its, c, "whoami", expect=[403, 404])
@@ -87,7 +88,8 @@ def own_computer(w):
         assert "printed " + tag in json.dumps(answer) and len(done) == 1 and done[0]["actor"]["uuid"] == ada.uuid, (answer, done)
     finally:
         stop.set()
-    assert "/bin/true" not in json.dumps(done), "the work names the program"
+    with private():
+        assert "/bin/true" not in json.dumps(done), "the work names the program"
     his = ben.app("connect")
     his.request("GET", f"{API}/hosts/{host}", expect=[403, 404])
     his.request("POST", f"{API}/hosts/{host}/poll", {"registered_connections": [c], "capabilities": {}}, expect=[401, 403, 404])
@@ -95,7 +97,7 @@ def own_computer(w):
     computer.request("POST", f"{API}/hosts/{host}/poll", {"registered_connections": [], "capabilities": {}}, expect=[401, 403, 404])
 
 
-@test("What an organization connects, its members may use as it allows, and strangers can't see", needs=["organizations"])
+@test("access 9", needs=["organizations"])
 def organization(w):
     org, ben = w.org(), w.carbon("ben")
     method, path = base.definition("connect")["org_check"](w, org["member"], org)

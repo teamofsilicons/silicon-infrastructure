@@ -1,7 +1,7 @@
 import os, secrets, socket, struct, uuid
 from st import base
 from st.check import test
-from st.net import Ws, until
+from st.net import Ws, private, until
 
 APP = "stream"
 
@@ -76,7 +76,7 @@ def room(w):
     first.close(); second.close()
 
 
-@test("Who may not go into a room does not even learn that it exists, and who loses it is out at once at the other copy")
+@test("access 21")
 def not_yours(w):
     ada, scout, ben = w.carbon("ada"), w.silicon("scout"), w.carbon("ben")
     one, two = ends(w)
@@ -115,7 +115,7 @@ def invitation(w):
     ada.app(APP).request("POST", f"/v1/rooms/{r}/invitations", ask | {"recipient": w.carbon("ben").id, "request_id": str(uuid.uuid4())}, expect=403)  # may not enter
 
 
-@test("A team of an organization may listen but not send. Who leaves the team is out of the room within two minutes", needs=["organizations", "ting"])
+@test("access 22", needs=["organizations", "ting"])
 def team(w):
     act = base.module("tests", "organizations").act
     org = w.org()
@@ -147,7 +147,8 @@ def contacts(w):
     for c in w.copies(APP):
         found = w.direct(c, bearer=ada.token(APP)).get("/v1/people", params={"q": name, "contacts": "true"})["items"]
         assert found and (found[0]["uuid"], found[0]["name"]) == (scout.uuid, name), found
-    assert name not in str(w.carbon("ben").app(APP).get("/v1/people", params={"q": name, "contacts": "true"})["items"])
+    with private():
+        assert name not in str(w.carbon("ben").app(APP).get("/v1/people", params={"q": name, "contacts": "true"})["items"])
 
 
 @test("QUIC answers at each copy")

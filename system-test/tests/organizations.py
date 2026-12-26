@@ -34,7 +34,7 @@ def org(w):
     assert {o["owner"].uuid, o["member"].uuid} <= {m["uuid"] for m in seen["members"]}, seen["members"]
 
 
-@test("Somebody from outside can't see the organization")
+@test("access 16")
 def outsider(w):
     w.carbon("ben").app("organizations").request("GET", f"/v1/orgs/{w.org()['org_id']}", expect=[403, 404])
 

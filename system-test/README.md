@@ -9,8 +9,9 @@ really talks to, with one sign-in from Accounts. Backends only: HTTP, WebSocket 
 
 **What runs:** `commits.txt` names one commit for each app. An image is built once for each commit and then kept. `run.sh` does the same on any machine with Docker and the images.
 
-**What everybody can see:** the log of a run is public. It shows what starts, what works, who talks to whom and the measurements. A failure shows its reason only if something that should work
-didn't. All other failures are only counted (`public.py`, `st/check.py`).
+**What everybody can see:** the log of a run is public. It shows what starts, what works, who talks to whom and the measurements. If something that should work
+doesn't, the log says why. Checks about who may see or do what are only counted: "access checks: 90 ok, 1 failed", never which one. That is why these tests are only called "access 1", "access 2" and so on.
+To find out more, run them on a machine of your own with `SST_PRIVATE=1`. In a test, `expect=403` counts by itself, and everything else about access goes into `with private():` (`st/net.py`).
 
 ## How it is built
 

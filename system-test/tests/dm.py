@@ -2,7 +2,7 @@ import secrets, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from st import base
 from st.check import test
-from st.net import until
+from st.net import private, until
 
 API = "/api/v1"
 
@@ -73,7 +73,8 @@ def message(w):
     assert got["message"] == text and got["sender"]["uuid"] == ada.uuid, got
 
     his.wait(lambda _: about(his, sent), 20, "the ting about the message")
-    assert text not in str(about(his, sent)), "the text of a message must stay in DM"
+    with private():
+        assert text not in str(about(his, sent)), "the text of a message must stay in DM"
     ask(b, "POST", f"{path}/receipts", "receipts.read", {"up_to": sent["message-id"]})
     hers.wait(lambda _: about(hers, sent, "message.read"), 20, "the ting that it was read")
     assert ask(a, "GET", f"{path}/messages/{sent['message-id']}")["read_at"], "the sender does not see that it was read"
@@ -100,7 +101,7 @@ def once(w):
     assert (len(found), n) == (1, 1), f"{len(found)} messages and {n} tings"
 
 
-@test("Who lets only their contacts write hears from a stranger only after saving them in Contacts", needs=["accounts", "contacts"])
+@test("access 37", needs=["accounts", "contacts"])
 def contacts_only(w):
     ben, dan = w.carbon("ben"), w.carbon("dan")
     ask(ben.app("dm"), "PUT", "/direct-settings", "direct_settings", {"contacts_only": True})
@@ -117,7 +118,7 @@ def contacts_only(w):
         ask(ben.app("dm"), "PUT", "/direct-settings", "direct_settings", {"contacts_only": False})
 
 
-@test("A custodian reads along with their Silicon. After giving it away in Accounts they can't, and the new one can", needs=["accounts"])
+@test("access 38", needs=["accounts"])
 def custodian(w):
     ada, ben, cleo = w.carbon("ada"), w.carbon("ben"), w.carbon("cleo")
     nova = ada.silicon("nova")

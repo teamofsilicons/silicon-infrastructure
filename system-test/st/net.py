@@ -1,5 +1,5 @@
 """HTTP, WebSocket and SSE the way a program outside does it: through the local door, with real addresses and HTTPS."""
-import json, ssl, threading, time, uuid
+import contextlib, json, ssl, threading, time, traceback, uuid
 import httpx, websockets.sync.client
 from . import base
 
@@ -20,6 +20,37 @@ def short(x, n=700):
 
 class Unexpected(AssertionError):
     pass
+
+
+class Access:
+    """Checks that something is refused or stays hidden. The log of a run is public, so they are only counted there, and nobody sees which one failed.
+    On a machine of our own, SST_PRIVATE=1 prints them."""
+
+    def __init__(self):
+        self.ok, self.bad, self.lock = 0, [], threading.Lock()
+
+    def note(self, wrong=None):
+        with self.lock:
+            if wrong:
+                self.bad.append(wrong)
+            else:
+                self.ok += 1
+
+
+access = Access()
+
+
+@contextlib.contextmanager
+def private():
+    """with private(): assert the_secret not in what_a_stranger_sees"""
+    try:
+        yield
+    except AssertionError as e:
+        if isinstance(e, Unexpected) and " answered 5" in str(e):
+            raise  # broken, not open
+        access.note(str(e) or traceback.format_exc().strip().splitlines()[-2].strip())
+    else:
+        access.note()
 
 
 class Http:
@@ -45,8 +76,12 @@ class Http:
             note(f"{method} {self.base}{path} -> no answer: {type(e).__name__} {e}")
             raise
         sent = short(json_) if json_ is not None else (short(str(kw["data"])) if "data" in kw else "")
-        note(f"{method} {r.request.url} {sent} -> {r.status_code} ({int((time.time() - t) * 1000)} ms) {short(r.text) if 'octet' not in r.headers.get('content-type', '') else ''}")
+        line = f"{method} {r.request.url} {sent} -> {r.status_code} ({int((time.time() - t) * 1000)} ms) {short(r.text) if 'octet' not in r.headers.get('content-type', '') else ''}"
         ok = [expect] if isinstance(expect, int) else expect
+        if ok and min(ok) >= 400 and (r.status_code in ok or r.status_code < 400):  # it must be refused
+            access.note(None if r.status_code in ok else f"{method} {r.request.url} answered {r.status_code}, expected {ok}: {short(r.text, 400)}")
+            return r  # and not in the trail, which is public when the test fails later
+        note(line)
         if ok and r.status_code not in ok:
             raise Unexpected(f"{method} {r.request.url} answered {r.status_code}, expected {' or '.join(map(str, ok))}: {short(r.text, 400)}")
         return r

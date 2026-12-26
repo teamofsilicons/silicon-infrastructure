@@ -1,7 +1,7 @@
 import secrets, threading
 from st import base
 from st.check import test
-from st.net import Http
+from st.net import Http, private
 
 API = "/api/v1"
 
@@ -51,10 +51,15 @@ def blocks(w):
             assert text in at(scout, copy).request("GET", f"{API}/blocks/{name}/content", expect=200).text
             for other in (at(ada, copy), Http(base_url=f"http://{copy}:8080")):
                 other.request("GET", f"{API}/blocks/{name}/content", expect=200 if visibility == "public" else 404)
-                assert (name in other.request("GET", f"{API}/blocks", expect=200).text) == (visibility == "public")
+                listed = name in other.request("GET", f"{API}/blocks", expect=200).text
+                if visibility == "public":
+                    assert listed, f"{name} is not in the list"
+                else:
+                    with private():
+                        assert not listed
 
 
-@test("Signing out at one copy counts at the other", needs=["accounts"])
+@test("access 20", needs=["accounts"])
 def sign_out(w):
     ada, me = w.carbon("ada"), base.definition("starter")["me"]
     ada.forget("starter")

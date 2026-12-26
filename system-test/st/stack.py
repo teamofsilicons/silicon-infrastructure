@@ -280,4 +280,4 @@ def save_logs(show=()):
         if c.labels.get("app") in show and c.labels.get("part") != "side":
             found = [x for x in text.splitlines() if re.search(r"ERROR|WARN|error|panicked", x)]
             for x in found[-3:]:
-                print(f"PUBLIC log {c.name}: {x[:600]}")
+                print(f"log   {c.name}: {x[:600]}")

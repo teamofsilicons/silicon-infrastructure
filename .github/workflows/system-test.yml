@@ -47,10 +47,10 @@ jobs:
         run: |
           mkdir -p out; cd src; names="sst/$APP:$COMMIT"
           docker build --build-arg GIT_COMMIT_SHA="$COMMIT" -t "sst/$APP:$COMMIT" .
-          for f in $(sed -n 's/^ *dockerfile: *\([^ #]*\).*/\1/p' deploy/pod.yaml | sort -u); do # special workers have an image of their own
+          while read -r f; do # special workers have an image of their own
             w="$(echo "$f" | tr '/A-Z' '-a-z' | sed 's/-*dockerfile$//')"
-            docker build --build-arg GIT_COMMIT_SHA="$COMMIT" -t "sst/$APP-$w:$COMMIT" -f "$f" .; names="$names sst/$APP-$w:$COMMIT"
-          done
+            docker build --build-arg GIT_COMMIT_SHA="$COMMIT" -t "sst/$APP-$w:$COMMIT" -f "$f" . < /dev/null; names="$names sst/$APP-$w:$COMMIT"
+          done < <(sed -n 's/^ *dockerfile: *\([^ #]*\).*/\1/p' deploy/pod.yaml | sort -u)
           # shellcheck disable=SC2086
           docker save $names | zstd -q -T0 -o "../out/$APP.tar.zst"
           { echo "# silicon-$APP $COMMIT"; cat deploy/pod.yaml; } > "../out/$APP.yaml"
@@ -78,7 +78,9 @@ jobs:
         run: set -o pipefail; bash run.sh up 2>&1 | python3 public.py
       - name: Test
         if: ${{ !cancelled() }}
-        run: set -o pipefail; bash run.sh test $(sed -n 's/^tests://p' start) 2>&1 | python3 public.py
+        run: |
+          set -o pipefail; mapfile -t only < <(sed -n 's/^tests://p' start | tr -s ' ' '\n' | sed '/^$/d')
+          bash run.sh test "${only[@]}" 2>&1 | python3 public.py
       - name: Memory, processor and who asks whom
         if: ${{ !cancelled() }}
         run: set -o pipefail; bash run.sh measure 2>&1 | python3 public.py
