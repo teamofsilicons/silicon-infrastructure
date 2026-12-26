@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -230,12 +231,12 @@ class Images(unittest.TestCase):
 class Gate(unittest.TestCase):
     """test.sh is the only thing between a mistake and production, so it must end red whenever the tests didn't all run and pass."""
 
-    def gate(self, **files):
+    def gate(self, *workers, **files):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "deploy/pods").mkdir(parents=True)
             for name, text in files.items():
                 Path(folder, f"deploy/pods/{name.replace('_', '-')}.sh").write_text(text)
-            done = subprocess.run(["bash", str(ROOT / "deploys/test.sh"), "app:test"], cwd=folder, capture_output=True, text=True, timeout=30, check=False,
+            done = subprocess.run(["bash", str(ROOT / "deploys/test.sh"), "app:test", *workers], cwd=folder, capture_output=True, text=True, timeout=30, check=False,
                                   env={"PATH": os.environ["PATH"], "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "secret", "ACTIONS_ID_TOKEN_REQUEST_URL": "secret"})
             return done.returncode, done.stdout + done.stderr
 
@@ -258,6 +259,9 @@ class Gate(unittest.TestCase):
         code, text = self.gate(test='echo "image $1"; env | grep -c ACTIONS_ID && exit 9; exit 0')
         self.assertEqual(code, 0, text)
         self.assertIn("image app:test", text)
+
+    def test_images_of_workers_have_names(self):
+        self.assertIn("got write:converter", self.gate("CONVERTER_IMAGE=write:converter", test='echo "got $CONVERTER_IMAGE"')[1])
 
 
 class Guide(unittest.TestCase):
@@ -284,7 +288,7 @@ def pod(uid, restarts, created, kind="ReplicaSet"):
 
 
 class Watch(unittest.TestCase):
-    def run_watch(self, pods=None, ready=None, numbers=None):
+    def run_watch(self, pods=None, ready=None, numbers=None, door=None):
         """pods, ready and numbers get the seconds since the watch began. Returns the reason and after how many seconds."""
         time, start = Time(), 1_000_000.0
         looks = watch.Pods.__new__(watch.Pods)
@@ -293,7 +297,8 @@ class Watch(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             reason = watch.watch(900, looks, lambda: (ready or (lambda _: True))(time.now - start),
-                                 lambda a, b: (numbers or (lambda *_: (0, 0)))(a - start, b - start), lambda: time.now, time.sleep, 15)
+                                 lambda a, b: (numbers or (lambda *_: (0, 0)))(a - start, b - start), lambda: (door or (lambda _: None))(time.now - start),
+                                 lambda: time.now, time.sleep, 15)
         return reason, time.now - start, out.getvalue()
 
     def test_all_well(self):
@@ -315,6 +320,60 @@ class Watch(unittest.TestCase):
     def test_not_ready_six_times_in_a_row(self):
         self.assertEqual(self.run_watch(ready=lambda t: t < 100)[:2], ("ready", 105 + 5 * 15))
         self.assertIsNone(self.run_watch(ready=lambda t: t % 90 == 0)[0], "five in a row are not enough")
+
+    def test_the_door(self):
+        """Through the load balancer: 6 wrong answers in a row, or one that lets anybody in. No connection is no sign."""
+        self.assertEqual(self.run_watch(door=lambda t: ("/me answered 404", False))[:2], ("door", 5 * 15))
+        self.assertEqual(self.run_watch(door=lambda t: ("/me answered 200", True))[:2], ("door", 0))
+        self.assertIsNone(self.run_watch(door=lambda t: ("/readyz answered 503", False) if t < 60 else None)[0])
+        asked = []
+        self.run_watch(door=lambda t: asked.append(t))
+        self.assertEqual(asked, [0], "right once is enough")
+
+        def closed(_):
+            raise OSError("no connection")
+        reason, _, text = self.run_watch(door=closed)
+        self.assertIsNone(reason)
+        self.assertEqual(text.count("the load balancer can't be read"), 1)
+
+    def test_the_door_with_a_real_connection(self):
+        class App(BaseHTTPRequestHandler):
+            codes = {"/readyz": 200, "/me": 401, "/open": 200}
+
+            def do_GET(self):  # noqa: N802
+                self.send_response(self.codes.get(self.path, 404) if self.headers["Host"] == "app.example.com" else 400)
+                self.end_headers()
+
+            def log_message(self, *_):
+                pass
+        with tempfile.TemporaryDirectory() as folder:
+            cert, key = f"{folder}/cert.pem", f"{folder}/key.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-keyout", key, "-out", cert, "-subj", "/CN=app.example.com",
+                            "-addext", "subjectAltName=DNS:app.example.com"], check=True, capture_output=True, timeout=60)
+            server, inside = ThreadingHTTPServer(("127.0.0.1", 0), App), ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            inside.load_cert_chain(cert, key)
+            server.socket = inside.wrap_socket(server.socket, server_side=True)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+
+            class Cluster:
+                found = [{"status": {"loadBalancer": {"ingress": [{"hostname": "127.0.0.1"}]}}}]
+
+                def list(self, *_):
+                    return self.found
+
+            def door(path, host="app.example.com"):
+                return watch.Door(Cluster(), host, path, server.server_port, ssl.create_default_context(cafile=cert)).problem()
+            self.assertIsNone(door("/me"))
+            self.assertIsNone(door(""), "without signed_in_path only /readyz counts")
+            self.assertEqual(door("/gone"), ("/gone answered 404 without a sign-in, not 401", False))
+            self.assertEqual(door("/open")[1], True)
+            with self.assertRaises(ssl.SSLError):
+                door("/me", "another.example.com")
+            Cluster.found = [{"status": {"loadBalancer": {}}}]
+            with self.assertRaises(LookupError):
+                door("/me")
 
     def test_errors(self):
         def numbers(before, now):

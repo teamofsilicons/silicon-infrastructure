@@ -82,7 +82,7 @@ check(door["certificateARNs"] == json.loads(SETTINGS["certificates"]) and door["
 check(now["ClusterSecretStore", "aws"]["spec"]["provider"]["aws"] == {"service": "ParameterStore", "region": "eu-west-1"}, "secrets come from Parameter Store in our region")
 check("log_group_name: /silicon/production/apps" in now["ConfigMap", "logs"]["data"]["fluent-bit.yaml"], "logs go to Terraform's group")
 check(now["ConfigMap", "amazon-vpc-cni"]["metadata"]["namespace"] == "kube-system", "network rules are switched on in kube-system")
-check(app["dataCidrs"] == ["10.30.10.0/24"] and app["s3Cidrs"] == ["192.0.2.0/24"] and app["bucketNames"] == {"files": "old-bucket"}, "a backend gets the networks and only its own buckets")
+check(app["region"] == "eu-west-1" and app["dataCidrs"] == ["10.30.10.0/24"] and app["s3Cidrs"] == ["192.0.2.0/24"] and app["bucketNames"] == {"files": "old-bucket"}, "a backend gets the region, the networks and only its own buckets")
 values = yaml.safe_load((OUT / "values.yaml").read_text())
 (OUT / "values.yaml").write_text(yaml.safe_dump({**values, "certificates": []}))
 early = objects(helm("template", "platform", "platform", "-n", "platform", "-f", "/out/values.yaml"))

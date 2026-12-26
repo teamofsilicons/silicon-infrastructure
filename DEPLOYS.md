@@ -32,8 +32,10 @@ While it watches, the first of these ends the release:
 - the new copies restarted twice or more, all together, workers included
 - `/readyz` failed six times in a row (90 seconds)
 - in 5 minutes at least 10 answers were errors (5xx), and more than 5 % of all, and more than 3 times the share in the hour before
+- called through the load balancer, `/readyz` doesn't answer 200, or the address in `signed_in_path` (pod.yaml) doesn't answer 401 without a sign-in, six times in a row.
+  If that address lets somebody in without a sign-in, once is enough. After the first right answers it isn't asked again
 
-The last numbers come from the load balancer through CloudWatch. If they can't be read, the job says so and the other two still count.
+The numbers of errors come from the load balancer through CloudWatch. If something can't be asked, the job says so and the other signs still count.
 
 ### Going back by itself
 
@@ -43,7 +45,8 @@ that was there just before has been watched already, so it is green as soon as i
 ## What a project adds
 
 1. `Dockerfile` and `deploy/pod.yaml` (format: `scripts/README.md`)
-2. `deploy/pods/test.sh IMAGE`: the one command that runs all backend tests with this image and ends with an error if one fails
+2. `deploy/pods/test.sh IMAGE`: the one command that runs all backend tests with this image and ends with an error if one fails. The image of a worker
+   with a Dockerfile of its own comes as a variable with the worker's name, for example `CONVERTER_IMAGE`
 3. `.github/workflows/backend.yml`, exactly this file (it is `deploys/backend.example.yml`):
 
 ```yaml

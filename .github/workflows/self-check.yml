@@ -13,7 +13,7 @@ permissions: {}
 
 concurrency:
   group: self-check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false # a started run is never stopped. Of those still waiting for it, only the newest stays
 
 jobs:
   check:

@@ -51,6 +51,7 @@ spec:
             - "/apps/{{ index .path.segments 1 }}/production/values.yaml"
           values: |
             platform:
+              region: {{ index .metadata.annotations "silicon/region" | quote }}
               registry: {{ index .metadata.annotations "silicon/registry" | quote }}
               bucketPrefix: {{ index .metadata.annotations "silicon/bucket-prefix" | quote }}
               loadBalancers: [public{{ if (index .metadata.annotations "silicon/platform" | fromJson).internalLoadBalancer }}, internal{{ end }}]

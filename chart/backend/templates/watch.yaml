@@ -3,14 +3,14 @@ The job's name holds the release, so it runs once per release, and the next rele
 Argo CD's health: Healthy = watched and well, Degraded = the deploy workflow puts the last good release back. */ -}}
 {{- define "backend.watchSpec" }}
 # Tries again after a mistake of its own. A server that is replaced doesn't count: the watch then starts again elsewhere.
-# The codes 11, 12 and 13 are signs of trouble with the new release, and end the job at once.
+# The codes 11 to 14 are signs of trouble with the new release, and end the job at once.
 backoffLimit: 3
 podFailurePolicy:
   rules:
     - action: Ignore
       onPodConditions: [{ type: DisruptionTarget, status: "True" }]
     - action: FailJob
-      onExitCodes: { containerName: watch, operator: In, values: [11, 12, 13] }
+      onExitCodes: { containerName: watch, operator: In, values: [11, 12, 13, 14] }
 template:
   metadata:
     labels: {{- include "backend.labels" (list . "watch") | nindent 6 }}
@@ -38,6 +38,8 @@ template:
         env:
           - { name: APP, value: {{ .Values.app }} }
           - { name: RELEASE, value: {{ include "backend.release" . | quote }} }
+          - { name: HOST, value: {{ .Values.host }} }
+          - { name: SIGNED_IN_PATH, value: {{ .Values.signedInPath | default "" | quote }} }
           - { name: WATCH_SECONDS, value: {{ mulf .Values.platform.watch.minutes 60 | int | quote }} }
           - { name: ERRORS_FROM, value: {{ .Values.platform.watch.errorsFrom | quote }} }
         resources:
@@ -61,7 +63,7 @@ metadata:
   annotations: {{- $first | nindent 4 }}
 automountServiceAccountToken: false
 ---
-# It may only list the pods of this namespace.
+# It may only list the pods and Ingresses of this namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -70,6 +72,7 @@ metadata:
   annotations: {{- $first | nindent 4 }}
 rules:
   - { apiGroups: [""], resources: [pods], verbs: [list] }
+  - { apiGroups: [networking.k8s.io], resources: [ingresses], verbs: [list] }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

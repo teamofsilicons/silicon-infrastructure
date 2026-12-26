@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Works out from deploy/pod.yaml which images a project has, and hands them to the build and to the registry.
 
-  images.py plan --pod deploy/pod.yaml --bake build.json     writes the build plan, and `app` and `server_image` to $GITHUB_OUTPUT
+  images.py plan --pod deploy/pod.yaml --bake build.json     writes the build plan, and `app`, `server_image` and
+                                                             `worker_images` (CONVERTER_IMAGE=... for the tests) to $GITHUB_OUTPUT
   images.py push --pod deploy/pod.yaml --commit C            pushes what was built, writes `images` to $GITHUB_OUTPUT
 
 The server's image is always there. A worker with its own `dockerfile` has one more. The build folder is always the root
@@ -134,7 +135,8 @@ def main(arguments=None):
         app, images = read(options.pod)
         if options.command == "plan":
             Path(options.bake).write_text(json.dumps(plan(app, images), indent=2), encoding="utf-8")
-            result = {"app": app, "server_image": local(app, "server")}
+            workers = " ".join(f"{n.upper().replace('-', '_')}_IMAGE={local(app, n)}" for n in images if n != "server")
+            result = {"app": app, "server_image": local(app, "server"), "worker_images": workers}
             print(f"{app}: " + ", ".join(f"{repository(app, n)} from {f}" for n, f in images.items()))
         else:
             result = {"images": json.dumps(push(app, images, options.commit, os.environ["REGISTRY"]), sort_keys=True)}

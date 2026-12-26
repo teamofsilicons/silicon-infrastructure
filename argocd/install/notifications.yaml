@@ -57,9 +57,10 @@ data:
       {{if contains "exit code 11" $all}}the new copies crashed
       {{- else if contains "exit code 12" $all}}the new copies stopped being ready
       {{- else if contains "exit code 13" $all}}too many error answers
+      {{- else if contains "exit code 14" $all}}wrong answers through the load balancer
       {{- else if regexMatch "\"hookPhase\":\"(Failed|Error)\",\"hookType\":" $all}}migrate did not finish, the old copies keep running
       {{- else if contains "backoff limit" $all}}the job that watches the release could not run
-      {{- else}}the new copies did not get ready, the old ones keep running{{end}}
+      {{- else}}the new copies did not get ready{{end}}
     github:
       repoURLPath: 'https://github.com/{{index .app.metadata.annotations "silicon/repo"}}'
       revisionPath: '{{index .app.metadata.annotations "silicon/commit"}}'

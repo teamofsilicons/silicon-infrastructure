@@ -46,8 +46,8 @@ put() { # image, repository: pushes it, and notes `repository digest version`
 for version in one two ready crash errors migrate; do
   printf 'FROM %s\nLABEL trial=%s\nENV SAMPLE_VERSION=%s SAMPLE_BREAK=%s\n' "$id-server" "$id" "$version" "$version" | docker build -q -t "$id-$version" - > /dev/null
 done
-for app in good never crash errors migrate; do
-  case $app in good) other=two;; never) other=ready;; *) other=$app;; esac
+for app in good never crash errors migrate alone; do
+  case $app in good) other=two;; never|alone) other=ready;; *) other=$app;; esac
   put "$id-one" "silicon/$app" one; put "$id-$other" "silicon/$app" "$other"; put "$id-renderer" "silicon/$app-renderer" renderer
 done
 say "images are ready"

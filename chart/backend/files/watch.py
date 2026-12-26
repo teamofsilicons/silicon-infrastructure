@@ -6,14 +6,19 @@ Signs, looked for every 15 seconds:
   ready     /readyz failed 6 times in a row
   errors    in the last 5 minutes at least 10 answers were errors (5xx), more than 5 % of all, and more than 3 times the
             share in the hour before the release
-Only Python's standard library. It may list the pods of its own namespace and read numbers from CloudWatch, nothing else.
+  door      asked once through the load balancer, the way people come: /readyz must answer 200, and an address that needs a
+            sign-in (`signed_in_path`, if the project names one) must answer 401. Wrong 6 times in a row is a sign. An answer
+            of 2xx without a sign-in is one at once. No connection is no sign, because a release can't cause that
+Only Python's standard library. It may list the pods and Ingresses of its own namespace and read numbers from CloudWatch, nothing else.
 """
 import datetime
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
+import socket
 import ssl
 import sys
 import time
@@ -25,7 +30,7 @@ EVERY = float(os.environ.get("EVERY", "15"))
 RESTARTS, NOT_READY, WINDOW, BEFORE = 2, 6, 300, 3600
 LEAST_ERRORS, SHARE, TIMES = 10, 0.05, 3
 # The exit code says the reason. Argo CD shows it, and argocd/install/notifications.yaml turns it into words.
-CODES = {"crash": 11, "ready": 12, "errors": 13}
+CODES = {"crash": 11, "ready": 12, "errors": 13, "door": 14}
 
 
 def say(text):
@@ -37,30 +42,36 @@ def get(address, headers=None, data=None, context=None, timeout=5):
         return answer.read()
 
 
-# ---------------------------------------------------------------- the three questions
+class Kubernetes:
+    def __init__(self):
+        folder = "/var/run/secrets/kubernetes.io/serviceaccount"
+        self.token, self.context = f"{folder}/token", ssl.create_default_context(cafile=f"{folder}/ca.crt")
+        with open(f"{folder}/namespace", encoding="utf-8") as file:
+            self.namespace = file.read()
+        self.host = f"https://{os.environ['KUBERNETES_SERVICE_HOST']}:{os.environ['KUBERNETES_SERVICE_PORT']}"
+
+    def list(self, group, kind, **query):
+        with open(self.token, encoding="utf-8") as file:         # read again each time, because it is renewed
+            answer = get(f"{self.host}/{group}/namespaces/{self.namespace}/{kind}?{urllib.parse.urlencode(query)}", {"Authorization": f"Bearer {file.read()}"}, context=self.context)
+        return json.loads(answer)["items"]
+
+
+# ---------------------------------------------------------------- the questions
 
 class Pods:
     """The new release's pods. A pod that is gone (server replaced, fewer copies) keeps the number of restarts it had.
 
     After going back, the pods can be weeks old. Of those, only restarts since the watch began count."""
 
-    def __init__(self, release):
-        folder = "/var/run/secrets/kubernetes.io/serviceaccount"
-        self.token, self.context = f"{folder}/token", ssl.create_default_context(cafile=f"{folder}/ca.crt")
-        with open(f"{folder}/namespace", encoding="utf-8") as file:
-            namespace = file.read()
-        query = urllib.parse.urlencode({"labelSelector": f"silicon/release={release},app.kubernetes.io/component notin (watch,migrate)"})
-        host = f"{os.environ['KUBERNETES_SERVICE_HOST']}:{os.environ['KUBERNETES_SERVICE_PORT']}"
-        self.address = f"https://{host}/api/v1/namespaces/{namespace}/pods?{query}"
+    def __init__(self, cluster, release):
+        self.ask = lambda: cluster.list("api/v1", "pods", labelSelector=f"silicon/release={release},app.kubernetes.io/component notin (watch,migrate)")
         self.prepare()
 
     def prepare(self):
         self.seen, self.old, self.first = {}, {}, None
 
     def restarts(self):
-        with open(self.token, encoding="utf-8") as file:         # read again each time, because it is renewed
-            answer = json.loads(get(self.address, {"Authorization": f"Bearer {file.read()}"}, context=self.context))
-        return self.count(answer["items"])
+        return self.count(self.ask())
 
     def count(self, items, now=None):
         for pod in items:
@@ -74,6 +85,32 @@ class Pods:
                 self.first = min(start, self.first or start)      # when the release began
             self.seen[name] = max(number, self.seen.get(name, 0))
         return sum(self.seen.values()) - sum(self.old.values())
+
+
+class Door:
+    """Calls the app through the load balancer. Its address is in the Ingress, so this works before the DNS record points to it."""
+
+    def __init__(self, cluster, host, signed_in, port=443, context=None):
+        self.ask, self.host, self.signed_in = lambda: cluster.list("apis/networking.k8s.io/v1", "ingresses"), host, signed_in
+        self.port, self.context = port, context or ssl.create_default_context()
+
+    def answer(self, address, path):
+        """The certificate must fit the app's own name, not the load balancer's."""
+        line = http.client.HTTPSConnection(self.host, timeout=5, context=self.context)
+        with socket.create_connection((address, self.port), 5) as plain, self.context.wrap_socket(plain, server_hostname=self.host) as line.sock:
+            line.request("GET", path)
+            return line.getresponse().status
+
+    def problem(self):
+        """What is wrong as (text, sure), or None. An error means that nobody can tell."""
+        found = [a.get("hostname") or a["ip"] for one in self.ask() for a in one["status"].get("loadBalancer", {}).get("ingress", [])]
+        if not found:
+            raise LookupError("there is no load balancer yet")
+        code = self.answer(found[0], "/readyz")
+        if code != 200:
+            return f"/readyz answered {code} through the load balancer, not 200", False
+        code = self.answer(found[0], self.signed_in) if self.signed_in else 401
+        return None if code == 401 else (f"{self.signed_in} answered {code} without a sign-in, not 401", 200 <= code < 300)
 
 
 def is_ready(address):
@@ -168,9 +205,9 @@ class FromCloudWatch:
 
 # ---------------------------------------------------------------- the watch
 
-def watch(seconds, pods, ready, numbers, clock=time.time, sleep=time.sleep, every=EVERY):
+def watch(seconds, pods, ready, numbers, door=lambda: None, clock=time.time, sleep=time.sleep, every=EVERY):
     """Returns the reason to go back, or None when all was well."""
-    start, bad, before, asked, silent = clock(), 0, None, 0, set()
+    start, bad, wrong, before, asked, silent = clock(), 0, 0, None, 0, set()
 
     def quietly(name, question):
         """A question that gets no answer is no sign of trouble. It is said once, and the other signs still count."""
@@ -193,6 +230,17 @@ def watch(seconds, pods, ready, numbers, clock=time.time, sleep=time.sleep, ever
         if bad >= NOT_READY:
             say(f"/readyz failed {bad} times in a row")
             return "ready"
+        if wrong is not None:                                     # until it was right once
+            answer = quietly("the load balancer", lambda: door() or "right")
+            if answer == "right":
+                wrong = None
+            elif answer:
+                wrong += 1
+                if answer[1] or wrong >= NOT_READY:
+                    say(f"{answer[0]}. Asked {wrong} times")
+                    return "door"
+            else:
+                wrong = 0
         now = clock()
         if now - asked >= min(60, every * 4):                     # CloudWatch has one number a minute
             asked, begin = now, pods.first or start
@@ -220,7 +268,9 @@ def main():
                 raise LookupError(f"{name} is not set, so this pod has no AWS rights")
     else:
         numbers = FromAddress(source).numbers
-    reason = watch(float(os.environ["WATCH_SECONDS"]), Pods(os.environ["RELEASE"]), lambda: is_ready(f"http://{app}:8080/readyz"), numbers)
+    cluster = Kubernetes()
+    door = Door(cluster, os.environ["HOST"], os.environ.get("SIGNED_IN_PATH")).problem
+    reason = watch(float(os.environ["WATCH_SECONDS"]), Pods(cluster, os.environ["RELEASE"]), lambda: is_ready(f"http://{app}:8080/readyz"), numbers, door)
     sys.exit(CODES[reason] if reason else 0)
 
 

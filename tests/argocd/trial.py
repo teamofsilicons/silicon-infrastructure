@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs inside the trial cluster (run.sh starts it). It is a stand-in for GitHub: git over HTTP, commit statuses, starting a
 workflow. And it makes the releases with the same commands as .github/workflows/deploy.yml. Everything else is real: Argo CD,
-the chart, the sample app, release.py, record_release.py, setup.sh. Five apps, side by side, one for each way a release can go."""
+the chart, the sample app, release.py, record_release.py, setup.sh. Six apps, side by side, one for each way a release can go."""
 import base64
 import contextlib
 import datetime
@@ -22,7 +22,7 @@ from pathlib import Path
 HOST, REPO = "github.trial.svc", "teamofsilicons/silicon-infrastructure"
 WORK = Path("/tmp/work")
 SERVER, COPY, KEY, TOOLS = WORK / f"git/{REPO}.git", WORK / "copy", WORK / "key.pem", WORK / "bin"
-APPS = ("good", "never", "crash", "errors", "migrate")
+APPS = ("good", "never", "crash", "errors", "migrate", "alone")
 BEGAN, LOCK = time.time(), threading.Lock()
 failures, finished = [], []
 
@@ -204,6 +204,8 @@ def measure():
 
 def pod_yaml(app):
     text = Path("/repo/sample-app/deploy/pod.yaml").read_text(encoding="utf-8")
+    if app == "alone":                                           # never two copies: the old one stops first
+        text = text.replace("scale: { min: 1, max: 5, cpu_percent: 70 }\n", "scale: { min: 1, max: 1 }\nupdate: stop_first\n", 1)
     return text.replace("name: sample\n", f"name: {app}\n", 1).replace("backend.sample.", f"backend.{app}.")
 
 
@@ -251,7 +253,7 @@ else:
     for app in APPS:
         folder = COPY / f"apps/{app}/production"
         folder.mkdir(parents=True)
-        (folder / "settings.yaml").write_text("env: { SAMPLE_GREETING: Hello }\nscale: { min: 2 }\n")
+        (folder / "settings.yaml").write_text("env: { SAMPLE_GREETING: Hello }\n" + ("" if app == "alone" else "scale: { min: 2 }\n"))
         (WORK / f"{app}.yaml").write_text(pod_yaml(app))
         run(sys.executable, COPY / "scripts/pod_values.py", "needs", "--app", app, "--from", WORK / f"{app}.yaml")
     run("git", "init", "-q", "-b", "main", COPY)
@@ -440,6 +442,14 @@ def migrate():
     check("migrate", len(sets("migrate")) == before, "no new copy was ever started")
 
 
+def alone():
+    """With `update: stop_first` the old copy is gone when the new one turns out to be broken. It must be started again."""
+    first_release("alone")
+    bad_release("alone", "did not get ready", disturbs=True)
+    versions = [a[2] for a in answers["alone"] if a[2]]
+    check("alone", len({v.rsplit("-", 1)[0] for v in versions}) == 1, "no visitor ever saw the broken version")
+
+
 def one(scenario):
     try:
         scenario()
@@ -451,7 +461,7 @@ def one(scenario):
 def main():
     prepare()
     install()
-    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate)]
+    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone)]
     for thread in threads:
         thread.start()
     for thread in threads:

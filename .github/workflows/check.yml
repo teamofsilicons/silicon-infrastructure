@@ -46,4 +46,7 @@ jobs:
         timeout-minutes: 30
         env:
           IMAGE: ${{ steps.plan.outputs.server_image }}
-        run: bash "$RUNNER_TEMP/infrastructure/deploys/test.sh" "$IMAGE"
+          WORKERS: ${{ steps.plan.outputs.worker_images }}
+        run: |
+          read -ra workers <<< "$WORKERS"
+          bash "$RUNNER_TEMP/infrastructure/deploys/test.sh" "$IMAGE" "${workers[@]}"
