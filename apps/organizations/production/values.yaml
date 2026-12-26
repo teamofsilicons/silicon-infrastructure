@@ -6,7 +6,7 @@ commit: 291d0e0962cbf5bea7de3310f72fb375696ae2c9
 host: backend.organizations.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/organizations
   digest: sha256:e464bcd6f917dc6fa98703c9209afc2675ecf1a9b0a3a45b4f34d35c438c6b95
