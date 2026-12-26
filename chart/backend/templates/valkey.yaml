@@ -1,0 +1,68 @@
+{{- /* A small Valkey only for this app: a notebook that its copies share while they run. Nothing in it is kept, so it has no disk and needs no backup.
+It has a template of its own, not a worker's: a worker starts again with every release, and this one must not (Ring's calls are in it). */}}
+{{- if and .Values.ownValkey (not .Values.practice) }}
+{{- $name := printf "%s-valkey" .Values.app }}
+# For this app's own pods only: {{ $name }}:6379
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "backend.labels" (list $ "valkey") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "-1" "") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "backend.selector" (list $ "valkey") | nindent 4 }}
+  ports: [{ name: valkey, port: 6379, targetPort: 6379, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- include "backend.labels" (list $ "valkey") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "-3" "") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "backend.selector" (list $ "valkey") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ .Values.app }} } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "backend.labels" (list $ "valkey") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "-1" "") | nindent 4 }}
+spec:
+  replicas: {{ ternary 0 1 .Values.paused }}
+  revisionHistoryLimit: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "backend.selector" (list $ "valkey") | nindent 6 }}
+  template:                        # nothing of the release may stand in here, or every release would empty it
+    metadata:
+      labels: {{- include "backend.labels" (list $ "valkey") | nindent 8 }}
+      annotations: { karpenter.sh/do-not-disrupt: "true" }   # AWS doesn't move it only to save a server
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 10
+      nodeSelector: { karpenter.sh/capacity-type: on-demand }
+      tolerations:                 # a server that is gone: start elsewhere soon
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: {{ .Values.platform.deadServerSeconds }} }
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: {{ .Values.platform.deadServerSeconds }} }
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: valkey
+          image: public.ecr.aws/valkey/valkey@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c   # 9-alpine
+          # No password: only this app's own pods can reach it, and it holds no secret.
+          command: [valkey-server, --save, "", --appendonly, "no", --protected-mode, "no", --dir, /tmp, --maxmemory, 48mb, --maxmemory-policy, noeviction]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          ports: [{ name: valkey, containerPort: 6379, protocol: TCP }]
+          readinessProbe: { tcpSocket: { port: valkey }, periodSeconds: 2, failureThreshold: 3 }
+          livenessProbe: { tcpSocket: { port: valkey }, periodSeconds: 10, timeoutSeconds: 5, failureThreshold: 6 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 96Mi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 16Mi } }]
+{{- end }}

@@ -12,7 +12,8 @@ silicons, recordings, transcripts).
 **Decided:** the server and the media program are normal pods. LiveKit runs in the same cluster on a **small separate group of servers for calls**.
 - Only these servers have ports open to the internet: 7882-7892/udp, 3478/udp and 7881/tcp. No other app and no database runs on them, and they can't reach the database.
 - One LiveKit per server, never on a cheap Spot server, which AWS may take back with two minutes' notice.
-- **LiveKit's own Valkey**, apart from everybody else's: a small pod without a disk. It must not be emptied or restarted while calls run.
+- **LiveKit's own Valkey**, apart from everybody else's: a small pod without a disk (`chart/backend/templates/valkey.yaml`). A release of Ring doesn't restart it.
+  If its server breaks, it comes back empty. What running calls then do, nobody has tried yet.
 - A call lives on one LiveKit. When its server breaks, the call breaks and people call again. Several servers help with more calls, not with this.
 - **Stopping:** LiveKit lets running calls end before it stops. AWS replaces servers after at most 21 days with Auto Mode, so this has to be tried.
 **To test:** a real call through such a server, and an update during a call.

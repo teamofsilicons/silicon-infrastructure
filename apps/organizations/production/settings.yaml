@@ -1,0 +1,4 @@
+env:
+  ORGANIZATIONS_ENVIRONMENT: production
+from_store: [ORGANIZATIONS_DELIVERY]      # live sends mail and notifications
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

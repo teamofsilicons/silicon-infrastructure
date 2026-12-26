@@ -35,6 +35,7 @@ image:
   repository: ""           # silicon/<app>
   digest: ""               # sha256:...
 
+ownValkey: false           # true: a small Valkey only for this app, <app>-valkey:6379. It keeps nothing and stays through releases (Ring)
 strictSpread: false        # true: two copies never both on Spot servers, even if one then has to wait for a new server (Accounts)
 cpuRequest: ""             # only if this app needs another one than platform.cpuRequest
 server:

@@ -712,7 +712,7 @@ def build_values(pod, env, folder):
     p = Problems(file)
     raw = load(file)
     data = known(p, "", raw, ["env", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
-                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data"])
+                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data", "own_valkey"])
     practice = yes_no(p, "practice", data, "practice", False)
     store = f"/silicon/{'practice' if practice else env}/{app}"
     no_private(p, "", file.read_text(encoding="utf-8"))
@@ -858,6 +858,11 @@ def build_values(pod, env, folder):
         jobs.append({**job, "schedule": change.get("schedule", job["schedule"]), "suspend": yes_no(p, f"jobs.{job['name']}", change, "suspend", False),
                      "size": check_size(p, f"jobs.{job['name']}.size", change.get("size"), server["size"], True)})
 
+    # A small Valkey in the cluster instead of one from AWS.
+    own_valkey = yes_no(p, "own_valkey", data, "own_valkey", False)
+    if own_valkey and not pod["valkey"]:
+        p.error("own_valkey", "goes only together with `valkey: true` in pod.yaml")
+
     # On the day the app moves: its own program for the old server's files. Only while it is paused.
     move, only_now, wish = {}, [], data.get("move_data")
     if wish is not None:
@@ -884,12 +889,13 @@ def build_values(pod, env, folder):
         "alsoHosts": sorted(pod["also_hosts"]) if env == "production" else [],
         "practice": practice, "paused": yes_no(p, "paused", data, "paused", False), "image": image, "cpuRequest": str(data.get("cpu_request") or ""),
         "strictSpread": yes_no(p, "strict_spread", data, "strict_spread", False),
+        **({"ownValkey": True} if own_valkey else {}),
         "server": server, "migrate": {"command": [] if back else pod["migrate"]}, **({"moveData": move} if move else {}), "workers": workers, "jobs": jobs,
         "settings": dict(sorted(settings.items())), "buckets": [{"name": b["name"], "env": b["env"]} for b in pod["buckets"] if b["env"]],
         "secrets": {"path": store, "version": str(data.get("secrets_version", 1)),
                     "shared": [n for n in pod["stored"] if n not in absent] + sorted([*from_store, *only_now]),
                     "migrate": sorted((set(pod["migrate_secrets"]) - absent) | set(from_store if pod["migrate_secrets"] else []))},
-        "privateAccess": {"postgres": pod["postgres"], "valkey": pod["valkey"] or "redis" in pod["other"],
+        "privateAccess": {"postgres": pod["postgres"], "valkey": (pod["valkey"] or "redis" in pod["other"]) and not own_valkey,
                           "otherPorts": sorted({port for name in pod["other"] for port in OTHER_PORTS.get(name, [])})},
         "stop": {"seconds": pod["stop_seconds"]}, "maxRequestSeconds": pod["request_seconds"], "signedInPath": pod["signed_in_path"],
         "peers": pod["peers"], "certificate": pod["certificate"], "paths": pod["paths"],

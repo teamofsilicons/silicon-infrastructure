@@ -60,6 +60,8 @@ for case, objects in cases.items():
         rule(case, f"{name}: no token", spec["automountServiceAccountToken"] is False and spec["enableServiceLinks"] is False)
         rule(case, f"{name}: /tmp has a limit", spec["volumes"][0]["emptyDir"]["sizeLimit"] and {"name": "tmp", "mountPath": "/tmp"} in box["volumeMounts"])
         rule(case, f"{name}: by digest", "@sha256:" in box["image"])
+        if template["metadata"]["labels"]["app.kubernetes.io/component"] == "valkey":     # has rules of its own below
+            continue
         wait = box.get("lifecycle", {}).get("preStop", {}).get("sleep", {}).get("seconds", 0)
         rule(case, f"{name}: enough time to stop", spec["terminationGracePeriodSeconds"] >= wait + 10)
         rule(case, f"{name}: has Amazon's certificates", {"name": "rds", "mountPath": "/certificates", "readOnly": True} in box["volumeMounts"])
@@ -113,7 +115,7 @@ for case, objects in cases.items():
     if case != "plain-helm":
         first = {wave(o) for o in objects if o["kind"] in ("ServiceAccount", "ConfigMap", "ExternalSecret", "NetworkPolicy")}
         rule(case, "wave -3", first == {"-3"})
-        rule(case, "wave 0", {wave(o) for o in objects if o["kind"] == "Deployment"} == {"0"})
+        rule(case, "wave 0", {wave(o) for o in objects if o["kind"] == "Deployment" and not o["metadata"]["name"].endswith("-valkey")} == {"0"})
         rule(case, "wave 1", {wave(o) for o in objects if o["kind"] in ("Ingress", "HorizontalPodAutoscaler", "PodDisruptionBudget", "CronJob")} == {"1"})
         rule(case, "no Helm hooks for Argo CD", "helm.sh/hook" not in str(objects))
         if migrate:
@@ -218,6 +220,20 @@ own = {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "calls"}}}
 rule("calls", "8081: only our own pods", parts[("NetworkPolicy", "calls-server-inner")]["spec"]["ingress"] == [{"from": [own], "ports": [{"port": 8081, "protocol": "TCP"}]}])
 rule("calls", "7880: our own pods and the load balancer", parts[("NetworkPolicy", "calls-livekit-inner")]["spec"]["ingress"] == [
      {"from": [own], "ports": [{"port": 7880, "protocol": "TCP"}]}, {"from": [{"ipBlock": {"cidr": "10.0.0.0/20"}}], "ports": [{"port": 7880, "protocol": "TCP"}]}])
+
+
+# Ring's own Valkey: it stays through releases, only Ring's pods reach it, and it reaches nothing.
+ring = {(o["kind"], o["metadata"]["name"]): o for o in cases["real-ring"]}
+valkey = ring[("Deployment", "ring-valkey")]
+rule("real-ring", "Valkey: one copy, never two, never on Spot", valkey["spec"]["replicas"] == 1 and valkey["spec"]["strategy"] == {"type": "Recreate"}
+     and valkey["spec"]["template"]["spec"]["nodeSelector"] == {"karpenter.sh/capacity-type": "on-demand"})
+rule("real-ring", "Valkey: runs before the programs that need it", wave(valkey) == "-1")
+rule("real-ring", "Valkey: a release doesn't restart it", "silicon/release" not in str(valkey) and "silicon/commit" not in str(valkey) and "configMapRef" not in str(valkey))
+rule("real-ring", "Valkey: only Ring's own pods reach it", ring[("NetworkPolicy", "ring-valkey")]["spec"]["ingress"] == [
+     {"from": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "ring"}}}], "ports": [{"port": 6379, "protocol": "TCP"}]}])
+rule("real-ring", "Valkey: it reaches nothing", ring[("NetworkPolicy", "ring-no-way-out")]["spec"]["podSelector"]["matchExpressions"][0]["values"] == ["valkey"]
+     and "valkey" in str(ring[("NetworkPolicy", "ring-out")]["spec"]["podSelector"]))
+rule("real-ring", "LiveKit finds it", next(o for (kind, n), o in ring.items() if kind == "ConfigMap" and "-settings-" in n)["data"]["LIVEKIT_REDIS_ADDRESS"] == "ring-valkey:6379")
 
 print("\n".join(failed) if failed else f"ok   {passed} rules in {len(cases)} cases")
 sys.exit(1 if failed else 0)

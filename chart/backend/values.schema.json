@@ -213,6 +213,7 @@
     "peers": {"$ref": "#/definitions/ports"},
     "certificate": {"type": "string"},
     "publicPorts": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}, "loadBalancerClass": {"type": "string"}}},
+    "ownValkey": {"type": "boolean"},
     "strictSpread": {"type": "boolean"}
   }
 }
