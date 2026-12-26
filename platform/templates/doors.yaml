@@ -1,5 +1,7 @@
 {{- /* The way in: one load balancer for all backends. The second one, inside our network, only for the practice copies.
-Each backend's Ingress adds itself (chart/backend/templates/server.yaml) and sends port 80 to 443. */ -}}
+Each backend's Ingress adds itself (chart/backend/templates/server.yaml) and sends port 80 to 443.
+Without a ready certificate only this file stays empty, and everything else already works. setup.sh says so. */ -}}
+{{- if .Values.certificates }}
 {{- $doors := dict "alb" (dict "scheme" "internet-facing" "group" "silicon" "name" .Values.name) }}
 {{- if .Values.switches.internalLoadBalancer }}
 {{- $_ := set $doors "alb-internal" (dict "scheme" "internal" "group" "silicon-internal" "name" (printf "%s-internal" .Values.name)) }}
@@ -20,7 +22,7 @@ spec:
   {{- if eq $door.scheme "internal" }}
   inboundCIDRs: [{{ required "networkCidr is missing" $.Values.networkCidr }}]
   {{- end }}
-  certificateARNs: {{ required "certificates is empty: no certificate is ready yet, see `dns_records` in terraform/production/1-base" $.Values.certificates | toJson }}
+  certificateARNs: {{ toJson $.Values.certificates }}
   sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
   loadBalancerAttributes:
     - { key: idle_timeout.timeout_seconds, value: "900" }   # a connection may be quiet for 15 minutes
@@ -35,4 +37,5 @@ spec:
   controller: eks.amazonaws.com/alb
   parameters: { apiGroup: eks.amazonaws.com, kind: IngressClassParams, name: {{ $class }} }
 ---
+{{- end }}
 {{- end }}

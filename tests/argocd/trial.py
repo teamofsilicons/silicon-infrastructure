@@ -238,7 +238,7 @@ else:
     run("git", "config", "--global", "safe.directory", "*")
     # A copy of this repo with the stand-in's address and shorter times. Everything else stays as it is.
     COPY.mkdir()
-    for name in ("argocd", "chart", "deploys", "scripts"):
+    for name in ("argocd", "chart", "deploys", "platform", "scripts"):
         shutil.copytree(f"/repo/{name}", COPY / name)
     (COPY / "argocd/production/platform.yaml").unlink(missing_ok=True)     # AWS's parts, not in this test
     for file in (COPY / "argocd").rglob("*.yaml"):
@@ -280,9 +280,19 @@ def install():
     k("config", "set-cluster", "trial", "--server=https://kubernetes.default.svc", f"--certificate-authority={folder}/ca.crt")
     k("config", "set-credentials", "trial", f"--token={Path(folder, 'token').read_text()}")
     k("config", "set-context", "trial", "--cluster=trial", "--user=trial")
-    print(run("bash", COPY / "argocd/install/setup.sh", "trial", limit=420, env={
-        "REGISTRY": "registry.test:5000", "BUCKET_PREFIX": "example", "LOAD_BALANCER_CIDRS": '["10.42.0.0/16"]', "REPOSITORY": f"http://{HOST}/{REPO}.git",
-        "GITHUB_API": f"http://{HOST}/api/v3"})[-300:])
+    # EKS brings these kinds. Here they are only names, so setup.sh can create them, but no servers come from them.
+    for kind, plural, group in (("NodeClass", "nodeclasses", "eks.amazonaws.com"), ("NodePool", "nodepools", "karpenter.sh")):
+        anything = {"openAPIV3Schema": {"type": "object", "x-kubernetes-preserve-unknown-fields": True}}
+        k("apply", "-f", "-", give=json.dumps({"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition", "metadata": {"name": f"{plural}.{group}"}, "spec": {
+            "group": group, "scope": "Cluster", "names": {"kind": kind, "plural": plural}, "versions": [{"name": "v1", "served": True, "storage": True, "schema": anything}]}}))
+    k("wait", "--for=condition=Established", "crd", "nodeclasses.eks.amazonaws.com", "nodepools.karpenter.sh", "--timeout=30s")
+    (WORK / "settings.json").write_text(json.dumps({   # what Terraform would say
+        "registry": "registry.test:5000", "region": "eu-west-1", "bucket-prefix": "example", "bucket-names": "{}", "load-balancer-cidrs": '["10.42.0.0/16"]',
+        "data-cidrs": '["10.42.0.0/16"]', "s3-cidrs": "[]", "network-cidr": "10.42.0.0/16", "certificates": "[]", "certificate-zone": "", "certificate-zone-id": "", "log-group": "none",
+        "platform": json.dumps({"spot": True, "cpuLimits": {"normal": 4, "spot": 8, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False})}))
+    print(run("bash", COPY / "argocd/install/setup.sh", "trial", limit=600, env={
+        "SETTINGS": str(WORK / "settings.json"), "REPOSITORY": f"http://{HOST}/{REPO}.git", "GITHUB_API": f"http://{HOST}/api/v3"})[-900:])
+    check("cluster", sorted(p["metadata"]["name"] for p in get("nodepools.karpenter.sh")["items"]) == ["calls", "normal", "spot"], "setup.sh made the three groups of servers before Argo CD")
     say("cluster", "Argo CD is ready")
 
 

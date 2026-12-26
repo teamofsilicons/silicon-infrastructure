@@ -43,7 +43,9 @@ spec:
       {{- if $calls }}
       taints: [{ key: silicon/group, value: calls, effect: NoSchedule }]   # only live calls come here
       {{- end }}
-      expireAfter: 336h            # two weeks, then a fresh server with the newest system
+      # The latest end of a server, at any time of day: Karpenter doesn't wait for the night here, nor for a new server. AWS allows
+      # 21 days with the line below. A new system image from AWS normally replaces the server before that, at night.
+      expireAfter: 490h
       terminationGracePeriod: {{ ternary "6h" "1h" $calls }}   # a server that is replaced waits at most this long for its pods. A call can't move
       requirements:
         - { key: karpenter.sh/capacity-type, operator: In, values: [{{ $pool.price }}] }
@@ -52,6 +54,13 @@ spec:
   disruption:
     consolidationPolicy: {{ ternary "WhenEmpty" "WhenEmptyOrUnderutilized" $calls }}
     consolidateAfter: 5m
+    # Most apps have one copy, and moving it means about 30 seconds without the app. So an empty server may go at any time, but pods are
+    # moved only from 02:00 to 05:00 in India (20:30 to 23:30 UTC), one server at a time. Of the budgets that apply, the smallest counts.
+    # https://karpenter.sh/docs/concepts/disruption/#nodepool-disruption-budgets
+    budgets:
+      - { reasons: [Empty], nodes: "100%" }
+      - { reasons: [Underutilized, Drifted], nodes: "1" }
+      - { reasons: [Underutilized, Drifted], nodes: "0", schedule: "30 23 * * *", duration: 21h }
 ---
 {{- end }}
 # Without this Auto Mode ignores every NetworkPolicy, without a word: all pods could reach each other, and practice copies the internet.

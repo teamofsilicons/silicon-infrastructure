@@ -14,6 +14,7 @@ spec:
   destinations:
     - { server: https://kubernetes.default.svc, namespace: "!kube-*" }
     - { server: https://kubernetes.default.svc, namespace: "!argocd" }
+    - { server: https://kubernetes.default.svc, namespace: "!platform" }
     - { server: https://kubernetes.default.svc, namespace: "*" }
   clusterResourceWhitelist:
     - { group: "", kind: Namespace }

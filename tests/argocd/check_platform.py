@@ -83,6 +83,37 @@ check(now["ClusterSecretStore", "aws"]["spec"]["provider"]["aws"] == {"service":
 check("log_group_name: /silicon/production/apps" in now["ConfigMap", "logs"]["data"]["fluent-bit.yaml"], "logs go to Terraform's group")
 check(now["ConfigMap", "amazon-vpc-cni"]["metadata"]["namespace"] == "kube-system", "network rules are switched on in kube-system")
 check(app["dataCidrs"] == ["10.30.10.0/24"] and app["s3Cidrs"] == ["192.0.2.0/24"] and app["bucketNames"] == {"files": "old-bucket"}, "a backend gets the networks and only its own buckets")
+values = yaml.safe_load((OUT / "values.yaml").read_text())
+(OUT / "values.yaml").write_text(yaml.safe_dump({**values, "certificates": []}))
+early = objects(helm("template", "platform", "platform", "-n", "platform", "-f", "/out/values.yaml"))
+check(set(other) - set(early) == {(kind, name) for kind in ("IngressClass", "IngressClassParams") for name in ("alb", "alb-internal")},
+      "without a certificate only the load balancers are missing")
+
+# setup.sh itself, with the real Helm. kubectl and aws only write down what they are asked.
+bin_, seen = OUT / "bin", OUT / "seen"
+bin_.mkdir(exist_ok=True)
+for name, text in {
+        "kubectl": f'echo "kubectl $*" >> {seen}; case "$*" in *"-f -") cat >> {seen};; *"pod open"*) echo Succeeded;; *"pod closed"*) echo Failed;; esac',
+        "aws": 'if [ "$AWS" = refused ]; then echo "AccessDenied" >&2; exit 254; fi; echo "$AWS"',
+        "helm": f'exec docker run --rm --name silicon-infra-argo-setup-{os.getpid()} -v "{ROOT}:{ROOT}:ro" --entrypoint helm {IMAGE} "$@"'}.items():
+    (bin_ / name).write_text(f"#!/bin/sh\n{text}\n")
+    (bin_ / name).chmod(0o755)
+(OUT / "settings.json").write_text(json.dumps({**SETTINGS, "certificates": "[]", "certificate-zone-id": "ZEXAMPLE", "platform": json.dumps(SWITCHES["other"])}))
+for answer, title in ((key, "with the key of the cluster App"), ("None", "without that key"), ("refused", "when AWS refuses")):
+    seen.write_text("")
+    done = subprocess.run(["bash", ROOT / "argocd/install/setup.sh", "trial"], capture_output=True, text=True, timeout=180, check=False,
+                          env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "SETTINGS": str(OUT / "settings.json"), "AWS": answer})
+    did, said = seen.read_text(), done.stdout + done.stderr
+    if answer == "refused":
+        right = done.returncode != 0 and "root.yaml" not in did
+    else:
+        with_key = answer == key
+        right = done.returncode == 0 and did.index("kind: NodePool") < did.index("argocd/install") < did.index("root.yaml") and "No certificate is ready yet" in said \
+            and ("silicon-infrastructure" in did.split("in-cluster", 1)[1].split("kubectl", 1)[0]) == with_key and ("marks on GitHub are missing" in said) != with_key \
+            and f"--replicas={int(with_key)} deployment argocd-notifications-controller" in did
+    check(right, f"setup.sh {title}")
+    if not right:
+        print(said[-1500:])
 # The log program itself, with one made-up file. Only the last step is different: it prints instead of sending to CloudWatch.
 logs = now["DaemonSet", "logs"]["spec"]["template"]["spec"]["containers"][0]
 config = yaml.safe_load(now["ConfigMap", "logs"]["data"]["fluent-bit.yaml"])

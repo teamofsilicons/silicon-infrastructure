@@ -38,6 +38,6 @@ result() {
 }
 open="$(result open)"; closed="$(result closed)"
 if [ "$open" = Succeeded ] && [ "$closed" = Failed ]; then echo "yes: the open pod got through, the closed one didn't"; exit 0; fi
-echo "NO. The pod without a rule: $open (must be Succeeded). The pod that may reach nothing: $closed (must be Failed)." >&2
+echo "NO. The pod without a rule: $open (must be Succeeded). The pod with a rule against everything: $closed (must be Failed)." >&2
 echo "Stop here: practice copies could reach the real world. Look at the ConfigMap amazon-vpc-cni in kube-system." >&2
 exit 1

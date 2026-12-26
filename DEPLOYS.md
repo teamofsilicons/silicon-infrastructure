@@ -129,6 +129,23 @@ requests" while a run waits, it asks again later; that never brings an old versi
 | No mark after an hour | `kubectl -n argocd get applications`. Not "Synced"? `kubectl -n argocd describe application <app>`. No Argo CD at all? Run `argocd/install/setup.sh` again |
 | You want to see Argo CD's website | It is off to save memory. The two commands are in `argocd/install/sizes.yaml` |
 
+## Starting it all, once
+
+You need `kubectl`, `helm`, `terraform`, `aws` and `python3`, and a sign-in to our AWS account.
+
+1. **AWS:** steps 1 to 6 in [terraform/README.md](terraform/README.md). Without an accepted certificate everything works except the load balancer.
+2. **Keys:** the two GitHub Apps and the deploy key, see "Keys" below. They can wait, but before that releases don't work and this repo must be public.
+3. **Sign in to the cluster:** run the command that `terraform -chdir=terraform/production/2-cluster output -raw sign_in_to_the_cluster` prints.
+4. **Start:** `argocd/install/setup.sh "$(kubectl config current-context)"`. It takes about five minutes and does this, in this order: which servers AWS may start; Argo CD with Terraform's
+   settings; a test whether network rules really hold (without them a practice copy could reach real apps, so it stops if they don't); everything else, from Git. The last lines say what is still missing.
+5. **Look:** `kubectl -n argocd get applications` shows `platform`, `external-secrets`, `metrics-server` and `cert-manager` as Synced and Healthy. `kubectl get clustersecretstore aws` says Ready.
+6. **The first app:** put its secrets into Parameter Store, set `SILICON_DEPLOYS` to `on` only in its repo, and merge. `kubectl -n <app> get ingress` then shows the load balancer's address.
+   Try the app there first: `curl --connect-to ::<that address>:443 https://<app's address>/readyz`. Only then change the DNS record at Namecheap.
+7. **Alarms:** set `load_balancer_ready = true` in `2-cluster` and apply.
+
+After a change of Terraform's settings (a switch, a new certificate, another network) run `setup.sh` again. That is how the cluster learns about it.
+The shared parts are in `platform/` and `argocd/production/platform.yaml`, each program at a fixed version. A new version is a pull request that changes one line.
+
 ## Switching it on, and settings a person makes
 
 `SILICON_DEPLOYS` is a variable, for one repo or for the whole organization. Only `on` means on. `off` stops new releases at once, also going back; what runs keeps running.
@@ -159,5 +176,5 @@ The two Apps are stored as `{"app_id": "...", "installation_id": "...", "private
 Why not deploy keys everywhere? A deploy key is simpler, but it can only read and push one repo. It can't start a workflow or write a mark on a commit. And why not one App for all? Every app's
 build can read the release App's key. With that key, nobody can change a file here.
 
-**The cluster**: `argocd/install/setup.sh`, once and after changes in `argocd/install/`. We install Argo CD ourselves, because AWS's managed one stops every update after
+**The cluster**: run `argocd/install/setup.sh` again after changes in `argocd/install/`. We install Argo CD ourselves, because AWS's managed one stops every update after
 [120 seconds, and that can't be changed](https://docs.aws.amazon.com/eks/latest/userguide/argocd-comparison.html). Ours needs up to an hour, because watching is part of the update.
