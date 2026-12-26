@@ -3,16 +3,18 @@
 Last updated: 2026-12-26. For the person or program that does the copy. Tested by `tests/move/run.sh`; not yet tried on RDS itself.
 
 It needs `bash`, and `psql`, `pg_dump` and `pg_restore` that are not older than either database. The image `postgres:18` has all of it. It needs only
-two addresses, so it can run anywhere that reaches both. Best: a small pod or server in the new network, with a tunnel to the old server
-(Session Manager port forwarding). Then nothing is stored on the old server, and people's data stays inside AWS.
+two addresses, so it can run anywhere that reaches both. **For our move no place does, so the two halves run apart:** each old database is read right
+where it is, the copy goes through our backup storage, and a pod in the cluster puts it into the new database. People's data stays inside AWS.
 
 | Script | What it does |
 |---|---|
 | `copy-postgres.sh` | Copies one database and proves it. Both halves at once, or `take` (old side) and `put` (new side) apart |
 | `new-database.sh` | Makes the empty database and its users, and stores their addresses in Parameter Store without showing them |
 | `new-databases.sh` | The same for all apps, from the list `databases.txt`: which users, who owns the database, how many connections. It stops at the first mistake |
-| `all.sh` | The real thing: checks that every app has stopped, then copies all databases from the same pause |
-| `send-files.sh` | Gives an old server's files to the app's own `move-data` in the cluster, and waits for its result |
+| `all.sh` | The real thing: checks that every app has stopped, then copies all databases from the same pause. In one go, or in parts: `connected`, `take`, `put`, `still` |
+| `pod.sh` | Makes the pod in the cluster for the second half. It fetches the copies over short-lived links and runs `all.sh put` |
+| `send-files.sh` | Gives an old server's files to the app's own `move-data` in the cluster, and waits for its result. With `LINK=yes` the pod fetches them itself |
+| `fetch.py`, `relay.py` | Run inside the pods: fetching over a link, and the door to the new database |
 | `compare-postgres.sh` | Compares two databases once more |
 
 ## What is proven
@@ -32,11 +34,19 @@ The copy shows one frozen moment, so it can be compared although people keep wor
 **A practice copy holds real messages that wait to be sent.** Its pods must have practice mode on (`practice: true`), or real people get them.
 
 ## The real copy
-1. Every app has stopped, timers and backup timers too.
-2. `move/all.sh LIST FOLDER`. It starts only when nobody is connected to any of the old databases.
-3. Only when it says "All ... databases are copied and proven": run each app's `migrate`, then its rights file if it has one.
-4. If rights were left out: `move/copy-postgres.sh rights FOLDER` shows whether every user has its old rights again.
-5. Just before the addresses change: `move/copy-postgres.sh still FOLDER` for each. It notices an old program that came back by itself.
+Every app has stopped, timers and backup timers too. Each list has one line per database: name, old address, new address ("-" where this side has none), settings.
+
+1. **Old side, everywhere:** `move/all.sh connected LIST`. Go on only when nobody is connected to any database, on every server.
+2. **Old side:** `move/all.sh take LIST FOLDER`. A finished copy ends with a seal, a sum of each of its files. FOLDER/NAME goes as a plain tar into the backup storage.
+3. **New side:** `move/pod.sh start DATABASE_HOST`, then for each database `move/pod.sh fetch copies/NAME`, and `move/pod.sh save` for the list and the new addresses.
+4. `move/pod.sh run /move/all.sh put /work/list /work/copies`. It writes nothing as long as one copy is missing, unfinished, damaged or only from a practice,
+   or as long as a database of `databases.txt` isn't in the list. Then it puts in and compares all of them.
+5. **Old side:** `move/all.sh still LIST FOLDER`: did anybody write since then? Ask once more just before the addresses change.
+6. Only when all of them are copied and proven: run each app's `migrate`, then its rights file if it has one.
+   If rights were left out: `copy-postgres.sh rights FOLDER` shows whether every user has its old rights again.
+7. At the end: `move/pod.sh away`. It deletes the pod and the copies in it.
+
+From a place that reaches both sides, `move/all.sh LIST FOLDER` does steps 1, 2, 4 and 5 in one go.
 
 ## Old files and SQLite: the app's own `move-data`
 It runs in the cluster, with the app's own image, secrets and rights, while the app is paused. `apps/<app>/production/settings.yaml` says how:
@@ -47,6 +57,7 @@ move_data:
 ```
 1. `deploys/by_hand.py release APP` records the release. The cluster runs `migrate`; then a pod waits for the files. (Connect: `before_migrate: true`, the other way round.)
 2. `COPYFILE_DISABLE=1 tar -C FOLDER -cf - . | move/send-files.sh APP`. The files go straight into that pod, are checked with a SHA-256, and are gone with the pod.
+   **Large files don't go through your computer:** `LINK=yes move/send-files.sh APP < TWO_LINES`. The two lines are a short-lived link to the tar and its SHA-256, and the pod fetches it itself.
 3. "ITS DATA IS IN PLACE": `deploys/by_hand.py start APP`. "FAILED": read what it says, put it right, `deploys/by_hand.py again APP`, and send the files again.
 
 Until step 3 no server, worker or timed job of the app runs.
@@ -77,7 +88,7 @@ From the project managers and the AWS manager's list of 26 December. `take` read
 | Hook | 16 | 16 tables with row rules: take it as `postgres`. Stop before Ting, start after Ting |
 | Extend, Starter | 18, RDS | Starter also has files and one SQLite file, which its own `move-data` takes |
 | Waveform | 18, RDS | Audio up to 25 MB per row. Let running requests finish first (10 minutes) |
-| Remind | 17, RDS | Then `runtime-grants.sql`. A second database for tests, with one schema for each test environment and two owners |
+| Remind | 17, RDS | Then `runtime-grants.sql`. Its second database, `remind_test`, has no old one and starts empty |
 | DM | 17, RDS | Two schemas, audio in rows. Two users: `dm` and `dm_accounts_runtime`. Its `migrate` gives the rights again. Proven with its own test data from 17 to 18: 74 tables, 6,637 rows |
 | Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`. Three users with exactly their old names, the owner first, made before the copy. They stand in a private list (`LIST=FILE`); only the worker may skip row rules (`SKIPS_ROW_RULES`), the API may not. After its files are in the new bucket: `tar -cf - -T /dev/null \| move/send-files.sh briefcase`. That sends nothing, but starts its own check, which reads every file and compares it with the database |
 

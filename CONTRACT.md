@@ -22,6 +22,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 | `terraform/production/4-checker` | Private way to Apps' package checker in another region. Off |
 | `terraform/production/5-functions` | The functions that Briefcase and Browser call. Off |
 | `terraform/production/6-sign-ins` | Tables with the sign-ins of our websites at Vercel. Off |
+| `terraform/production/7-helper` | A small server in the old region that reads the old databases, only for the days of the move. Off |
 | `.github/workflows/` | `deploy.yml` and `check.yml`, which every app repo calls; `record-release.yml`; this repository's own checks |
 | `deploys/` | Scripts of the deploy workflow |
 | `move/` | Copying and comparing databases |

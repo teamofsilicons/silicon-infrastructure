@@ -16,6 +16,8 @@ scripts that record a release. Seven apps at the same time, one for each way a r
 | The watch's own pod is moved during a release | It starts again elsewhere, and the release turns green |
 | Somebody changes a limit or deletes a service by hand | Put right after 3 and 7 seconds. Something that is only added isn't noticed and stays |
 | An app moves, as in `FINAL-DEPLOYMENT.md` | Damaged old files are refused and nothing half-done stays. `release`, `again`, `start` and `pause` of `by_hand.py` work. The old data arrives once |
+| Its pod fetches the old files over a link (run 51946533309, only these two parts) | The storage hangs up in the middle, and it goes on at the same byte. With other bytes than expected it keeps nothing and waits |
+| The pod for the old databases, `move/pod.sh` (same run) | Fetches a copy, puts it in, proves 200,000 rows, opens the door to the database, reaches nothing else, and leaves nothing behind |
 
 Most memory in use: application controller 206 MiB, applicationset controller 41, notifications 36, repo server 45, Redis 11, External Secrets 35.
 
