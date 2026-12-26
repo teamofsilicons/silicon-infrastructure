@@ -1,0 +1,79 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: extend
+environment: production
+group: app
+commit: ba51110eb8f025fd9ae79084793c4611cfc30265
+host: backend.extend.teamofsilicons.com
+alsoHosts:
+- api.extend.teamofsilicons.com
+practice: false
+paused: true
+image:
+  repository: silicon/extend
+  digest: sha256:b9d3a90dff0648a83f1e68b25601937ebeec49e803d025dca6330fcfb60eea05
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    EXTEND_ACCOUNTS_WEBHOOK_SECRET: EXTEND_ACCOUNTS_WEBHOOK_SECRET
+    EXTEND_APP_SECRET: EXTEND_APP_SECRET
+    EXTEND_DATABASE_URL: EXTEND_DATABASE_URL
+    EXTEND_DELEGATION_ENCRYPTION_KEY: EXTEND_DELEGATION_ENCRYPTION_KEY
+    EXTEND_POSTMARK_SERVER_TOKEN: EXTEND_POSTMARK_SERVER_TOKEN
+    EXTEND_REPORT_RECIPIENTS: EXTEND_REPORT_RECIPIENTS
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  EXTEND_ENVIRONMENT: production
+buckets:
+- name: uploads
+  env: EXTEND_UPLOADS_BUCKET
+secrets:
+  path: /silicon/production/extend
+  version: '1'
+  shared:
+  - EXTEND_ACCOUNTS_WEBHOOK_SECRET
+  - EXTEND_APP_SECRET
+  - EXTEND_DATABASE_URL
+  - EXTEND_DELEGATION_ENCRYPTION_KEY
+  - EXTEND_POSTMARK_SERVER_TOKEN
+  - EXTEND_REPORT_RECIPIENTS
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 345
+maxRequestSeconds: 330
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
