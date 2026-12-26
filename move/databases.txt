@@ -10,6 +10,7 @@ calc           calc           -                 calc=CALC_DATABASE_URL
 commit         commit         -                 commit=COMMIT_MIGRATOR_DATABASE_URL commit_api=COMMIT_API_DATABASE_URL commit_worker=COMMIT_WORKER_DATABASE_URL
 connect        connect        sorted=own        connect=DATABASE_URL
 contacts       contacts       -                 contacts=DATABASE_URL
+core_mcp       core-mcp       sorted=own        core_mcp=CORE_MCP_DATABASE_URL
 dm             dm             -                 dm=DM_MIGRATOR_DATABASE_URL dm_accounts_runtime=DM_DATABASE_URL
 extend         extend         -                 extend=EXTEND_DATABASE_URL
 hook           hook           -                 hook_migrator=HOOK_MIGRATOR_DATABASE_URL hook_api=HOOK_DATABASE_URL hook_worker=HOOK_WORKER_DATABASE_URL
