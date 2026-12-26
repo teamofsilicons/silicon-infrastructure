@@ -30,7 +30,7 @@ spec:
           readinessProbe: { exec: { command: [pg_isready, -h, localhost, -U, postgres] }, periodSeconds: 2 }
           volumeMounts: [{ name: tls, mountPath: /tls }, { name: data, mountPath: /var/lib/postgresql }]
       volumes:
-        - { name: tls, secret: { secretName: trial, defaultMode: 0440 } }
+        - { name: tls, secret: { secretName: trial, defaultMode: 288 } }
         - { name: data, emptyDir: {} }
 ---
 # Two load balancers, as on AWS: Traefik for `alb` (from outside the cluster) and one for `alb-internal` (from inside, by name).

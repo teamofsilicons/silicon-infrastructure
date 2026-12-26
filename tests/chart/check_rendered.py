@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Checks our own rules in what the chart made. kubeconform only knows whether Kubernetes would accept it."""
+import re
 import sys
 from pathlib import Path
 
@@ -80,7 +81,7 @@ for case, objects in cases.items():
             metric = by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["metrics"][0]["resource"]["target"]
             rule(case, f"{name}: scales at 200m or more", metric["type"] == "AverageValue" and int(metric["averageValue"][:-1]) >= 200)
         labels = template["metadata"]["labels"]
-        rule(case, f"{name}: has the name of its release", len(labels["silicon/release"]) == 17)
+        rule(case, f"{name}: has the name of its release", re.fullmatch(r"([0-9a-f]{8}|none)-[0-9a-f]{8}", labels["silicon/release"]) is not None)   # none: a plain install without a commit
         rule(case, f"{name}: marked as practice or not", (labels.get("silicon/practice") == "true") == practice)
         rule(case, f"{name}: leaves a dead server after 30 seconds", [t["tolerationSeconds"] for t in spec["tolerations"] if t["effect"] == "NoExecute"] == [30, 30])
         needs_all = case in ("calls", "real-ring") and spec.get("nodeSelector")

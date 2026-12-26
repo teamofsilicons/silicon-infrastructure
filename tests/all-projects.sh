@@ -4,7 +4,7 @@ set -uo pipefail; cd "$(dirname "$0")/.."; b="${BRANCH:-next/pods}"; t=$(mktemp 
 one() { # one APP REPO
   local app="$1" repo="$2" f="$t/$1.yaml" out
   curl -fsSL --retry 2 -m 20 -o "$f" "https://raw.githubusercontent.com/$repo/$b/deploy/pod.yaml" 2>/dev/null || { echo "$app: no deploy/pod.yaml on $b yet"; return; }
-  grep -qE "^name: *[\"']?$app[\"']?( |$)" "$f" || echo "$app: its name in pod.yaml is \"$(sed -n 's/^name: *//p' "$f")\""
+  grep -qE "^name: *[\"']?${app}[\"']?( |$)" "$f" || echo "$app: its name in pod.yaml is \"$(sed -n 's/^name: *//p' "$f")\""
   out=$(python3 scripts/pod_values.py check "$f" 2>&1) && echo "$app: ok$( [ -z "$out" ] || echo; sed 's/^/    /' <<< "$out")" || { echo "$app: NOT OK"; sed 's/^/    /' <<< "$out"; }
 }
 while read -r app repo; do one "$app" "$repo" > "$t/$app.txt" & done < <(python3 -c 'import json;[print(k,v) for k,v in json.load(open("deploys/known-apps.json")).items()]'); wait

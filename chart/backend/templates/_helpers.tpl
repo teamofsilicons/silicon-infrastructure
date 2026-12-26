@@ -296,7 +296,7 @@ spec:
       configMap: { name: {{ $.Values.app }}-rds-certificates }
     {{- if .certificate }}
     - name: certificate
-      secret: { secretName: {{ $.Values.app }}-certificate, defaultMode: 0440 }
+      secret: { secretName: {{ $.Values.app }}-certificate, defaultMode: 288 }   # 0440, written so that no program reads it as another number
     {{- end }}
 {{- end }}
 
