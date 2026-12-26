@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Releases in a real small cluster: k3s, Argo CD as argocd/install sets it up, the chart, the sample app, and the real scripts
 # release.py and record_release.py. Only GitHub and AWS are stand-ins (trial.py). About 12 minutes. It needs Docker only.
+# ONLY="good moves" runs only these parts, to look for a mistake.
 #   tests/github.sh releases tests/argocd/run.sh          or          tests/remote.sh -- tests/argocd/run.sh
 # Output: .test-output/argocd/. It takes away everything it made.
 set -euo pipefail
@@ -58,4 +59,4 @@ say "cluster is ready"
 wait $open && say "ok      network-check.sh notices a cluster that ignores network rules" || { cat "$out/open.txt"; say "FAILED  network-check.sh"; exit 1; }
 docker rm -f -v "$id-open" > /dev/null
 k -n trial exec github -- apk add -q --no-cache openssl git git-daemon py3-yaml
-k -n trial exec -i github -- python3 /repo/tests/argocd/trial.py 2>&1 | tee "$out/trial.txt"
+k -n trial exec -i github -- env ONLY="${ONLY:-}" python3 /repo/tests/argocd/trial.py 2>&1 | tee "$out/trial.txt"

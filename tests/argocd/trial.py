@@ -363,10 +363,32 @@ def job(app, name):
     return [j for j in get("-n", app, "job")["items"] if j["metadata"]["name"].startswith(name)]
 
 
+def why_no_mark(app):
+    """Asks Argo CD about each part of the rule for a green mark, one by one (argocd/install/notifications.yaml)."""
+    one = get("-n", "argocd", "application", app)
+    status = one.get("status", {})
+    print(f"--- why {app} got no mark\nannotations: {json.dumps(one['metadata'].get('annotations'))}\nsummary: {json.dumps(status.get('summary'))}\nsync: {json.dumps(status.get('sync'))[:900]}\n"
+          f"commits: {run('git', '-C', SERVER, 'log', '-6', '--format=%h %cI %s')}", flush=True)
+    rules = json.loads(k("-n", "argocd", "get", "configmap", "argocd-notifications-cm", "-o", "json"))
+    rule = re.search(r"- when: >-\n(.*?)\n\s*oncePer", rules["data"]["trigger.release-ready"], re.S)[1]
+    parts = [p.strip().removeprefix("and ") for p in rule.strip().splitlines()]
+    rules["data"] = {f"trigger.part-{n}": f"- when: {json.dumps(p)}\n  send: [x]\n" for n, p in enumerate(parts)} | {"template.x": "message: x"}
+    rules["metadata"] = {"name": "argocd-notifications-cm", "namespace": "argocd"}
+    pod = get("-n", "argocd", "pod", "-l", "app.kubernetes.io/name=argocd-notifications-controller")["items"][0]["metadata"]["name"]
+    k("-n", "argocd", "exec", "-i", pod, "--", "sh", "-c", "cat > /tmp/parts.yaml", give=json.dumps(rules))
+    for n, part in enumerate(parts):
+        done = k("-n", "argocd", "exec", pod, "--", "argocd", "admin", "notifications", "trigger", "run", f"part-{n}", app, "--config-map", "/tmp/parts.yaml", "--secret", ":empty", fine=False)
+        print(f"{part}\n    {' '.join((done.stdout + done.stderr).split())[-600:]}", flush=True)
+    logs = k("-n", "argocd", "logs", pod, "--tail=3000", fine=False).stdout.splitlines()
+    print("\n".join(line[:600] for line in logs if '"level":"error"' in line or '"level":"warning"' in line)[-3000:], flush=True)
+
+
 def first_release(app):
     begun = time.time()
-    code, text = wait(app, release(app, 1))
+    code, text = wait(app, release(app, 1), 420 if os.environ.get("ONLY") else 900)
     if code:
+        with LOCK:
+            why_no_mark(app)
         print(text, k("-n", "argocd", "get", "application", app, "-o", "jsonpath={.status.operationState.message} {.status.health}", fine=False).stdout,
               k("-n", app, "get", "pod,job,externalsecret", fine=False).stdout, flush=True)
         raise RuntimeError("the first release did not go through")
@@ -541,12 +563,13 @@ def one(scenario):
 def main():
     prepare()
     install()
-    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone, moves)]
+    wanted = os.environ.get("ONLY", "").split() or APPS
+    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone, moves) if s.__name__ in wanted]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(1080)
-    if sorted(finished) != sorted(APPS):                         # counted, so that a part that died silently is noticed too
+    if sorted(finished) != sorted(wanted):                         # counted, so that a part that died silently is noticed too
         check("all", False, f"only these came to their end within 18 minutes: {finished}")
     print("\nMost memory in use, MiB: " + ", ".join(f"{name} {used}" for name, used in sorted(memory.items())))
     if failures:
