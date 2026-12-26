@@ -143,6 +143,16 @@ variable "page_certificate" {
   default     = false
 }
 
+variable "old_names" {
+  description = "Old names that no app has as its own any more. Each gets a certificate of its own, so that no app's certificate is replaced. What they answer: oldFileNames in platform/values.yaml"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = length(var.old_names) == length(distinct(var.old_names)) && alltrue([for name in var.old_names : endswith(name, ".${var.domain}")])
+    error_message = "Every name once, and below our domain."
+  }
+}
+
 variable "network_cidr" {
   description = "A /16 that no other network of ours uses"
   type        = string

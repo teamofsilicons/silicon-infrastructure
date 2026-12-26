@@ -15,6 +15,10 @@ callPortsNamespaces: [ring]  # the only place where a program may open ports on 
 # Back to true only after the co-CTO's word: change this line, push, and Argo CD does the rest.
 movePodsAtNight: false
 
+# true: links to shared files under Briefcase's old name lead to today's address (templates/old-file-names.yaml).
+# First the certificate: old_names in terraform/production/1-base.
+oldFileNames: false
+
 # Switches. Set them in terraform/production/2-cluster (settings.auto.tfvars), not here.
 switches:
   cpuLimits: { normal: 8, calls: 4 }   # the most processors each group of servers may have together

@@ -123,6 +123,14 @@ check(("", "Secret") not in may, "and it may not touch a Secret")
 waves = {(o["kind"], o["metadata"]["name"]): int(o["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-wave", 0))
          for file in (ROOT / "argocd/production").glob("*.yaml") for o in yaml.safe_load_all(file.read_text())}
 check(waves.pop(("Application", "root")) > max(waves.values()), "root comes after everything it installs, so it never waits for itself")
+files = objects(helm("template", "platform", "platform", "-n", "platform", "-f", "/out/values.yaml", "--set", "oldFileNames=true"))
+old = files["Ingress", "old-file-names"]
+notes, rules = old["metadata"]["annotations"], old["spec"]["rules"]
+sent = json.loads(notes["alb.ingress.kubernetes.io/actions.briefcase"])["redirectConfig"]
+check(set(files) - set(other) == {("Ingress", "old-file-names")} and [(r["host"], [p["path"] for p in r["http"]["paths"]]) for r in rules] == [("api.briefcase.teamofsilicons.com", ["/api/v1/public/"])]
+      and (sent["host"], sent["path"], sent["query"], sent["statusCode"]) == ("backend.briefcase.teamofsilicons.com", "/#{path}", "#{query}", "HTTP_302"),
+      "oldFileNames sends only shared files of the old name to today's address, and is off by itself")
+check(shared.items() <= notes.items() and 0 < int(notes["alb.ingress.kubernetes.io/group.order"]) < 1000, "after the backends and before the page for everything else")
 values = yaml.safe_load((OUT / "values.yaml").read_text())
 (OUT / "values.yaml").write_text(yaml.safe_dump({**values, "certificates": []}))
 early = objects(helm("template", "platform", "platform", "-n", "platform", "-f", "/out/values.yaml"))

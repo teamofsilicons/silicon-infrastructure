@@ -75,10 +75,11 @@ run "certificate_for_the_page_we_will_be_back_soon" {
   }
   variables {
     page_certificate = true
+    old_names        = ["api.old.teamofsilicons.com"]
   }
   assert {
-    condition     = length(output.for_cluster.ready_certificates) == 23 && contains(keys(output.for_cluster.ready_certificates), "*.teamofsilicons.com") && length(output.dns_records) == 23
-    error_message = "One certificate more, for every name right below our domain, with its DNS record. The others stay."
+    condition     = length(output.for_cluster.ready_certificates) == 24 && length(setsubtract(["*.teamofsilicons.com", "api.old.teamofsilicons.com"], keys(output.for_cluster.ready_certificates))) == 0 && length(output.dns_records) == 24
+    error_message = "Two certificates more, for every name right below our domain and for an old name, each with its DNS record. The others stay."
   }
 }
 

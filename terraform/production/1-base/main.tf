@@ -171,13 +171,13 @@ check "every_app_can_be_built" {
 
 module "certificates" {
   source = "../../modules/certificates"
-  names  = merge({ for n in local.apps : n.host => n.also_hosts }, var.page_certificate ? { "*.${var.domain}" = [] } : {})
+  names  = merge({ for n in local.apps : n.host => n.also_hosts }, var.page_certificate ? { "*.${var.domain}" = [] } : {}, { for name in var.old_names : name => [] })
   wait   = var.wait_for_certificates
 }
 
 check "certificates_per_load_balancer" {
   assert {
-    condition     = length(local.apps) + (var.page_certificate ? 1 : 0) <= 26
+    condition     = length(local.apps) + (var.page_certificate ? 1 : 0) + length(var.old_names) <= 26
     error_message = "A load balancer takes 1 + 25 certificates. Ask AWS for a higher number first (Service Quotas, L-9365A611). See terraform/README.md."
   }
 }

@@ -1,0 +1,25 @@
+{{- /* Links to shared files that people sent out before December 2026 name api.briefcase. The load balancer sends them to today's address.
+Only this one path is open. Everything else under the old name keeps the answer for names without an app (back-soon.yaml, 503): an old
+installed program would get 401 or 404 from today's Briefcase, and some programs throw away their sign-in after that.
+No app is touched and no pod runs for it. Taking it away: false in values.yaml, then `kubectl -n platform delete ingress old-file-names`. */ -}}
+{{- if and .Values.oldFileNames .Values.certificates }}
+{{- $to := dict "protocol" "HTTPS" "port" "443" "host" "backend.briefcase.teamofsilicons.com" "path" "/#{path}" "query" "#{query}" "statusCode" "HTTP_302" }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: old-file-names
+  annotations:
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'   # these two lines as in chart/backend/values.yaml
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/group.order: "500"   # after the backends (0), before the page (1000)
+    alb.ingress.kubernetes.io/actions.briefcase: {{ dict "type" "redirect" "redirectConfig" $to | toJson | quote }}
+spec:
+  ingressClassName: alb
+  rules:
+    - host: api.briefcase.teamofsilicons.com
+      http:
+        paths:
+          - path: /api/v1/public/
+            pathType: Prefix
+            backend: { service: { name: briefcase, port: { name: use-annotation } } }   # no such Service: the name of the action above
+{{- end }}
