@@ -1,0 +1,5 @@
+# The two names are database users: `postgres_users` in pod.yaml, made by move/new-database.sh.
+env:
+  HOOK_API_DATABASE_ROLE: hook_api
+  HOOK_WORKER_DATABASE_ROLE: hook_worker
+from_store: [HOOK_ENCRYPTION_CURRENT_VERSION]

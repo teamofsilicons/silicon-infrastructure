@@ -1,0 +1,7 @@
+# The installed programs connect with QUIC over UDP, so Stream gets a load balancer of its own and a certificate as files.
+env:
+  STREAM_PUBLIC_QUIC_HOST: quic.stream.teamofsilicons.com
+  STREAM_PUBLIC_QUIC_PORT: "443"
+  STREAM_TLS_CERT: /certificate/tls.crt
+  STREAM_TLS_KEY: /certificate/tls.key
+public_load_balancer: true

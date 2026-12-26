@@ -712,7 +712,7 @@ def build_values(pod, env, folder):
     p = Problems(file)
     raw = load(file)
     data = known(p, "", raw, ["env", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
-                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused"])
+                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store"])
     practice = yes_no(p, "practice", data, "practice", False)
     store = f"/silicon/{'practice' if practice else env}/{app}"
     no_private(p, "", file.read_text(encoding="utf-8"))
@@ -721,6 +721,16 @@ def build_values(pod, env, folder):
     raw_text = load(file, TextLoader)
     from_buckets = {b["env"] for b in pod["buckets"] if b["env"]}
     secret_names = set(pod["stored"]) | set(pod["migrate_secrets"]) | {n for w in pod["workers"] for n in w["secrets"]}
+
+    # Settings whose value is private (this repository is public), or must be exactly today's. They come from the Parameter Store like a secret.
+    from_store = names(p, "from_store", data.get("from_store"))
+    for name in from_store:
+        if name not in pod["env"]:
+            p.error("from_store", f"`{name}` isn't in the `env` list of pod.yaml")
+        elif name in from_buckets | FILLED_IN | set(ADDRESSES):
+            p.error("from_store", f"`{name}` is filled in by the infrastructure. Take it out")
+        elif isinstance(raw_text.get("env"), dict) and name in raw_text["env"]:
+            p.error("from_store", f"`{name}` also has a value under `env`. Only one of the two")
 
     def values_for(where, text, expected):
         """The settings of one program: every expected name needs a value, and nothing else may be there."""
@@ -745,7 +755,7 @@ def build_values(pod, env, folder):
             elif value:
                 result[name] = value
         for name in expected:
-            if name not in result and name not in from_buckets | FILLED_IN | set(ADDRESSES) and name not in pod["optional"]:
+            if name not in result and name not in from_buckets | FILLED_IN | set(ADDRESSES) | set(from_store) and name not in pod["optional"]:
                 p.error(where, f"`{name}` has no value for {env}. Add it here, or list it under `optional` in pod.yaml")
         return result
 
@@ -772,12 +782,15 @@ def build_values(pod, env, folder):
             p.error("practice_stand_ins", f"`{name}` needs a harmless value for the practice copy")
     settings.update(stand_ins)
     absent |= set(stand_ins)
+    from_store = [name for name in from_store if name not in stand_ins]
 
-    def present(secrets):
-        return {name: stored for name, stored in secrets.items() if stored not in absent and name not in stand_ins}
+    def present(secrets, always=False):
+        """What a program gets from the store. One that gets no secret (`secrets: []`) gets no private setting either."""
+        found = {name: stored for name, stored in secrets.items() if stored not in absent and name not in stand_ins}
+        return {**found, **{name: name for name in from_store}} if secrets or always else {}
 
     server = {"command": pod["serve"], "size": check_size(p, "size", data.get("size"), pod["size"], True),
-              "scale": check_scale(p, "scale", data.get("scale"), pod["scale"]), "update": pod["update"], "secrets": present({n: n for n in sorted(pod["secrets"])})}
+              "scale": check_scale(p, "scale", data.get("scale"), pod["scale"]), "update": pod["update"], "secrets": present({n: n for n in sorted(pod["secrets"])}, always=True)}
 
     one_copy(p, "scale", pod["update"], server["scale"])
 
@@ -848,7 +861,8 @@ def build_values(pod, env, folder):
         "server": server, "migrate": {"command": [] if back else pod["migrate"]}, "workers": workers, "jobs": jobs,
         "settings": dict(sorted(settings.items())), "buckets": [{"name": b["name"], "env": b["env"]} for b in pod["buckets"] if b["env"]],
         "secrets": {"path": store, "version": str(data.get("secrets_version", 1)),
-                    "shared": [n for n in pod["stored"] if n not in absent], "migrate": sorted(set(pod["migrate_secrets"]) - absent)},
+                    "shared": [n for n in pod["stored"] if n not in absent] + sorted(from_store),
+                    "migrate": sorted((set(pod["migrate_secrets"]) - absent) | set(from_store if pod["migrate_secrets"] else []))},
         "privateAccess": {"postgres": pod["postgres"], "valkey": pod["valkey"] or "redis" in pod["other"],
                           "otherPorts": sorted({port for name in pod["other"] for port in OTHER_PORTS.get(name, [])})},
         "stop": {"seconds": pod["stop_seconds"]}, "maxRequestSeconds": pod["request_seconds"], "signedInPath": pod["signed_in_path"],

@@ -1,0 +1,6 @@
+# Measured on 26 December 2026: 4 to 7 MiB at most, under light use.
+env:
+  REMIND_ENVIRONMENT: production
+  REMIND_WORKER_OPERATIONAL_BIND_ADDR: 0.0.0.0:8080
+from_store: [REMIND_ENCRYPTION_CURRENT_VERSION]
+size: { memory: 64Mi }

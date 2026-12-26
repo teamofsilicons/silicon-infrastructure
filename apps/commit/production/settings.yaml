@@ -1,0 +1,8 @@
+# The three names are database users. `commit` owns the database, the other two are `postgres_users` in pod.yaml.
+# Measured on 26 December 2026: 4 to 7 MiB at most, under light use.
+env:
+  COMMIT_ENVIRONMENT: production
+  COMMIT_SCHEMA_OWNER: commit
+  COMMIT_API_DATABASE_ROLE: commit_api
+  COMMIT_WORKER_DATABASE_ROLE: commit_worker
+size: { memory: 64Mi }

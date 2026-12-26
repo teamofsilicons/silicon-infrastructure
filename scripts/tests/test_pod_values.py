@@ -432,6 +432,17 @@ class Render(Base):
         self.assertEqual(self.values(pod=pod)["server"]["secrets"], {"DATABASE_URL": "DATABASE_URL"})
         self.assertIn("SENTRY_URL", self.values(pod=pod, settings=SETTINGS + "optional_secrets: [SENTRY_URL]\n")["server"]["secrets"])
 
+    def test_from_store(self):
+        pod = POD.replace("  HOOK_LINK_URL: Where links lead\n", "  HOOK_LINK_URL: Where links lead\n  HOOK_ADMINS: Who runs it\n") + "migrate_secrets: [MIGRATOR_URL]\n" + WORKER + (
+            ", secrets: { URL: DATABASE_URL } }\n  - { name: renderer, command: [/y], secrets: [] }\n")
+        self.refused("isn't in the `env` list", pod=pod, settings=SETTINGS + "from_store: [HOOK_ADMINS, NOBODY]\n")
+        self.refused("Only one of the two", pod=pod, settings=SETTINGS + "from_store: [HOOK_ADMINS, HOOK_LINK_URL]\n")
+        values = self.values(pod=pod, settings=SETTINGS + "from_store: [HOOK_ADMINS]\n")
+        self.assertEqual(values["server"]["secrets"], {"DATABASE_URL": "DATABASE_URL", "HOOK_ADMINS": "HOOK_ADMINS"})
+        self.assertEqual([w["secrets"] for w in values["workers"]], [{"URL": "DATABASE_URL", "HOOK_ADMINS": "HOOK_ADMINS"}, {}])
+        self.assertEqual((values["secrets"]["shared"], values["secrets"]["migrate"]), (["DATABASE_URL", "HOOK_ADMINS"], ["HOOK_ADMINS", "MIGRATOR_URL"]))
+        self.assertNotIn("HOOK_ADMINS", values["settings"])
+
     def test_buckets(self):
         pod = POD.replace("files: []", "files: [{ name: uploads, holds: Photos, env: HOOK_BUCKET }]").replace("secrets: [", "  HOOK_BUCKET: The bucket\nsecrets: [")
         self.assertEqual(self.values(pod=pod)["buckets"], [{"name": "uploads", "env": "HOOK_BUCKET"}])

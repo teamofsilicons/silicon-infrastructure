@@ -1,0 +1,7 @@
+# PAYMENTS_POSTMARK_TOKEN stays out, as today: with it, all old waiting emails go out at once.
+# Measured on 26 December 2026: 4 MiB at most, under light use.
+env:
+  PAYMENTS_ENVIRONMENT: production
+  PAYMENTS_DELIVERY: live
+from_store: [PAYMENTS_ADMINS]
+size: { memory: 64Mi }
