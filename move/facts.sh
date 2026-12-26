@@ -1,13 +1,14 @@
 # Used by copy-postgres.sh and compare-postgres.sh. It only reads. SNAPSHOT (optional): look at exactly this frozen moment.
 export LC_ALL=C
 sql() { PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=0 -c search_path=pg_catalog' psql -X -v ON_ERROR_STOP=1 -qAt -F $'\t' "$@"; }
+sorted() { sort -t $'\t' -k1,1; } # by name, the way join wants it
 ours() { echo "$1 !~ '^pg_' and $1 <> 'information_schema'"; }
 
 # One line for each table: name, number of rows, two sums made from a fingerprint of every row. The order of the rows doesn't matter, and a row
 # that exists twice changes the sums. Bytes (files, recordings) are fingerprinted first, so a row of 64 MB is not turned into text.
 # row_security = off: whoever may not see all rows gets an error here, never a smaller number.
 content() {
-  { echo "begin isolation level repeatable read, read only;"; [ -z "${SNAPSHOT:-}" ] || echo "set transaction snapshot '$SNAPSHOT';"; cat <<SQL; } | sql -d "$1"
+  { echo "begin isolation level repeatable read, read only;"; [ -z "${SNAPSHOT:-}" ] || echo "set transaction snapshot '$SNAPSHOT';"; cat <<SQL; } | sql -d "$1" | sorted
 set timezone = 'UTC'; set datestyle = 'ISO'; set intervalstyle = 'postgres'; set extra_float_digits = 3; set bytea_output = 'hex'; set row_security = off;
 select format('select %L, count(*), coalesce(sum((''x'' || substr(h, 1, 15))::bit(60)::bigint::numeric), 0), coalesce(sum((''x'' || substr(h, 16, 15))::bit(60)::bigint::numeric), 0) from (select md5(row(%s)::text) h from only %I.%I t) s',
   n.nspname || '.' || c.relname,
@@ -15,7 +16,6 @@ select format('select %L, count(*), coalesce(sum((''x'' || substr(h, 1, 15))::bi
      where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped), n.nspname, c.relname)
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where c.relkind = 'r' and $(ours n.nspname) and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped)
-order by n.nspname collate "C", c.relname collate "C"
 \gexec
 SQL
 }
@@ -28,9 +28,9 @@ shape() {
 }
 
 # The last number each counter gave out.
-counters() { sql -d "$1" -c "select schemaname || '.' || sequencename, coalesce(last_value, 0) from pg_sequences order by 1 collate \"C\""; }
+counters() { sql -d "$1" -c "select schemaname || '.' || sequencename, coalesce(last_value, 0) from pg_sequences" | sorted; }
 
-extensions() { sql -d "$1" -c "select extname, extversion from pg_extension where extname <> 'plpgsql' order by 1 collate \"C\""; }
+extensions() { sql -d "$1" -c "select extname, extversion from pg_extension where extname <> 'plpgsql'" | sorted; }
 
 # Encoding and sorting. utf8 and UTF-8 are two spellings of the same thing.
 language() { sql -d "$1" -c "select 'encoding', pg_encoding_to_char(encoding) from pg_database where datname = current_database() union all
@@ -38,7 +38,7 @@ language() { sql -d "$1" -c "select 'encoding', pg_encoding_to_char(encoding) fr
 
 # Who may do what, apart from the owner. The last line type are rights for tables that are made later.
 rights() {
-  sql -d "$1" <<SQL
+  sql -d "$1" <<SQL | sort
 with things as (
   select 'schema' kind, nspname::text name, nspowner owner, coalesce(nspacl, acldefault('n', nspowner)) acl from pg_namespace where $(ours nspname)
   union all select 'table', c.oid::regclass::text, relowner, coalesce(relacl, acldefault('r', relowner)) from pg_class c join pg_namespace n on n.oid = relnamespace where relkind in ('r','p','v','m') and $(ours nspname)
@@ -48,7 +48,7 @@ with things as (
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
   union all select 'later ' || defaclobjtype, coalesce(nspname, 'everywhere'), defaclrole, defaclacl from pg_default_acl left join pg_namespace n on n.oid = defaclnamespace)
 select kind, name, case when grantee = 0 then 'everybody' else pg_get_userbyid(grantee) end, privilege_type, is_grantable from things, aclexplode(acl)
-where grantee <> owner and not (kind = 'function' and grantee = 0) and not (kind = 'schema' and name = 'public' and grantee = 0) order by 1, 2 collate "C", 3, 4;
+where grantee <> owner and not (kind = 'function' and grantee = 0) and not (kind = 'schema' and name = 'public' and grantee = 0);
 SQL
 }
 
