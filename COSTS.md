@@ -63,8 +63,8 @@ break and nearly everything still fits.
 
 ## Not in the numbers
 - **Traffic to the internet:** $0.09 per GB. The free amount and our real traffic are not verified. Calls and streams are the part that can grow.
-- **Bursts:** `t4g` servers may use 30% of their processors all the time. Above that AWS charges extra ($0.04 per processor hour, **from memory, not verified**). The
-  alarm for it is in the Terraform.
+- **Bursts:** `t4g` servers may use 30% of their processors all the time. Above that AWS charges
+  $0.04 per processor hour (same EC2 price file; the 30% are not verified). One server at full speed all month would add about $41.
 - Backups beyond the free amount ($0.095 per GB), files beyond 100 GB ($0.023 per GB), Vercel, GitHub, OpenAI and other companies.
 - GitHub: building is free in our public repos. This repository is private and its short checks use the free minutes; how many we have is not verified.
 
