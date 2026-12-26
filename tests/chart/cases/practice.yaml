@@ -21,7 +21,7 @@ workers:
       size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi }, scale: { min: 1, max: 1, cpu_percent: 70 } }
 jobs:
   - { name: letters, command: ["/server", "letters"], schedule: "0 8 * * *", max_minutes: 4, size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi } }
-settings: { TING_KEY: stand-in }
+settings: { TING_KEY: stand-in, SILICON_TING_BACKEND_URL: "https://ting.invalid" }
 buckets: [{ name: old-photos, env: PHOTOS_BUCKET }]
 secrets: { path: /silicon/practice/every-thing, shared: [DATABASE_URL] }
 privateAccess: { postgres: true, valkey: true, otherPorts: [9440] }

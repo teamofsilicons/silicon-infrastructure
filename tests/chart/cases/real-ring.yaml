@@ -1,0 +1,184 @@
+# Ring's real deploy/pod.yaml (branch next/pods) with made-up values, as the script renders it.
+app: ring
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.ring.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/ring
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /ring-server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: stop_first
+  secrets:
+    DATABASE_URL: DATABASE_URL
+    RING_ACCOUNTS_APP_SECRET: RING_ACCOUNTS_APP_SECRET
+    RING_ACCOUNTS_WEBHOOK_SECRET: RING_ACCOUNTS_WEBHOOK_SECRET
+    RING_ENCRYPTION_KEY: RING_ENCRYPTION_KEY
+    RING_LIVEKIT_API_KEY: RING_LIVEKIT_API_KEY
+    RING_LIVEKIT_API_SECRET: RING_LIVEKIT_API_SECRET
+    RING_MEDIA_SECRET: RING_MEDIA_SECRET
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts:
+  - 8081
+migrate:
+  command:
+  - /ring-server
+  - migrate
+workers:
+- name: livekit
+  command:
+  - /livekit-server
+  - --config
+  - /etc/livekit.yaml
+  health: false
+  reachable: false
+  internet: true
+  innerPorts:
+  - 7880
+  size:
+    cpu: 1000m
+    memory: 512Mi
+    memory_limit: 2Gi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 18000
+  settings: {}
+  secrets:
+    LIVEKIT_KEYS: RING_LIVEKIT_KEYS
+    LIVEKIT_WEBHOOK_API_KEY: RING_LIVEKIT_API_KEY
+  ports:
+    tcp:
+    - 7881
+    udp:
+    - 3478
+    - 7882
+    - 7883
+    - 7884
+    - 7885
+    - 7886
+    - 7887
+    - 7888
+    - 7889
+    - 7890
+    - 7891
+    - 7892
+  callsServer: true
+- name: media
+  command:
+  - /ring-media
+  health: true
+  reachable: false
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 500m
+    memory: 256Mi
+    memory_limit: 2Gi
+    tmp: 4Gi
+  scale:
+    min: 1
+    max: 4
+    cpu_percent: 60
+  update: start_first
+  stopSeconds: 18000
+  settings: {}
+  secrets:
+    DEEPGRAM_API_KEY: DEEPGRAM_API_KEY
+    OPENAI_API_KEY: OPENAI_API_KEY
+    RING_MEDIA_SECRET: RING_MEDIA_SECRET
+  ports:
+    tcp: []
+    udp: []
+  callsServer: true
+jobs: []
+settings:
+  LIVEKIT_REDIS_ADDRESS: example
+  LIVEKIT_REDIS_USERNAME: example
+  LIVEKIT_REDIS_USE_TLS: example
+  LIVEKIT_RTC_USE_EXTERNAL_IP: example
+  NODE_IP: example
+  RING_ACCOUNTS_APP_ID: example
+  RING_ALLOWED_ORIGINS: example
+  RING_APNS_BUNDLE_ID: example
+  RING_APNS_KEY_ID: example
+  RING_APNS_TEAM_ID: example
+  RING_BIND: example
+  RING_DATABASE_CONNECTIONS: example
+  RING_DELEGATION_MODEL: example
+  RING_GPT_LIVE_MODEL: example
+  RING_INTERNAL_BIND: example
+  RING_LIVEKIT_PUBLIC_URL: example
+  RING_LIVEKIT_URL: example
+  RING_MEDIA_DRAIN_SECONDS: example
+  RING_MEDIA_HEALTH_BIND: example
+  RING_MEDIA_SCRATCH_DIR: example
+  RING_MEDIA_SERVER_URL: example
+  RING_S3_PREFIX: example
+  RING_VAPID_PUBLIC_KEY: example
+  RING_VAPID_SUBJECT: example
+  RING_WORKER_THREADS: example
+  RUST_LOG: example
+buckets:
+- name: audio
+  env: RING_S3_BUCKET
+secrets:
+  path: /silicon/production/ring
+  version: '1'
+  shared:
+  - DATABASE_URL
+  - DEEPGRAM_API_KEY
+  - OPENAI_API_KEY
+  - RING_ACCOUNTS_APP_SECRET
+  - RING_ACCOUNTS_WEBHOOK_SECRET
+  - RING_ENCRYPTION_KEY
+  - RING_LIVEKIT_API_KEY
+  - RING_LIVEKIT_API_SECRET
+  - RING_LIVEKIT_KEYS
+  - RING_MEDIA_SECRET
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: true
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 30
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths:
+- path: /rtc
+  worker: livekit
+  port: 7880
+publicPorts:
+  enabled: false
+platform:
+  region: ap-south-1
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

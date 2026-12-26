@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts a backend into the trial cluster, or updates it. IMAGE is a finished image in this computer's Docker.
 #   tests/cluster/add.sh [options] APP IMAGE POD_YAML
-#   --settings FILE       a settings.yaml with the values of `env:`. Missing addresses of our own backends are filled in
+#   --settings FILE       a settings.yaml with the values of `env:`
 #   --secrets FILE        NAME=value lines, {key} is replaced by 32 random bytes. Missing secrets are made up, and addresses of
 #                         databases point to the trial Postgres
 #   --worker NAME=IMAGE   the image of a worker with its own `dockerfile`

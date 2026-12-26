@@ -9,6 +9,10 @@ folder, failed, passed = Path(sys.argv[1]), [], 0
 STOP_FIRST = {"calls", "ring"}   # programs that must never run twice
 
 
+ADDRESSES = yaml.safe_load(Path("chart/backend/files/addresses.yaml").read_text())
+MOVED = {**ADDRESSES, "SILICON_TING_URL": "https://moved.example.com"}
+
+
 def rule(case, text, good):
     global passed
     if good:
@@ -81,6 +85,8 @@ for case, objects in cases.items():
         rule(case, f"{name}: reserves little, no limit on the processor", (box["resources"]["requests"]["cpu"] == "25m" or needs_all) and "cpu" not in box["resources"]["limits"])
         settings = [e["configMapRef"]["name"] for e in box["envFrom"]]
         rule(case, f"{name}: its settings exist", all(("ConfigMap", s) in by for s in settings))
+        rule(case, f"{name}: gets all addresses first, then its own settings", len(settings) == 2 and "-addresses-" in settings[0] and "-settings-" in settings[1]
+             and by[("ConfigMap", settings[0])]["data"] == (MOVED if case == "sample-moved" else ADDRESSES))
         if any(o["kind"] == "ExternalSecret" for o in objects):
             for env_name, secret, key in secrets_of(template):
                 found = by.get(("ExternalSecret", secret))
@@ -141,6 +147,10 @@ rule("smallest", "no leftovers", {o["kind"] for o in cases["smallest"]} == {"Ser
 name = {case: next(o["metadata"]["name"] for o in cases[case] if o["kind"] == "ConfigMap" and "-settings-" in o["metadata"]["name"]) for case in ("sample", "sample-changed")}
 rule("sample-changed", "a changed setting changes the pods", len(set(name.values())) == 2)
 
+# A changed address must start new copies of everything, too.
+releases = [{o["metadata"]["name"]: t["spec"]["containers"][0]["envFrom"][0] for o, t in pods(cases[case])} for case in ("sample", "sample-moved")]
+rule("sample-moved", "a changed address changes all pods", set(releases[0]) == set(releases[1]) and all(releases[0][n] != releases[1][n] for n in releases[0]))
+
 # Going back to an older version: no migrate job, and everything else stays the same.
 def without_migrate(case):
     return [str(o) for o in cases[case] if o["metadata"]["name"] != "sample-migrate" and not o["metadata"]["name"].startswith("sample-migrate-secrets")]
@@ -160,6 +170,7 @@ ways = [o["spec"]["egress"] for o in practice if o["kind"] == "NetworkPolicy" an
 blocks = {(t["ipBlock"]["cidr"], x["port"]) for rules in ways for r in rules for t in r.get("to", []) if "ipBlock" in t for x in r["ports"]}
 rule("practice", "only the databases, the load balancers, S3 and its own rights are in reach", blocks == {("10.0.64.0/20", 5432), ("10.0.64.0/20", 6379), ("10.0.0.0/20", 443), ("203.0.113.0/24", 443), ("169.254.170.23/32", 80)})
 callers = [t for o in practice if o["kind"] == "NetworkPolicy" for r in o["spec"].get("ingress", []) for t in r["from"]]
+rule("practice", "a stand-in for an address wins over the list", next(o for o in practice if o["kind"] == "ConfigMap" and "-settings-" in o["metadata"]["name"])["data"]["SILICON_TING_BACKEND_URL"] == "https://ting.invalid")
 rule("practice", "asked only through the load balancer", [t["ipBlock"]["cidr"] for t in callers if "ipBlock" in t] == ["10.0.0.0/20"] and "namespaceSelector" not in str(practice))
 
 # Live calls (Ring): two programs on their own servers, never on Spot. One of them has the ports open on the server.

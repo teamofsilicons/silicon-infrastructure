@@ -25,6 +25,7 @@ needs:
   other: []
 env:
   SILICON_ACCOUNTS_BACKEND_URL: Where Accounts answers
+  HOOK_LINK_URL: Where links lead
 secrets: [DATABASE_URL]
 calls: [accounts, ting]
 size: { cpu: 100m, memory: 128Mi, memory_limit: 256Mi }
@@ -33,7 +34,7 @@ live_connections: false
 jobs: []
 data_today: rds, plus an encrypted sign-in file
 """
-SETTINGS = "env:\n  SILICON_ACCOUNTS_BACKEND_URL: https://backend.accounts.example.com\n"
+SETTINGS = "env:\n  HOOK_LINK_URL: https://backend.accounts.example.com\n"
 RELEASE = f"image: {{ repository: silicon/hook, digest: '{DIGEST}' }}\ncommit: '{'1' * 40}'\n"
 WORKER = "workers:\n  - { name: special, command: [/x]"
 
@@ -106,7 +107,7 @@ workers:
     scale: { min: 1, max: 3, cpu_percent: 70 }
     health: true
     secrets: { DATABASE_URL: WORKER_DATABASE_URL }
-optional: [SILICON_ACCOUNTS_BACKEND_URL]
+optional: [HOOK_LINK_URL]
 max_request_mb: 2
 max_request_seconds: 30
 stop_seconds: 30
@@ -129,7 +130,7 @@ stop_seconds: 30
         self.bad("must be core or app", pod=POD.replace("group: app", "group: other"))
         self.bad("must be a list of texts", pod=POD.replace('["/server", "serve"]', "/server serve"))
         self.bad("isn't a usable name", pod=POD.replace("DATABASE_URL", "database-url"))
-        self.bad("also in env", "migrate_secrets: [SILICON_ACCOUNTS_BACKEND_URL]\n")
+        self.bad("also in env", "migrate_secrets: [HOOK_LINK_URL]\n")
         self.bad("neither in env nor in secrets", "optional: [NOBODY_KNOWS]\n")
         self.bad("AWS account number", "# 123456789012\n")
 
@@ -190,6 +191,17 @@ stop_seconds: 30
         for name in ("ACCOUNTS_URL", "ACCOUNTS_BACKEND_URL"):
             self.bad(f"`{name}` is the old name. Use `SILICON_ACCOUNTS_BACKEND_URL`", pod=POD.replace("SILICON_ACCOUNTS_BACKEND_URL", name))
 
+    def test_addresses(self):
+        self.bad("`SILICON_TINGS_BACKEND_URL` isn't in the shared list of our addresses (chart/backend/files/addresses.yaml). Did you mean `SILICON_TING_BACKEND_URL`?",
+                 pod=POD.replace("SILICON_ACCOUNTS_", "SILICON_TINGS_"))
+        self.bad("is an address, not a secret", pod=POD.replace("[DATABASE_URL]", "[DATABASE_URL, SILICON_TING_BACKEND_URL]"))
+        self.bad("is an address, not a secret", WORKER + ", secrets: { SILICON_TING_BACKEND_URL: TING } }\n")
+        self.assertEqual(len([n for n in pod_values.ADDRESSES if n.endswith("_BACKEND_URL")]), 22)
+        for name, address in pod_values.ADDRESSES.items():
+            app = name.removeprefix("SILICON_").removesuffix("_URL").removesuffix("_BACKEND").lower()
+            if name not in ("SILICON_REMIND_DOCS_URL",):
+                self.assertEqual(address, f"https://{'backend.' if 'BACKEND' in name else ''}{app}.teamofsilicons.com")
+
     def test_calls_and_peers(self):
         self.good("peers: { tcp: [8090], udp: [8781] }\n")
         self.bad("List them in needs.tcp and needs.udp", "calls_server: true\n")
@@ -243,17 +255,38 @@ class Render(Base):
         self.assertEqual(values["secrets"], {"path": "/silicon/production/hook", "version": "2", "shared": ["DATABASE_URL"], "migrate": []})
 
     def test_practice(self):
-        pod = POD.replace("[DATABASE_URL]", "[DATABASE_URL, TING_KEY]") + "practice_stand_ins: [TING_KEY, SILICON_ACCOUNTS_BACKEND_URL]\n"
-        stand_ins = "practice_stand_ins:\n  TING_KEY: not-a-key\n  SILICON_ACCOUNTS_BACKEND_URL: http://accounts.accounts:8080\n"
+        pod = POD.replace("[DATABASE_URL]", "[DATABASE_URL, TING_KEY]") + "practice_stand_ins: [TING_KEY, HOOK_LINK_URL]\n"
+        stand_ins = "practice_stand_ins:\n  TING_KEY: not-a-key\n  HOOK_LINK_URL: http://links.example.com\n"
         values = self.values(pod=pod, settings=SETTINGS + "practice: true\n" + stand_ins)
         self.assertEqual((values["practice"], values["secrets"]["path"], values["secrets"]["shared"]), (True, "/silicon/practice/hook", ["DATABASE_URL"]))
         self.assertEqual(values["server"]["secrets"], {"DATABASE_URL": "DATABASE_URL"})
-        self.assertEqual(values["settings"], {"TING_KEY": "not-a-key", "SILICON_ACCOUNTS_BACKEND_URL": "http://accounts.accounts:8080"})
+        self.assertEqual(values["settings"], {"TING_KEY": "not-a-key", "HOOK_LINK_URL": "http://links.example.com"})
         real = self.values(pod=pod, settings=SETTINGS + "practice: false\n" + stand_ins)
         self.assertEqual((real["secrets"]["path"], real["server"]["secrets"]["TING_KEY"]), ("/silicon/production/hook", "TING_KEY"))
-        self.assertEqual(real["settings"], {"SILICON_ACCOUNTS_BACKEND_URL": "https://backend.accounts.example.com"})
+        self.assertEqual(real["settings"], {"HOOK_LINK_URL": "https://backend.accounts.example.com"})
         (self.root / "apps/hook/production/values.yaml").unlink()
         self.refused("`TING_KEY` needs a harmless value for the practice copy", pod=pod, settings=SETTINGS + "practice: true\n")
+
+    def test_shared_addresses(self):
+        name = "SILICON_ACCOUNTS_BACKEND_URL"
+        self.assertNotIn(name, self.values()["settings"])                         # needs no value: the chart has it
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused(f"env: `{name}` comes from the shared list", settings=SETTINGS + f"  {name}: https://example.com\n")
+        pod = POD + WORKER + ", env: { SILICON_TING_BACKEND_URL: Ting } }\n"
+        own = "workers:\n  special:\n    env:\n      SILICON_TING_BACKEND_URL: https://example.com\n"
+        self.refused("workers.special.env: `SILICON_TING_BACKEND_URL` comes from the shared list", pod=pod, settings=SETTINGS + own)
+
+    def test_another_address_only_in_practice(self):
+        pod = POD + "practice_stand_ins: [SILICON_TING_BACKEND_URL]\n"            # not even in `env`
+        other = "practice_stand_ins: { SILICON_TING_BACKEND_URL: 'https://ting.invalid' }\n"
+        self.assertEqual(self.values(pod=pod, settings=SETTINGS + "practice: true\n" + other)["settings"]["SILICON_TING_BACKEND_URL"], "https://ting.invalid")
+        self.assertNotIn("SILICON_TING_BACKEND_URL", self.values(pod=pod, settings=SETTINGS + other)["settings"])
+
+    def test_signed_in_path(self):
+        self.assertEqual(self.values()["signedInPath"], "")
+        self.assertEqual(self.values(pod=POD + "signed_in_path: /v1/me\n")["signedInPath"], "/v1/me")
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("must be a path like /v1/me", pod=POD + "signed_in_path: https://example.com/v1/me\n", needs=False)
 
     def test_update_and_stop_seconds(self):
         pod = POD.replace("scale: {", "# scale: {") + "update: stop_first\n" + WORKER + ", stop_seconds: 600 }\n"
@@ -290,13 +323,13 @@ class Render(Base):
         self.assertFalse((folder / "values.yaml").exists(), "a values.yaml was written although something is wrong")
 
     def test_missing_value(self):
-        self.refused("`SILICON_ACCOUNTS_BACKEND_URL` has no value for production", settings="env: {}\n")
-        self.refused("`SILICON_ACCOUNTS_BACKEND_URL` has no value for production", settings="env:\n  SILICON_ACCOUNTS_BACKEND_URL:\n")
+        self.refused("`HOOK_LINK_URL` has no value for production", settings="env: {}\n")
+        self.refused("`HOOK_LINK_URL` has no value for production", settings="env:\n  HOOK_LINK_URL:\n")
 
     def test_wrong_settings(self):
         self.refused("is a secret. Its value belongs in the AWS Parameter Store (/silicon/production/hook/DATABASE_URL)", settings=SETTINGS + "  DATABASE_URL: x\n")
-        self.refused("Did you mean `SILICON_ACCOUNTS_BACKEND_URL`?", settings=SETTINGS + "  SILICON_ACCOUNT_BACKEND_URL: x\n")
-        self.refused("an address with a password in it", settings="env:\n  SILICON_ACCOUNTS_BACKEND_URL: postgres://a:b@example.com\n")
+        self.refused("Did you mean `HOOK_LINK_URL`?", settings=SETTINGS + "  HOOK_LINKS_URL: x\n")
+        self.refused("an address with a password in it", settings="env:\n  HOOK_LINK_URL: postgres://a:b@example.com\n")
         self.refused("is filled in by the infrastructure", settings=SETTINGS + "  TRUSTED_PROXY_NETWORKS: x\n")
         self.refused("I don't know `replicas`", settings=SETTINGS + "replicas: 3\n")
 
@@ -333,12 +366,12 @@ class Render(Base):
         self.refused("I don't know `special`", release=RELEASE + images)
 
     def test_env_of_a_worker(self):
-        pod = POD + WORKER + ", env: { SMTP_HOST: Where mail goes, SILICON_ACCOUNTS_BACKEND_URL: Another one } }\n"
+        pod = POD + WORKER + ", env: { SMTP_HOST: Where mail goes, HOOK_LINK_URL: Another one } }\n"
         own = "workers:\n  special:\n    env:\n      SMTP_HOST: 007\n"
-        self.refused("workers.special.env: `SILICON_ACCOUNTS_BACKEND_URL` has no value for production", pod=pod, settings=SETTINGS + own)
-        values = self.values(pod=pod, settings=SETTINGS + own + "      SILICON_ACCOUNTS_BACKEND_URL: https://b.example.com\n")
-        self.assertEqual(values["workers"][0]["settings"], {"SILICON_ACCOUNTS_BACKEND_URL": "https://b.example.com", "SMTP_HOST": "007"})
-        self.assertEqual(values["settings"], {"SILICON_ACCOUNTS_BACKEND_URL": "https://backend.accounts.example.com"})
+        self.refused("workers.special.env: `HOOK_LINK_URL` has no value for production", pod=pod, settings=SETTINGS + own)
+        values = self.values(pod=pod, settings=SETTINGS + own + "      HOOK_LINK_URL: https://b.example.com\n")
+        self.assertEqual(values["workers"][0]["settings"], {"HOOK_LINK_URL": "https://b.example.com", "SMTP_HOST": "007"})
+        self.assertEqual(values["settings"], {"HOOK_LINK_URL": "https://backend.accounts.example.com"})
         (self.root / "apps/hook/production/values.yaml").unlink()
         self.refused("is a secret", pod=pod, settings=SETTINGS + own + "      DATABASE_URL: x\n")
         self.refused("in its env and in its secrets", pod=POD + WORKER + ", env: { DATABASE_URL: x } }\n", needs=False)

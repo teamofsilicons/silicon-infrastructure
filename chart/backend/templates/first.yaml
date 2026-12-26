@@ -20,6 +20,17 @@ metadata:
 immutable: true
 data: {{- include "backend.settingsData" . | nindent 2 }}
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "backend.addressesName" . }}
+  labels: {{- $labels | nindent 4 }}
+  annotations:
+    {{- $order | nindent 4 }}
+    argocd.argoproj.io/sync-options: PruneLast=true
+immutable: true
+data: {{- include "backend.addresses" . | nindent 2 }}
+---
 # From https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem. With it a program can be sure that it talks to our database:
 # the stored addresses end with ?sslmode=verify-full&sslrootcert=/certificates/rds.pem
 apiVersion: v1

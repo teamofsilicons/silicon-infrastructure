@@ -1,0 +1,50 @@
+# The addresses of all our apps, the only place where they stand. Every pod of every app gets the whole list as settings.
+# A change of one line restarts all pods. Backends answer at backend.<app>, pages stay at <app> (on Vercel).
+SILICON_ACCOUNTS_BACKEND_URL: https://backend.accounts.teamofsilicons.com
+SILICON_ACCOUNTS_URL: https://accounts.teamofsilicons.com
+SILICON_APPS_BACKEND_URL: https://backend.apps.teamofsilicons.com
+SILICON_APPS_URL: https://apps.teamofsilicons.com
+SILICON_BRIEFCASE_BACKEND_URL: https://backend.briefcase.teamofsilicons.com
+SILICON_BRIEFCASE_URL: https://briefcase.teamofsilicons.com
+SILICON_BROWSER_BACKEND_URL: https://backend.browser.teamofsilicons.com
+SILICON_BROWSER_URL: https://browser.teamofsilicons.com
+SILICON_CALC_BACKEND_URL: https://backend.calc.teamofsilicons.com
+SILICON_CALC_URL: https://calc.teamofsilicons.com
+SILICON_COMMIT_BACKEND_URL: https://backend.commit.teamofsilicons.com
+SILICON_COMMIT_URL: https://commit.teamofsilicons.com
+SILICON_CONNECT_BACKEND_URL: https://backend.connect.teamofsilicons.com
+SILICON_CONNECT_URL: https://connect.teamofsilicons.com
+SILICON_CONTACTS_BACKEND_URL: https://backend.contacts.teamofsilicons.com
+SILICON_CONTACTS_URL: https://contacts.teamofsilicons.com
+SILICON_DM_BACKEND_URL: https://backend.dm.teamofsilicons.com
+SILICON_DM_URL: https://dm.teamofsilicons.com
+SILICON_EXTEND_BACKEND_URL: https://backend.extend.teamofsilicons.com
+SILICON_EXTEND_URL: https://extend.teamofsilicons.com
+SILICON_HOOK_BACKEND_URL: https://backend.hook.teamofsilicons.com
+SILICON_HOOK_URL: https://hook.teamofsilicons.com
+SILICON_INTERFACES_BACKEND_URL: https://backend.interfaces.teamofsilicons.com
+SILICON_INTERFACES_URL: https://interfaces.teamofsilicons.com
+SILICON_ORGANIZATIONS_BACKEND_URL: https://backend.organizations.teamofsilicons.com
+SILICON_ORGANIZATIONS_URL: https://organizations.teamofsilicons.com
+SILICON_PAYMENTS_BACKEND_URL: https://backend.payments.teamofsilicons.com
+SILICON_PAYMENTS_URL: https://payments.teamofsilicons.com
+SILICON_PRESENT_BACKEND_URL: https://backend.present.teamofsilicons.com
+SILICON_PRESENT_URL: https://present.teamofsilicons.com
+SILICON_REMIND_BACKEND_URL: https://backend.remind.teamofsilicons.com
+SILICON_REMIND_URL: https://remind.teamofsilicons.com
+SILICON_RING_BACKEND_URL: https://backend.ring.teamofsilicons.com
+SILICON_RING_URL: https://ring.teamofsilicons.com
+SILICON_STARTER_BACKEND_URL: https://backend.starter.teamofsilicons.com
+SILICON_STARTER_URL: https://starter.teamofsilicons.com
+SILICON_STREAM_BACKEND_URL: https://backend.stream.teamofsilicons.com
+SILICON_STREAM_URL: https://stream.teamofsilicons.com
+SILICON_TING_BACKEND_URL: https://backend.ting.teamofsilicons.com
+SILICON_TING_URL: https://ting.teamofsilicons.com
+SILICON_WAVEFORM_BACKEND_URL: https://backend.waveform.teamofsilicons.com
+SILICON_WAVEFORM_URL: https://waveform.teamofsilicons.com
+SILICON_WRITE_BACKEND_URL: https://backend.write.teamofsilicons.com
+SILICON_WRITE_URL: https://write.teamofsilicons.com
+# Pages that are not an app's own site
+SILICON_DEVELOPERS_URL: https://developers.teamofsilicons.com       # where people make apps (Accounts, Apps)
+SILICON_IRIS_URL: https://iris.teamofsilicons.com                   # default profile photos (Contacts and others)
+SILICON_REMIND_DOCS_URL: https://docs.remind.teamofsilicons.com     # links in Remind's answers

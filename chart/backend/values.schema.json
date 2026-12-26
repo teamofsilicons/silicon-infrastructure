@@ -190,6 +190,7 @@
       "additionalProperties": false,
       "properties": {"waitSeconds": {"type": "integer", "minimum": 1, "maximum": 300}, "seconds": {"type": "integer", "minimum": 5, "maximum": 18000}}
     },
+    "signedInPath": {"type": "string", "pattern": "^(/.*)?$"},
     "maxRequestSeconds": {"type": "integer", "minimum": 1, "maximum": 3600},
     "progressDeadlineSeconds": {"type": "integer", "minimum": 10},
     "ingress": {"type": "object", "additionalProperties": false, "properties": {"annotations": {"type": "object", "additionalProperties": {"type": "string"}}}},

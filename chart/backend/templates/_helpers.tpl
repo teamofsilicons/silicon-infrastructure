@@ -82,10 +82,26 @@ PEERS_HOST: {{ .Values.app }}-peers.{{ .Release.Namespace }}.svc.cluster.local
 {{- end }}
 {{- end }}
 
+{{/* The addresses of all our apps, from one file. Only a practice copy may use another one, for a stand-in. */}}
+{{- define "backend.addresses" -}}
+{{- $all := .Files.Get "files/addresses.yaml" | fromYaml -}}
+{{- if not (get $all "SILICON_ACCOUNTS_BACKEND_URL") }}{{ fail "files/addresses.yaml is missing or empty in the chart" }}{{ end -}}
+{{- $own := list .Values.settings .Values.server.secrets -}}
+{{- range .Values.workers }}{{ $own = concat $own (list (.settings | default dict) .secrets) }}{{ end -}}
+{{- if not .Values.practice }}{{ range $part := $own }}{{ range $name, $_ := $part }}
+{{- if hasKey $all $name }}{{ fail (printf "%s comes from files/addresses.yaml, an app can't change it" $name) }}{{ end -}}
+{{- end }}{{ end }}{{ end -}}
+{{ toYaml $all }}
+{{- end }}
+
 {{/*
 The names below end in a fingerprint of the content. A changed setting gives a new name, and that starts new copies.
 The old copies keep their old settings until the update has worked, so a failed update can't break them.
 */}}
+{{- define "backend.addressesName" -}}
+{{ .Values.app }}-addresses-{{ include "backend.addresses" . | sha256sum | trunc 8 }}
+{{- end }}
+
 {{- define "backend.settingsName" -}}
 {{ .Values.app }}-settings-{{ include "backend.settingsData" . | sha256sum | trunc 8 }}
 {{- end }}
@@ -190,7 +206,8 @@ spec:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
         capabilities: { drop: [ALL] }
-      envFrom:
+      envFrom:                     # the later one wins
+        - configMapRef: { name: {{ include "backend.addressesName" $ }} }
         - configMapRef: { name: {{ include "backend.settingsName" $ }} }
       env:
         - name: POD_NAME

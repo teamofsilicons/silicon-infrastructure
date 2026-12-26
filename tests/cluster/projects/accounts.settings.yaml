@@ -1,4 +1,4 @@
-# Test values, enough to start Accounts in the trial cluster. add.sh fills in the addresses of our other backends.
+# Test values, enough to start Accounts in the trial cluster.
 env:
   ACCOUNTS_ENVIRONMENT: test
   ACCOUNTS_PUBLIC_URL: https://accounts.teamofsilicons.com

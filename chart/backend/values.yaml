@@ -54,7 +54,7 @@ workers: []                # name, command, size, scale, health (true, false, or
 paths: []                  # path, worker, port: this path of the app's address goes to that worker
 jobs: []                   # name, command, schedule, max_minutes, size, suspend
 
-settings: {}               # settings that are not secret, name: value
+settings: {}               # settings that are not secret, name: value. The addresses of our apps come from files/addresses.yaml
 buckets: []                # name, env: the setting through which the program gets the bucket's name
 
 secrets:
@@ -81,6 +81,7 @@ stop:
   seconds: 30              # then this long to finish. A worker may have its own number (stopSeconds)
 
 maxRequestSeconds: 30
+signedInPath: ""           # a path that answers 401 without a sign-in, for the job that watches a new release
 progressDeadlineSeconds: 300   # an update without progress for this long counts as failed
 
 ingress:

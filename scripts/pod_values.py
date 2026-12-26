@@ -37,6 +37,9 @@ CALLS_EXCEPTIONS = {("ring", "stop_seconds"): 18000}   # only for programs with 
 STOP_FIRST_SECONDS = 30                                # nothing answers while a program with `update: stop_first` stops
 # Settings that the infrastructure fills in by itself.
 FILLED_IN = {"TRUSTED_PROXY_NETWORKS", "PEERS_HOST", "POD_IP", "POD_NAME", "HOST_IP", "AWS_REGION", "AWS_EC2_METADATA_DISABLED"}
+# The addresses of all our apps. The chart gives them to every pod, so nobody writes them a second time.
+ADDRESS_FILE = Path(__file__).resolve().parent.parent / "chart/backend/files/addresses.yaml"
+ADDRESS = re.compile(r"^SILICON_[A-Z0-9_]+_URL$")
 OLD_NAMES = {"ACCOUNTS_BACKEND_URL": "SILICON_ACCOUNTS_BACKEND_URL", "ACCOUNTS_URL": "SILICON_ACCOUNTS_BACKEND_URL"}
 RESERVED = {"server", "migrate", "watch", "peers", "public", "practice", "certificate", "settings", "secrets", "reachable", "closed", "out"}
 AWS_ACTION = re.compile(r"^[a-z0-9-]+:[A-Za-z0-9]+\*?$")
@@ -107,6 +110,9 @@ def load(path, loader=Loader):
     if not isinstance(data, dict):
         raise SystemExit(f"{path}: must be a list of `name: value` lines")
     return data
+
+
+ADDRESSES = load(ADDRESS_FILE)
 
 
 # ---------------------------------------------------------------- small checks
@@ -184,7 +190,19 @@ def meanings(p, where, value):
     if value is not None and not isinstance(value, dict):
         p.error(where, "must be `NAME: what it means` lines")
         return []
-    return names(p, where, list(value or {}))
+    good = names(p, where, list(value or {}))
+    for name in good:
+        if ADDRESS.match(name) and name not in ADDRESSES:
+            near = difflib.get_close_matches(name, ADDRESSES, 1)
+            p.error(where, f"`{name}` isn't in the shared list of our addresses (chart/backend/files/addresses.yaml)." + (f" Did you mean `{near[0]}`?" if near else "")
+                    + " For an address of somebody else take a name that doesn't start with SILICON_")
+    return good
+
+
+def no_address(p, where, given):
+    for name in given:
+        if ADDRESS.match(str(name)):
+            p.error(where, f"`{name}` is an address, not a secret. List it in `env`; its value comes from the shared list of our addresses")
 
 
 def command(p, where, value):
@@ -291,7 +309,7 @@ def check_schedule(p, where, value):
 
 POD_KEYS = ["name", "group", "host", "serve", "migrate", "port", "needs", "env", "secrets", "migrate_secrets", "calls", "size", "scale",
             "live_connections", "workers", "jobs", "optional", "data_today", "max_request_mb", "max_request_seconds", "stop_seconds",
-            "peers", "calls_server", "practice_stand_ins", "update", "inner_ports", "public_ports", "paths"]
+            "peers", "calls_server", "practice_stand_ins", "update", "inner_ports", "public_ports", "paths", "signed_in_path"]
 WORKER_KEYS = ["name", "command", "size", "scale", "health", "dockerfile", "reachable", "secrets", "internet", "calls_server", "env",
                "update", "stop_seconds", "inner_ports", "public_ports"]
 
@@ -317,6 +335,8 @@ def check_pod(data, file="pod.yaml"):
     pod["env"] = meanings(p, "env", data.get("env"))
     pod["secrets"] = names(p, "secrets", data.get("secrets"))
     pod["migrate_secrets"] = names(p, "migrate_secrets", data.get("migrate_secrets"))
+    no_address(p, "secrets", pod["secrets"])
+    no_address(p, "migrate_secrets", pod["migrate_secrets"])
     for a, b in (("env", "secrets"), ("env", "migrate_secrets")):   # a name may be in secrets and in migrate_secrets
         for name in pod[a]:
             if name in pod[b]:
@@ -481,8 +501,11 @@ def check_pod(data, file="pod.yaml"):
     pod["stand_ins"] = names(p, "practice_stand_ins", data.get("practice_stand_ins"))
     read = set(pod["env"]) | worker_env | stored | set(pod["migrate_secrets"]) | {name for w in pod["workers"] for name in w["secrets"]}
     for name in pod["stand_ins"]:
-        if name not in read:
+        if name not in read and name not in ADDRESSES:
             p.error("practice_stand_ins", f"`{name}` is neither in env nor in secrets")
+    pod["signed_in_path"] = data.get("signed_in_path") or ""   # answers 401 without a sign-in. The job that watches a release asks it
+    if pod["signed_in_path"] and not re.match(r"^/[A-Za-z0-9/._~-]*$", str(pod["signed_in_path"])):
+        p.error("signed_in_path", f"`{pod['signed_in_path']}` must be a path like /v1/me")
     names(p, "calls", data.get("calls"), NAME, "accounts")
     pod["live"] = yes_no(p, "live_connections", data, "live_connections", False)
     if "data_today" in data and (not isinstance(data["data_today"], str) or len(data["data_today"]) > 200):
@@ -514,6 +537,7 @@ def worker_secrets(p, where, worker, pod):
     if "secrets" not in worker or given is None:
         return shared                                         # left out: the same as the server
     if isinstance(given, dict):                               # name the program reads: name of the stored secret
+        no_address(p, f"{where}: secrets", sorted({str(n) for pair in given.items() for n in pair}))
         for name, stored in given.items():
             for text in (name, stored):
                 if not SETTING.match(str(text)):
@@ -685,6 +709,8 @@ def build_values(pod, env, folder):
         for name, value in (text or {}).items():
             if name in secret_names and name not in expected:
                 p.error(where, f"`{name}` is a secret. Its value belongs in the AWS Parameter Store ({store}/{name}), never in this file")
+            elif name in ADDRESSES:
+                p.error(where, f"`{name}` comes from the shared list of our addresses (chart/backend/files/addresses.yaml). Take it out")
             elif name in FILLED_IN:
                 p.error(where, f"`{name}` is filled in by the infrastructure. Take it out")
             elif name in from_buckets:
@@ -697,7 +723,7 @@ def build_values(pod, env, folder):
             elif value:
                 result[name] = value
         for name in expected:
-            if name not in result and name not in from_buckets | FILLED_IN and name not in pod["optional"]:
+            if name not in result and name not in from_buckets | FILLED_IN | set(ADDRESSES) and name not in pod["optional"]:
                 p.error(where, f"`{name}` has no value for {env}. Add it here, or list it under `optional` in pod.yaml")
         return result
 
@@ -802,7 +828,7 @@ def build_values(pod, env, folder):
                     "shared": [n for n in pod["stored"] if n not in absent], "migrate": sorted(set(pod["migrate_secrets"]) - absent)},
         "privateAccess": {"postgres": pod["postgres"], "valkey": pod["valkey"] or "redis" in pod["other"],
                           "otherPorts": sorted({port for name in pod["other"] for port in OTHER_PORTS.get(name, [])})},
-        "stop": {"seconds": pod["stop_seconds"]}, "maxRequestSeconds": pod["request_seconds"],
+        "stop": {"seconds": pod["stop_seconds"]}, "maxRequestSeconds": pod["request_seconds"], "signedInPath": pod["signed_in_path"],
         "peers": pod["peers"], "certificate": pod["certificate"], "paths": pod["paths"],
         "publicPorts": {"enabled": yes_no(p, "public_load_balancer", data, "public_load_balancer", False)},
     }

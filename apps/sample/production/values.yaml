@@ -122,6 +122,7 @@ privateAccess:
 stop:
   seconds: 30
 maxRequestSeconds: 10
+signedInPath: ''
 peers:
   tcp: []
   udp: []

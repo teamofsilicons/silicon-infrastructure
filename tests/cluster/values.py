@@ -1,6 +1,5 @@
 """Runs in the tools image, started by add.sh: makes everything that people and AWS provide in the real cluster."""
 import json
-import re
 import secrets
 import shutil
 import subprocess
@@ -20,7 +19,7 @@ if not pod_values.show(problems):
     sys.exit(1)
 practice = (folder / "practice").exists()
 
-# settings.yaml: the given one, plus the addresses of our own backends
+# settings.yaml: the given one
 file = folder / "settings.yaml"
 settings, texts = (pod_values.load(file), pod_values.load(file, pod_values.TextLoader)) if file.exists() else ({}, {})
 for key in ("env", "practice_stand_ins"):     # their values stay the text that people wrote
@@ -30,11 +29,6 @@ for name, worker in (texts.get("workers") or {}).items():
     if "env" in worker:
         settings["workers"][name]["env"] = worker["env"]
 settings["practice"] = practice or settings.get("practice", False)
-env = settings["env"] = settings.get("env") or {}
-for name in pod["env"]:
-    match = re.match(r"^SILICON_([A-Z]+)_(BACKEND_)?URL$", name)
-    if match and not env.get(name):
-        env[name] = f"https://{'backend.' if match[2] else ''}{match[1].lower()}.teamofsilicons.com"
 target = Path("apps") / app / "production"
 target.mkdir(parents=True, exist_ok=True)
 for name in ("pod.yaml", "release.yaml"):

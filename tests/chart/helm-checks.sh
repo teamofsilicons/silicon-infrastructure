@@ -27,7 +27,10 @@ refused "no networks for the load balancer" "platform.loadBalancerCidrs is missi
 refused "a practice copy without the networks of the databases" "platform.dataCidrs is missing" --set practice=true
 refused "a practice copy without the addresses of S3" "platform.s3Cidrs is missing" -f /tmp/no-s3.yaml
 refused "a tag instead of a digest" "digest" --set image.digest=latest
-cp -r chart/backend /tmp/chart; : > /tmp/chart/files/rds-certificates.txt
+refused "another address in the settings" "comes from files/addresses.yaml" --set settings.SILICON_TING_URL=https://example.com
+cp -r chart/backend /tmp/chart; sed -i 's#https://ting\.#https://moved.#; s#moved.teamofsilicons#moved.example#' /tmp/chart/files/addresses.yaml
+helm template sample /tmp/chart -n sample -f apps/sample/production/values.yaml -f /tmp/platform.yaml > /out/sample-moved.yaml || failed=1
+: > /tmp/chart/files/rds-certificates.txt
 if helm template x /tmp/chart -f tests/chart/cases/smallest.yaml > /tmp/said 2>&1 || ! grep -q "missing or empty" /tmp/said; then echo "FAILED: the chart accepts an empty certificate file"; failed=1
 else echo "ok   refused: an empty certificate file"; fi
 exit "$failed"
