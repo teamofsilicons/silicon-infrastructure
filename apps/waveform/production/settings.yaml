@@ -1,3 +1,6 @@
 env: {}
 from_store: [WAVEFORM_APP_ID]
+# Today's limits differ from the ones in the code. They stay as they are during the move.
+from_store_unlisted:
+  [WAVEFORM_MAX_IN_FLIGHT, WAVEFORM_DEEPGRAM_MAX_CONCURRENCY, WAVEFORM_ELEVENLABS_MAX_CONCURRENCY, WAVEFORM_GEMINI_MAX_CONCURRENCY, WAVEFORM_OPENAI_MAX_CONCURRENCY]
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

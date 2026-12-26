@@ -3,6 +3,7 @@ env:
   REMIND_ENVIRONMENT: production
   REMIND_WORKER_OPERATIONAL_BIND_ADDR: 0.0.0.0:8080
 from_store: [REMIND_ENCRYPTION_CURRENT_VERSION, REMIND_APP_ID, REMIND_PROOF_ISSUERS]
+from_store_unlisted: [REMIND_WORKER_MAX_DELIVERY_CONCURRENCY]      # today's limit differs from the one in the code
 optional_secrets: [REMIND_POSTMARK_SERVER_TOKEN]      # without it no email goes out
 size: { memory: 64Mi }
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

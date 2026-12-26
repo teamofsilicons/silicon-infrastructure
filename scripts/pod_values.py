@@ -712,7 +712,7 @@ def build_values(pod, env, folder):
     p = Problems(file)
     raw = load(file)
     data = known(p, "", raw, ["env", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
-                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store", "move_data"])
+                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data"])
     practice = yes_no(p, "practice", data, "practice", False)
     store = f"/silicon/{'practice' if practice else env}/{app}"
     no_private(p, "", file.read_text(encoding="utf-8"))
@@ -731,6 +731,12 @@ def build_values(pod, env, folder):
             p.error("from_store", f"`{name}` is filled in by the infrastructure. Take it out")
         elif isinstance(raw_text.get("env"), dict) and name in raw_text["env"]:
             p.error("from_store", f"`{name}` also has a value under `env`. Only one of the two")
+    # The same for names that the program reads but pod.yaml doesn't mention. A list of its own, so that a typing mistake above is still noticed.
+    unlisted = names(p, "from_store_unlisted", data.get("from_store_unlisted"))
+    for name in unlisted:
+        if name in set(pod["env"]) | secret_names | from_buckets | FILLED_IN | set(ADDRESSES):
+            p.error("from_store_unlisted", f"`{name}` is known already. Take it out")
+    from_store += unlisted
 
     def values_for(where, text, expected):
         """The settings of one program: every expected name needs a value, and nothing else may be there."""
