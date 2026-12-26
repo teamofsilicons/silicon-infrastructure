@@ -6,7 +6,7 @@ commit: 4ac61aa0ce725f3e5c26cec6b02549468233454f
 host: backend.ring.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/ring
   digest: sha256:39a08e1c99115fd7c7a91e6662455c55c80f0ffa1c6ca05656683cf0944e2390
@@ -56,23 +56,6 @@ migrate:
   command:
   - /ring-server
   - migrate
-moveData:
-  commands:
-  - - /ring-move-data
-    - --from
-    - /old/ring.sqlite3
-    - --media-dir
-    - /old/media
-  settings:
-    TMPDIR: /old
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 256Mi
-    memory_limit: 1Gi
-    tmp: 16Mi
-  room: 2Gi
 workers:
 - name: livekit
   command:

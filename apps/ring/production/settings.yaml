@@ -5,8 +5,3 @@ env:
 from_store: [RING_S3_PREFIX, RING_ACCOUNTS_APP_ID, RING_ALLOWED_ORIGINS, RING_APNS_KEY_ID, RING_APNS_TEAM_ID, RING_APNS_BUNDLE_ID, RING_VAPID_PUBLIC_KEY, RING_VAPID_SUBJECT]
 optional_secrets: [RING_APNS_KEY_BASE64, RING_FCM_SERVICE_ACCOUNT_BASE64, RING_VAPID_PRIVATE_KEY]      # without them no phone rings
 own_valkey: true
-paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
-move_data:                 # `deploys/by_hand.py start` takes this part away too
-  commands: [[/ring-move-data, --from, /old/ring.sqlite3, --media-dir, /old/media]]     # media: the audio that never reached the bucket. The folder must be there, even empty
-  env: { TMPDIR: /old }                                                                 # it makes a private copy of the old database first
-  size: { memory: 256Mi, memory_limit: 1Gi }
