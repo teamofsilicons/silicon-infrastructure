@@ -6,6 +6,7 @@
 # FOLDER/DATABASE/old.language comes from the rehearsal (copy-postgres.sh take). It says how the old database sorts. Without a name: all of the list.
 #   LIST=FILE                  another list in the same form, for Briefcase
 #   ROOT=/silicon/production   the addresses are stored under ROOT/APP/NAME
+#   PRACTICE=yes               for a rehearsal, see empty-databases.sh
 set -euo pipefail; here="$(cd "$(dirname "$0")" && pwd)"; folder="${1:?folder with the results of the rehearsal}"; shift
 list="${LIST:-$here/databases.txt}"; lines=$(grep -vE '^[[:space:]]*(#|$)' "$list")
 [ $# -gt 0 ] || set -- $(awk '{print $1}' <<< "$lines")

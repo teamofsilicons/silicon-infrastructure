@@ -70,12 +70,13 @@ still() {
 
 put() {
   whole
-  local found missing me left version; version=$(major "$NEW_URL")
+  local found mark missing me left version; version=$(major "$NEW_URL")
   [ "$version" -ge "$(cat "$d/old.version")" ] || stop "the new database is Postgres $version, older than the old one ($(cat "$d/old.version"))."
   [ "$tool" -ge "$version" ] || stop "the new database is Postgres $version, but pg_restore here is $tool."
-  found=$(sql -d "$NEW_URL" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p','v','m','S') and $(ours n.nspname)
-    and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e')")
+  found=$(sql -d "$NEW_URL" -c "$THINGS")
   [ "$found" = 0 ] || stop "the new database is not empty ($found objects). Nothing was changed."
+  mark=$(sql -d "$NEW_URL" -c "select shobj_description(oid, 'pg_database') from pg_database where datname = current_database()")
+  [ "$(cat "$d/old.kind")" = practice ] || [ "$mark" != "$PRACTICE_MARK" ] || stop "the new database is still marked for practice. Empty it first: move/empty-databases.sh."
   language "$NEW_URL" > "$d/new.language"
   [ "$(head -1 "$d/old.language")" = "$(head -1 "$d/new.language")" ] || stop "old and new use a different $(head -1 "$d/old.language") / $(head -1 "$d/new.language"). Make the new one with move/new-database.sh."
   cmp -s "$d/old.language" "$d/new.language" || [ "${OTHER_SORTING:-}" = yes ] || stop "text is sorted differently. Old: $(sed -n '2s/sorting.//p' "$d/old.language"). New: $(sed -n '2s/sorting.//p' "$d/new.language"). Make the new one with move/new-database.sh, or say OTHER_SORTING=yes."
@@ -84,6 +85,8 @@ put() {
   missing=$(join -v1 "$d/users" <(sql -d "$NEW_URL" -c 'select rolname from pg_roles' | sort) | xargs); [ -z "$missing" ] || stop "these users must exist in the new database first: $missing"
   me=$(sql -d "$NEW_URL" -c 'select pg_get_userbyid(datdba) from pg_database where datname = current_database()')
   pg_restore -l "$d/dump" > "$d/list.all"; grep -v ' DEFAULT ACL ' "$d/list.all" > "$d/list" || true; grep ' DEFAULT ACL ' "$d/list.all" > "$d/list.later" || true
+  # A practice copy marks its database, so that nobody can take it for the real one, and empty-databases.sh may empty it.
+  [ "$(cat "$d/old.kind")" = real ] || PGOPTIONS='-c client_min_messages=error' psql -X -v ON_ERROR_STOP=1 -q -d "$NEW_URL" -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), '$PRACTICE_MARK'); end \$\$"
   restore() { pg_restore --no-owner $([ "${RIGHTS:-}" = keep ] || echo --no-privileges) --use-list="$d/list" --exit-on-error --single-transaction --dbname="$NEW_URL" "$@" "$d/dump"; }
   # First tables and rows, then the comparison, then indexes, triggers and row rules. In this order, because later not even the owner may see
   # all rows of a protected table.

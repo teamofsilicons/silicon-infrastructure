@@ -85,6 +85,11 @@ server_numbers() {
 connected() { sql -d "$1" -c "select count(*) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()
   and coalesce(backend_type, case when usesysid is null then 'its own' else 'client backend' end) = 'client backend'"; }
 
+# How many tables, views and counters are in a database. 0: it is empty.
+THINGS="select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p','v','m','S') and $(ours n.nspname)
+  and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e')"
+PRACTICE_MARK='only practice, may be emptied'   # see empty-databases.sh
+
 # Rows written since the server's numbers began. When this changes after the copy, somebody has written to the old database.
 writes() { sql -d "$1" -c "select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) from pg_stat_user_tables"; }
 
