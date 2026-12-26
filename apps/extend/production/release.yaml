@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/extend
-  digest: sha256:b9d3a90dff0648a83f1e68b25601937ebeec49e803d025dca6330fcfb60eea05
-commit: ba51110eb8f025fd9ae79084793c4611cfc30265
+  digest: sha256:332283e286f0feb40e0ef6c8687cd2b59cdb0acf16b147eaf4eb54bee422f7e1
+commit: 4b058eb85041fbad5833becc4133098106a205e9
 repo: teamofsilicons/silicon-extend
-released_at: '2026-12-26T15:04:56Z'
+released_at: '2026-12-26T17:21:13Z'
