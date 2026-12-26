@@ -6,7 +6,7 @@ commit: db0dec99a7d9b3212f013b06256a6b56c60dc591
 host: backend.write.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/write
   digest: sha256:43cbaefb3cf9519ff43d99d63dc011223b50c0b17b707371bfc8c73f8ba7edc7
@@ -43,21 +43,6 @@ migrate:
   command:
   - /write-api
   - migrate
-moveData:
-  commands:
-  - - /write-api
-    - move-data
-    - --from
-    - /old
-  settings: {}
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 192Mi
-    memory_limit: 1Gi
-    tmp: 16Mi
-  room: 2Gi
 workers:
 - name: converter
   command:
