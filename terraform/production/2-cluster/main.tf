@@ -63,6 +63,7 @@ locals {
       # Proves to Let's Encrypt that a name is ours, with TXT records in the one small zone below.
       cert-manager = [
         { Effect = "Allow", Action = ["route53:GetChange"], Resource = ["arn:${local.partition}:route53:::change/*"] },
+        { Effect = "Allow", Action = ["route53:ListHostedZonesByName"], Resource = ["*"] }, # only to find the zone by its name
         { Effect = "Allow", Action = ["route53:ListResourceRecordSets"], Resource = aws_route53_zone.certificates[*].arn },
         {
           Effect    = "Allow"
@@ -136,8 +137,8 @@ resource "aws_cloudwatch_log_group" "apps" {
   retention_in_days = var.log_days
 }
 
-# Off by default. A small public zone only for certificate proofs, 50 cents a month. At Namecheap somebody points this one
-# name to AWS once, and one CNAME per certificate at a name in it. After that, renewals need nobody.
+# A small public zone only for certificate proofs, 50 cents a month. At Namecheap somebody points this one name to AWS once,
+# and one CNAME per certificate at a name in it (dns_records_for_own_certificates). After that, renewals need nobody.
 resource "aws_route53_zone" "certificates" {
   count   = var.certificate_zone == null ? 0 : 1
   name    = var.certificate_zone

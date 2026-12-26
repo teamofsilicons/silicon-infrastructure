@@ -10,12 +10,12 @@ variable "repositories" {
   type = set(string)
 }
 
-variable "keep_unused_days" {
-  description = "An image that no server fetched for this long is removed"
+variable "keep" {
+  description = "How many images of each program stay. Older ones are removed. Never by age: an app that is rarely released must not lose its image"
   type        = number
   validation {
-    condition     = var.keep_unused_days >= 60
-    error_message = "At least 60. A server lives 21 days at most, so an image in use is fetched again long before that."
+    condition     = var.keep >= 10
+    error_message = "At least 10, so that there is always a way back."
   }
 }
 
@@ -41,15 +41,16 @@ resource "aws_ecr_lifecycle_policy" "this" {
   policy = jsonencode({
     rules = [
       {
+        # Parts of an image have no tag of their own. AWS never removes one while its image is there, so this only catches leftovers.
         rulePriority = 1
-        description  = "Leftovers without a name"
-        selection    = { tagStatus = "untagged", countType = "sinceImagePulled", countUnit = "days", countNumber = 60 }
+        description  = "Leftover parts of removed images"
+        selection    = { tagStatus = "untagged", countType = "imageCountMoreThan", countNumber = var.keep * 5 }
         action       = { type = "expire" }
       },
       {
         rulePriority = 2
-        description  = "Not fetched by any server for a long time"
-        selection    = { tagStatus = "any", countType = "sinceImagePulled", countUnit = "days", countNumber = var.keep_unused_days }
+        description  = "Keep the newest ${var.keep}"
+        selection    = { tagStatus = "tagged", tagPatternList = ["*"], countType = "imageCountMoreThan", countNumber = var.keep }
         action       = { type = "expire" }
       },
     ]

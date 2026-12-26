@@ -15,12 +15,25 @@ locals {
     certificate-zone    = var.certificate_zone == null ? "" : var.certificate_zone
     certificate-zone-id = join("", aws_route53_zone.certificates[*].zone_id)
     log-group           = aws_cloudwatch_log_group.apps.name
+    # For platform/ alone: its switches, all in one.
+    platform = jsonencode({
+      spot                 = var.spot
+      cpuLimits            = var.spot ? { normal = 4, spot = 8, calls = 4 } : { normal = 8, spot = 0, calls = 4 }
+      publicAddresses      = var.public_addresses
+      internalLoadBalancer = var.internal_load_balancer
+      certificates         = var.certificate_zone != null
+    })
   }
 }
 
 output "argocd_settings" {
   description = "What the chart and platform/ need to know"
   value       = local.argocd
+
+  precondition {
+    condition     = var.public_addresses || local.base.has_nat
+    error_message = "Servers without public addresses can't reach the internet: there is no NAT gateway in 1-base."
+  }
 }
 
 output "argocd_cluster_secret" {

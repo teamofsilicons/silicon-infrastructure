@@ -41,12 +41,13 @@ locals {
   account      = data.aws_caller_identity.current.account_id
   partition    = data.aws_partition.current.partition
   provider_arn = "arn:${local.partition}:iam::${local.account}:oidc-provider/${local.issuer}"
-  # Keys of our small GitHub Apps. A person stores them, Terraform only gives the right to read them.
-  #   release-app may only start workflows in the infrastructure repo, recorder-app may only write to that repo.
-  stored       = "arn:${local.partition}:ssm:${data.aws_region.current.region}:${local.account}:parameter/silicon/github"
-  release_app  = "${local.stored}/release-app"
-  recorder_app = "${local.stored}/recorder-app"
-  any_image    = "arn:${local.partition}:ecr:${data.aws_region.current.region}:${local.account}:repository/silicon/*"
+  # Keys for GitHub. A person stores them, Terraform only gives the right to read them.
+  #   release-app: a GitHub App that may only start workflows in the infrastructure repo
+  #   record-key:  an SSH key that may only write to that repo
+  stored      = "arn:${local.partition}:ssm:${data.aws_region.current.region}:${local.account}:parameter/silicon/github"
+  release_app = "${local.stored}/release-app"
+  record_key  = "${local.stored}/record-key"
+  any_image   = "arn:${local.partition}:ecr:${data.aws_region.current.region}:${local.account}:repository/silicon/*"
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -142,7 +143,7 @@ resource "aws_iam_role_policy" "record_release" {
     Version = "2012-10-17"
     Statement = [
       { Sid = "SeeImages", Effect = "Allow", Action = ["ecr:DescribeImages"], Resource = [local.any_image] },
-      { Sid = "WriteTheReleaseDown", Effect = "Allow", Action = ["ssm:GetParameter"], Resource = [local.recorder_app] },
+      { Sid = "WriteTheReleaseDown", Effect = "Allow", Action = ["ssm:GetParameter"], Resource = [local.record_key] },
     ]
   })
 }

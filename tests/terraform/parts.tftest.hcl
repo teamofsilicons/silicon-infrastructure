@@ -33,16 +33,16 @@ run "image_stores" {
     source = "../../terraform/modules/registry"
   }
   variables {
-    repositories     = ["silicon/calc", "silicon/calc-renderer"]
-    keep_unused_days = 180
+    repositories = ["silicon/calc", "silicon/calc-renderer"]
+    keep         = 20
   }
   assert {
     condition     = alltrue([for r in aws_ecr_repository.this : r.image_tag_mutability == "IMMUTABLE" && r.image_scanning_configuration[0].scan_on_push])
     error_message = "Tags can't change, and every image is scanned."
   }
   assert {
-    condition     = alltrue([for p in aws_ecr_lifecycle_policy.this : alltrue([for r in jsondecode(p.policy).rules : r.selection.countType == "sinceImagePulled" && r.selection.countNumber >= 60])])
-    error_message = "Clean up only by when an image was last fetched, never by count or age."
+    condition     = alltrue([for p in aws_ecr_lifecycle_policy.this : alltrue([for r in jsondecode(p.policy).rules : r.selection.countType == "imageCountMoreThan" && r.selection.countNumber >= 20])])
+    error_message = "Clean up only by count, never by age."
   }
 }
 
@@ -75,7 +75,7 @@ run "github_roles" {
     error_message = "Exactly one stored value, the key that starts a release."
   }
   assert {
-    condition     = [for s in jsondecode(aws_iam_role_policy.record_release[0].policy).Statement : "${join(",", s.Action)} ${join(",", s.Resource)}"] == ["ecr:DescribeImages arn:aws:ecr:ap-south-1:000000000000:repository/silicon/*", "ssm:GetParameter arn:aws:ssm:ap-south-1:000000000000:parameter/silicon/github/recorder-app"]
+    condition     = [for s in jsondecode(aws_iam_role_policy.record_release[0].policy).Statement : "${join(",", s.Action)} ${join(",", s.Resource)}"] == ["ecr:DescribeImages arn:aws:ecr:ap-south-1:000000000000:repository/silicon/*", "ssm:GetParameter arn:aws:ssm:ap-south-1:000000000000:parameter/silicon/github/record-key"]
     error_message = "The infrastructure repo may only look at images and read its own key."
   }
 }

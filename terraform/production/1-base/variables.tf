@@ -102,10 +102,10 @@ variable "delete_after_days" {
   default     = { extend = { uploads = 1 } }
 }
 
-variable "keep_unused_images_days" {
-  description = "An image that no server fetched for this long is removed. A running one is fetched again at least every 21 days"
+variable "keep_images" {
+  description = "How many images of each program stay. Never removed by age"
   type        = number
-  default     = 90
+  default     = 20
 }
 
 variable "wait_for_certificates" {

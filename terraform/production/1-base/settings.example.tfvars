@@ -5,6 +5,9 @@ account_id    = "000000000000"
 bucket_prefix = "example"
 budget_emails = ["alarms@example.com"]
 
+# An AWS account can trust GitHub only once. false: it does already. true: Terraform adds it.
+create_github_provider = false
+
 # One line per app. This shows which form a repo uses:  gh api repos/OWNER/REPO/actions/oidc/customization/sub
 github_subjects = {
   hook = "repo:example/silicon-hook:ref:refs/heads/main"

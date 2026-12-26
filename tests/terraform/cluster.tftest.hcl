@@ -14,6 +14,7 @@ override_data {
         domain             = "teamofsilicons.com"
         vpc_id             = "vpc-00000000000000000"
         network_cidr       = "10.30.0.0/16"
+        has_nat            = false
         server_subnet_ids  = ["subnet-00000000000000001", "subnet-00000000000000002"]
         data_subnet_ids    = ["subnet-00000000000000003", "subnet-00000000000000004"]
         door_cidrs         = ["10.30.0.0/26", "10.30.0.64/26"]
@@ -56,16 +57,16 @@ run "cluster" {
     error_message = "A practice copy gets the practice role and no other."
   }
   assert {
-    condition     = length(aws_eks_pod_identity_association.this) == 2 * 4 + 2
-    error_message = "Per app: itself, the watching job, and practice in two namespaces. Then two helper programs."
+    condition     = length(aws_eks_pod_identity_association.this) == 2 * 4 + 3
+    error_message = "Per app: itself, the watching job, and practice in two namespaces. Then three helper programs."
   }
   assert {
     condition     = !strcontains(aws_iam_role_policy.helper["external-secrets"].policy, "/silicon/github") && !strcontains(aws_iam_role_policy.helper["external-secrets"].policy, "parameter/silicon/*")
     error_message = "The cluster must not read the keys of our GitHub Apps."
   }
   assert {
-    condition     = length(aws_route53_zone.certificates) == 0 && length(output.dns_records_for_own_certificates) == 0
-    error_message = "The certificate helper is off by default."
+    condition     = [for r in output.dns_records_for_own_certificates : "${r.host} ${r.value}" if r.type == "CNAME"] == ["_acme-challenge.quic.stream quic-stream-teamofsilicons-com.certs.teamofsilicons.com"]
+    error_message = "One CNAME at Namecheap, once."
   }
   assert {
     condition     = yamldecode(output.argocd_cluster_secret).metadata.annotations["silicon/load-balancer-cidrs"] == "[\"10.30.0.0/26\",\"10.30.0.64/26\"]" && yamldecode(output.argocd_cluster_secret).metadata.labels["silicon/environment"] == "production"
@@ -81,23 +82,39 @@ run "cluster" {
   }
 }
 
-run "with_own_certificates" {
+run "everything_switched_the_other_way" {
   command   = apply
-  state_key = "certificates"
+  state_key = "other"
   module {
     source = "../../terraform/production/2-cluster"
   }
   variables {
-    certificate_zone = "certs.teamofsilicons.com"
+    certificate_zone       = null
+    spot                   = false
+    internal_load_balancer = true
+    load_balancer_ready    = true
+    database_two_zones     = true
   }
   assert {
-    condition     = [for r in output.dns_records_for_own_certificates : "${r.host} ${r.value}" if r.type == "CNAME"] == ["_acme-challenge.quic.stream quic-stream-teamofsilicons-com.certs.teamofsilicons.com"]
-    error_message = "One CNAME at Namecheap, once."
+    condition     = length(aws_route53_zone.certificates) == 0 && !contains(keys(aws_iam_role.helper), "cert-manager")
+    error_message = "No zone and no role without certificate_zone."
   }
   assert {
-    condition     = contains(keys(aws_iam_role.helper), "cert-manager")
-    error_message = "The certificate helper gets a role."
+    condition     = jsondecode(output.argocd_settings["platform"]).cpuLimits.normal == 8 && jsondecode(output.argocd_settings["platform"]).cpuLimits.spot == 0
+    error_message = "Without Spot, normal servers may take everything."
   }
+}
+
+run "servers_without_a_way_out_are_refused" {
+  command   = plan
+  state_key = "no-way-out"
+  module {
+    source = "../../terraform/production/2-cluster"
+  }
+  variables {
+    public_addresses = false
+  }
+  expect_failures = [output.argocd_settings]
 }
 
 run "whole_internet_is_refused" {

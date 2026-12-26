@@ -81,9 +81,29 @@ variable "log_days" {
 }
 
 variable "certificate_zone" {
-  description = "Only for programs that need the certificate in their own pod (Stream's QUIC): a small name of our own such as certs.example.com. Null: off"
+  description = "For Stream's direct entrance (UDP): its pod needs the certificate itself, and renews it with proofs in this small zone. Null: off"
   type        = string
-  default     = null
+  default     = "certs.teamofsilicons.com"
+}
+
+# The next three are for platform/, which makes the servers and load balancers. It gets them through Argo CD (outputs.tf).
+
+variable "spot" {
+  description = "true: next to one normal server we use spare servers of AWS, which cost less and can go away with two minutes' notice. false: only normal servers"
+  type        = bool
+  default     = true
+}
+
+variable "public_addresses" {
+  description = "Servers call out through their own public address. Nothing comes in that way. false needs a NAT gateway, about 36 dollars more a month"
+  type        = bool
+  default     = true
+}
+
+variable "internal_load_balancer" {
+  description = "Only for the practice before a move, about a dollar a day. See ../3-names"
+  type        = bool
+  default     = false
 }
 
 variable "load_balancer_ready" {

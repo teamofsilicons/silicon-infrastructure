@@ -47,6 +47,7 @@ output "for_cluster" {
     practice_roles    = { for app, a in module.practice : app => a.role_arn }
     watch_role        = aws_iam_role.watch.arn
     network_cidr      = var.network_cidr
+    has_nat           = false # without one, a server needs a public address of its own to call out
     # Only certificates that AWS has accepted. One that still waits for its DNS record would block the whole load balancer.
     ready_certificates = module.certificates.ready
     hosts             = { for app, n in local.apps : app => n.host }

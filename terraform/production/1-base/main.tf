@@ -58,9 +58,9 @@ module "network" {
 }
 
 module "registry" {
-  source           = "../../modules/registry"
-  repositories     = module.needs.repositories
-  keep_unused_days = var.keep_unused_images_days
+  source       = "../../modules/registry"
+  repositories = module.needs.repositories
+  keep         = var.keep_images
 }
 
 # ---- apps ----

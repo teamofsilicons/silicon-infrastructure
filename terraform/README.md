@@ -1,0 +1,101 @@
+# Terraform: everything we have on AWS
+
+Terraform reads these files and makes AWS look like them. One person runs it by hand, looks at the plan, and then says yes.
+Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A new app needs no change here.
+
+| Folder | What it makes | Costs |
+|---|---|---|
+| `state-bucket` | One bucket where Terraform keeps its notes (the "state") | cents |
+| `production/1-base` | Network, image stores, file buckets, one AWS role per app, GitHub's sign-in, certificates, budget alarm | cents |
+| `production/2-cluster` | Kubernetes, Postgres, roles of the helper programs, logs, alarms | every month |
+| `production/3-names` | Off. Names that only work inside our network, for the practice before a move | 50 cents a name |
+| `modules/` | The building blocks of the folders above | |
+
+The servers themselves and the load balancers are not here. The cluster makes them, after the settings in `platform/`.
+
+## How to run it
+
+You need Terraform 1.11 or newer and a sign-in to our AWS account. Private values go into files that Git ignores.
+
+1. **Once: the bucket for the state.** In `state-bucket`: copy `settings.example.tfvars` to `settings.auto.tfvars`, fill in a name nobody else has,
+   then `terraform init` and `terraform apply`. Copy `state.example.tfvars` to `state.tfvars` and put in the same name.
+2. **`production/1-base`**: copy `settings.example.tfvars` to `settings.auto.tfvars` and fill it in, then
+   ```
+   terraform init -backend-config=../../state.tfvars
+   terraform plan -out=plan      # read it: only "add" is expected the first time
+   terraform apply plan
+   ```
+3. **By hand at Namecheap:** `terraform output dns_records` lists one CNAME per address. AWS then gives us the certificates, usually within minutes.
+   Run `terraform apply` again, so that part 2 sees them. The records stay for ever, because each renewal needs them.
+4. **`production/2-cluster`**: the same three commands. The cluster and the database take 10 to 20 minutes.
+5. **By hand at Namecheap:** `terraform output dns_records_for_own_certificates`, for Stream's direct entrance.
+6. **By hand: say yes in the mail from AWS** that each address in `alarm_emails` gets. Without that, no alarm arrives.
+7. **By hand, about a day later:** in the Billing console under "Cost allocation tags", switch on `project`. Before that the budget counts nothing.
+8. **By hand: the secrets.** Each one is a SecureString in Parameter Store: `/silicon/production/<app>/<NAME>`, for practice `/silicon/practice/<app>/<NAME>`.
+   `move/new-database.sh` stores the database ones by itself. Terraform never makes, reads or sees a secret.
+9. **Argo CD** gets what it must know in one step: `terraform output -raw argocd_cluster_secret | kubectl apply -f -`.
+10. When the first app runs and the load balancer exists: set `load_balancer_ready = true` in `2-cluster`. That adds two alarms about errors.
+
+**A new app:** its `needs.yaml` and its line in `github_subjects`, then steps 2 and 3, then 4 and 9. **Before you say yes, look for "destroy" or "replace" in the plan.**
+Buckets, the cluster and the database refuse to be deleted by Terraform. An app whose `needs.yaml` disappears therefore stops the plan if it had files.
+
+## Good to know
+
+- **Settings that change the price** (all in `2-cluster/variables.tf`): `database_two_zones`, `database_class`, `spot`, `public_addresses`, `internal_load_balancer`.
+- **No NAT gateway.** Servers call out with their own public address. Nothing from the internet reaches them, except on servers for live calls, on
+  7882-7892/udp, 3478/udp and 7881/tcp.
+- **Files that are in S3 already** stay where they are: name the bucket in `existing_buckets`. It may be in another region, but only buckets in our own
+  region use the free way through the S3 gateway endpoint. Traffic to another region costs money.
+- **Images:** the newest 20 of each program stay. Nothing is removed by age.
+- **Rights over files** (`s3:...` in `needs.yaml`) only ever count for the app's own buckets. Any other right needs its exact target in `aws_resources`.
+- **The migrate job's secrets:** the app's AWS role is refused reading them, because server and job share that role.
+- **The budget** counts before credits. After credits everything costs 0 today, and the alarm would never ring.
+- **Staging later:** copy `production/` to `staging/`, change the names and the network (`10.31.0.0/16`). Nothing in production moves.
+
+## Certificates: one per address
+
+| Limit of AWS | Number | 22 apps now | 50 later |
+|---|---|---|---|
+| Names on one certificate | 10, up to 100 on request | 1 | 1 |
+| Certificates on one load balancer | 1 + 25, more on request | fits | ask for 50 before the 27th |
+| Rules on one load balancer | 100, more on request | 22 | 50 |
+| Target groups on one load balancer | 100, fixed | 22 | 50 |
+
+With one certificate for all, each new app would replace the certificate of all others, and a missing DNS record would hold up everybody.
+Sources: [certificates](https://docs.aws.amazon.com/acm/latest/userguide/acm-limits.html), [load balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html)
+
+## Why EKS Auto Mode
+
+| | Auto Mode (chosen) | Managed node groups with Karpenter |
+|---|---|---|
+| Servers, their updates, network, DNS, disks, load balancer program | AWS | We install and update each part |
+| Kubernetes updates | We start them, AWS replaces the servers | We start them, and then update every part ourselves |
+| ARM, `t4g`, Spot | Yes, from `t4g.medium` up (no nano, micro, small) | Every type |
+| Life of a server | 21 days at most, replaced about weekly | As long as we like, but then we must patch it |
+| Price in Mumbai | $3.93 a month for a `t4g.large`, $4.43 to $5.62 for `m6g` to `m8g`, about $13 for three | Nothing extra |
+| Sign in to a server | Not possible | Possible |
+| UDP load balancer | Yes, by its release notes. Not tried yet | Yes |
+
+We take Auto Mode: about $13 a month saves us the care of six programs. We still do ourselves: start one Kubernetes update a year, look after what is in `platform/`,
+the network and the apps. Sources: [Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/automode.html), [server types](https://docs.aws.amazon.com/eks/latest/userguide/automode-learn-instances.html),
+[release notes](https://docs.aws.amazon.com/eks/latest/userguide/auto-change.html), [node groups](https://docs.aws.amazon.com/eks/latest/userguide/managed-node-groups.html)
+
+**Live calls of up to 5 hours fit.** The pool gives a server 6 hours to end, only removes empty ones and has room for a second. AWS allows 21 days for
+life plus ending together; we use 14 days and 6 hours ([source](https://docs.aws.amazon.com/eks/latest/userguide/create-node-pool.html)).
+
+**AWS also runs Argo CD for you.** We don't use it: it takes $0.03 an hour plus $0.0015 per app and hour, needs AWS Identity Center for sign-ins, and stops every update
+after 120 seconds, while our database changes may take 15 minutes. It would remove one part and add another.
+([source](https://docs.aws.amazon.com/eks/latest/userguide/argocd-considerations.html))
+
+## Not checked on a real cluster yet
+
+1. **Landlock**, which locks in the converters of Calc, Write and Present. Bottlerocket, the system on the servers, has it switched on in its public source, but AWS
+   doesn't say which build Auto Mode uses. Test it first. If it is missing: run the converter in a pod of its own without secrets and internet.
+2. That the load balancer finds a certificate by the address alone. If not, the list is ready in the output `argocd_settings` (`certificates`).
+3. UDP through Auto Mode's own load balancer.
+4. That 60 programs fit on one server.
+
+## Checking changes
+
+`tests/remote.sh --out .test-output/terraform -- 'sh tests/terraform/run.sh'` checks format, every folder, and about 30 tests against a pretend AWS, also with our real app files.
+It needs no account. `LOCKS=1` in front writes the lock files again after a change of the provider's version.
