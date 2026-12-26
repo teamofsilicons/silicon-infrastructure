@@ -712,7 +712,7 @@ def build_values(pod, env, folder):
     p = Problems(file)
     raw = load(file)
     data = known(p, "", raw, ["env", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
-                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store"])
+                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store", "move_data"])
     practice = yes_no(p, "practice", data, "practice", False)
     store = f"/silicon/{'practice' if practice else env}/{app}"
     no_private(p, "", file.read_text(encoding="utf-8"))
@@ -852,13 +852,31 @@ def build_values(pod, env, folder):
         jobs.append({**job, "schedule": change.get("schedule", job["schedule"]), "suspend": yes_no(p, f"jobs.{job['name']}", change, "suspend", False),
                      "size": check_size(p, f"jobs.{job['name']}.size", change.get("size"), server["size"], True)})
 
+    # On the day the app moves: its own program for the old server's files. Only while it is paused.
+    move, wish = {}, data.get("move_data")
+    if wish is not None:
+        wish = known(p, "move_data", wish, ["commands", "env", "secrets", "before_migrate", "size", "room"], required=["commands"])
+        if data.get("paused") is not True:
+            p.error("move_data", "goes only together with `paused: true`")
+        text = raw_text["move_data"] if isinstance(raw_text.get("move_data"), dict) else {}
+        own, more = text.get("env") or {}, wish.get("secrets") or {}
+        if not isinstance(own, dict) or not all(SETTING.match(str(k)) and isinstance(v, str) for k, v in own.items()):
+            p.error("move_data.env", "must be `NAME: value` lines")
+        if not isinstance(more, dict) or not all(SETTING.match(str(k)) and v in pod["stored"] and v not in absent for k, v in more.items()):
+            p.error("move_data.secrets", "must be `NAME: SECRET` lines, with secrets of the server from pod.yaml")
+        if not MEMORY.match(str(wish.get("room", "5Gi"))):
+            p.error("move_data.room", "write it like 5Gi")
+        move = {"commands": [command(p, "move_data.commands", c) for c in items(p, "move_data.commands", wish.get("commands"))], "settings": own, "secrets": more,
+                "beforeMigrate": yes_no(p, "move_data", wish, "before_migrate", False), "size": check_size(p, "move_data.size", wish.get("size"), server["size"], True),
+                "room": str(wish.get("room", "5Gi"))}
+
     values = {
         "app": app, "environment": env, "group": pod["group"], "commit": release.get("commit"),
         "host": pod["host"] if env == "production" else STAGING_HOST.format(app=app),
         "alsoHosts": sorted(pod["also_hosts"]) if env == "production" else [],
         "practice": practice, "paused": yes_no(p, "paused", data, "paused", False), "image": image, "cpuRequest": str(data.get("cpu_request") or ""),
         "strictSpread": yes_no(p, "strict_spread", data, "strict_spread", False),
-        "server": server, "migrate": {"command": [] if back else pod["migrate"]}, "workers": workers, "jobs": jobs,
+        "server": server, "migrate": {"command": [] if back else pod["migrate"]}, **({"moveData": move} if move else {}), "workers": workers, "jobs": jobs,
         "settings": dict(sorted(settings.items())), "buckets": [{"name": b["name"], "env": b["env"]} for b in pod["buckets"] if b["env"]],
         "secrets": {"path": store, "version": str(data.get("secrets_version", 1)),
                     "shared": [n for n in pod["stored"] if n not in absent] + sorted(from_store),

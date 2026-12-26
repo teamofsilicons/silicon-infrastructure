@@ -28,6 +28,7 @@ python3 -m unittest discover -s scripts/tests                           # its ow
 |---|---|
 | `env` | A value for every name in the `env` part of `pod.yaml`, except names under `optional`, bucket names and what the infrastructure fills in |
 | `workers.<name>.env` | The same for a worker's own `env` |
+| `move_data` | Only with `paused`, on the day the app moves: its own program for the old server's files. `commands` (one after the other, the files are in `/old`), and if needed `env`, `secrets` (new name: secret), `size`, `room` (5Gi) and `before_migrate: true`. How: [move/README.md](../move/README.md) |
 | `from_store` | Names from the `env` part of `pod.yaml` whose value comes from the Parameter Store like a secret: because it is private (this repo is public), or because it must be exactly today's |
 | `optional_secrets` | Optional secrets that have a value in the Parameter Store. The others are left out |
 | `scale`, `size`, `workers.<name>.scale` and `.size`, `jobs.<name>.schedule`, `.size` and `.suspend` | Replace what `pod.yaml` says |

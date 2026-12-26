@@ -63,6 +63,9 @@ for case, objects in cases.items():
         wait = box.get("lifecycle", {}).get("preStop", {}).get("sleep", {}).get("seconds", 0)
         rule(case, f"{name}: enough time to stop", spec["terminationGracePeriodSeconds"] >= wait + 10)
         rule(case, f"{name}: has Amazon's certificates", {"name": "rds", "mountPath": "/certificates", "readOnly": True} in box["volumeMounts"])
+        for spread in spec.get("topologySpreadConstraints", []):
+            rule(case, f"{name}: is spread among its own copies", spread["labelSelector"]["matchLabels"].items() <= template["metadata"]["labels"].items()
+                 and spread["labelSelector"]["matchLabels"]["app.kubernetes.io/component"])
         if item["kind"] == "Deployment" and case == "paused":
             rule(case, f"{name}: 0 copies", item["spec"]["replicas"] == 0)
         elif item["kind"] == "Deployment":
@@ -164,7 +167,15 @@ rule("sample-back", "no migrate job, the rest identical", [str(o) for o in cases
 
 # Paused: migrate runs, everything else is there with 0 copies.
 kinds = [o["kind"] for o in cases["paused"]]
-rule("paused", "migrate, but no autoscaler and no timed jobs", kinds.count("Job") == 1 and kinds.count("Deployment") == 2 and not {"HorizontalPodAutoscaler", "PodDisruptionBudget", "CronJob"} & set(kinds))
+rule("paused", "migrate and move-data, but no autoscaler and no timed jobs", kinds.count("Job") == 2 and kinds.count("Deployment") == 2 and not {"HorizontalPodAutoscaler", "PodDisruptionBudget", "CronJob"} & set(kinds))
+job = next(o for o in cases["paused"] if o["metadata"]["name"] == "waiting-move-data")
+spec, first = job["spec"]["template"]["spec"], next(o for o in cases["paused"] if o["metadata"]["name"] == "waiting-migrate")
+parts = spec["initContainers"][1:] + spec["containers"]
+rule("paused", "move-data: after migrate, all commands in their order, once", (wave(first), wave(job), job["spec"]["backoffLimit"]) == ("-2", "-1", 0)
+     and [p["command"][-1] for p in parts] == ["/old/a.db", "/old"])
+rule("paused", "move-data: every part has the old files, its settings and secrets", all({"name": "old", "mountPath": "/old"} in p["volumeMounts"]
+     and {"OLD_FILE", "OLD_URL", "DATABASE_URL"} <= {e["name"] for e in p["env"]} and p["resources"]["limits"]["memory"] == "1Gi" for p in parts))
+rule("paused", "move-data: the part that waits for the files knows no secret", "env" not in spec["initContainers"][0] and "envFrom" not in spec["initContainers"][0])
 rule("paused", "the load balancer part stays", "Ingress" in kinds and "Service" in kinds)
 
 # Older names lead to the same server, but not in a practice copy.

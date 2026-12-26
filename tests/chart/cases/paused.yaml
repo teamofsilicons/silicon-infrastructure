@@ -15,3 +15,8 @@ jobs:
   - { name: letters, command: ["/server", "letters"], schedule: "0 8 * * *", max_minutes: 4, size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi } }
 secrets: { path: /silicon/production/waiting, shared: [DATABASE_URL] }
 privateAccess: { postgres: true }
+moveData:
+  commands: [[/server, move-data, --from, /old/a.db], [/server, move-data, --files, /old]]
+  settings: { OLD_FILE: /old/a.db }
+  secrets: { OLD_URL: DATABASE_URL }
+  size: { memory_limit: 1Gi }

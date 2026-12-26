@@ -46,8 +46,8 @@ put() { # image, repository: pushes it, and notes `repository digest version`
 for version in one two ready crash errors migrate; do
   printf 'FROM %s\nLABEL trial=%s\nENV SAMPLE_VERSION=%s SAMPLE_BREAK=%s\n' "$id-server" "$id" "$version" "$version" | docker build -q -t "$id-$version" - > /dev/null
 done
-for app in good never crash errors migrate alone; do
-  case $app in good) other=two;; never|alone) other=ready;; *) other=$app;; esac
+for app in good never crash errors migrate alone moves; do
+  case $app in good|moves) other=two;; never|alone) other=ready;; *) other=$app;; esac
   put "$id-one" "silicon/$app" one; put "$id-$other" "silicon/$app" "$other"; put "$id-renderer" "silicon/$app-renderer" renderer
 done
 say "images are ready"
@@ -57,4 +57,5 @@ k -n trial wait --for=condition=Ready pod --all --timeout=180s > /dev/null
 say "cluster is ready"
 wait $open && say "ok      network-check.sh notices a cluster that ignores network rules" || { cat "$out/open.txt"; say "FAILED  network-check.sh"; exit 1; }
 docker rm -f -v "$id-open" > /dev/null
+k -n trial exec github -- apk add -q --no-cache openssl git git-daemon py3-yaml
 k -n trial exec -i github -- python3 /repo/tests/argocd/trial.py 2>&1 | tee "$out/trial.txt"

@@ -301,6 +301,17 @@ class Render(Base):
         (self.root / "apps/hook/production/values.yaml").unlink()
         self.refused("must be true or false", settings=SETTINGS + "paused: soon\n")
 
+    def test_move_data(self):
+        text = "paused: true\nmove_data:\n  commands: [[/server, move-data, --from, /old]]\n  env: { OLD_FILE: /old/a, NUMBER: 010 }\n  secrets: { OLD_URL: DATABASE_URL }\n  size: { memory_limit: 1Gi }\n"
+        move = self.values(settings=SETTINGS + text)["moveData"]
+        self.assertEqual(move, {"commands": [["/server", "move-data", "--from", "/old"]], "settings": {"OLD_FILE": "/old/a", "NUMBER": "010"}, "secrets": {"OLD_URL": "DATABASE_URL"},
+                                "beforeMigrate": False, "size": {"cpu": "100m", "memory": "128Mi", "memory_limit": "1Gi", "tmp": "64Mi"}, "room": "5Gi"})
+        self.assertNotIn("moveData", self.values())
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("only together with `paused: true`", settings=SETTINGS + text.replace("paused: true\n", ""))
+        self.refused("with secrets of the server", settings=SETTINGS + text.replace("OLD_URL: DATABASE_URL", "OLD_URL: OTHER"))
+        self.refused("`commands` is missing", settings=SETTINGS + "paused: true\nmove_data: { room: 1Gi }\n")
+
     def test_also_hosts(self):
         pod = POD + "also_hosts: [old.hook.teamofsilicons.com, api.hook.teamofsilicons.com]\n"
         both = ["api.hook.teamofsilicons.com", "old.hook.teamofsilicons.com"]

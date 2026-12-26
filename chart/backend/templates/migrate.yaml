@@ -12,7 +12,7 @@ kind: Job
 metadata:
   name: {{ .Values.app }}-migrate
   labels: {{- include "backend.labels" (list $ "migrate") | nindent 4 }}
-  annotations: {{- include "backend.order" (list $ "-2" "job") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ (ternary "-1" "-2" (and .Values.paused .Values.moveData.beforeMigrate)) "job") | nindent 4 }}
 spec:
   backoffLimit: {{ .Values.migrate.retries }}
   activeDeadlineSeconds: {{ mul .Values.migrate.maxMinutes 60 }}

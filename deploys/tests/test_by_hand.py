@@ -40,23 +40,26 @@ class ByHand(unittest.TestCase):
         self.refused("has a release already", self.first)
 
     def test_start_and_pause(self):
-        self.refused("was never released", by_hand.switch, self.world, ["present"], False)
-        self.settings("env: {}\npaused: true   # until its data has arrived\nscale: { min: 1 }\n")
+        self.refused("was never released", by_hand.switch, self.world, ["present"], "start")
+        self.settings("env: {}\npaused: true   # until its data has arrived\nmove_data:\n  commands: [[/x]]\n  room: 1Gi\nscale: { min: 1 }\n")
         self.first()
-        self.assertEqual(by_hand.switch(self.world, ["present"], on=False), ["present"])
+        self.assertEqual(by_hand.switch(self.world, ["present"], "start"), ["present"])
         self.assertEqual(self.pushed("settings.yaml"), "env: {}\nscale: { min: 1 }\n")
         self.assertNotIn("paused", self.pushed("values.yaml"))
-        self.assertEqual(by_hand.switch(self.world, ["present"], on=False), [])
-        self.assertEqual(by_hand.switch(self.world, ["present"], on=True), ["present"])
+        self.assertEqual(by_hand.switch(self.world, ["present"], "start"), [])
+        self.assertEqual(by_hand.switch(self.world, ["present"], "pause"), ["present"])
         self.assertEqual(self.pushed("settings.yaml"), "env: {}\nscale: { min: 1 }\npaused: true\n")
         self.assertIn("paused: true", self.pushed("values.yaml"))
         self.assertIn(NEW, self.pushed("release.yaml"))
+        for number in (2, 3):
+            self.assertEqual(by_hand.switch(self.world, ["present"], "again"), ["present"])
+            self.assertEqual(self.pushed("settings.yaml"), f"env: {{}}\nscale: {{ min: 1 }}\npaused: true\nsecrets_version: {number}\n")
 
     def test_a_push_in_between_is_not_lost(self):
         self.settings("env: {}\npaused: true\n")
         self.ask(GOOD)
         self.world.before_push = lambda: self.settings("env: { A: b }\npaused: true\n")
-        self.assertEqual(by_hand.switch(self.world, ["present"], on=False), ["present"])
+        self.assertEqual(by_hand.switch(self.world, ["present"], "start"), ["present"])
         self.assertEqual(self.pushed("settings.yaml"), "env: { A: b }\n")
 
 

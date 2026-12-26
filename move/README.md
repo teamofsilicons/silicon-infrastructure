@@ -11,6 +11,7 @@ two addresses, so it can run anywhere that reaches both. Best: a small pod or se
 | `copy-postgres.sh` | Copies one database and proves it. Both halves at once, or `take` (old side) and `put` (new side) apart |
 | `new-database.sh` | Makes the empty database and its users, and stores their addresses in Parameter Store without showing them |
 | `all.sh` | The real thing: checks that every app has stopped, then copies all databases from the same pause |
+| `send-files.sh` | Gives an old server's files to the app's own `move-data` in the cluster, and waits for its result |
 | `compare-postgres.sh` | Compares two databases once more |
 
 ## What is proven
@@ -35,6 +36,19 @@ The copy shows one frozen moment, so it can be compared although people keep wor
 3. Only when it says "All ... databases are copied and proven": run each app's `migrate`, then its rights file if it has one.
 4. If rights were left out: `move/copy-postgres.sh rights FOLDER` shows whether every user has its old rights again.
 5. Just before the addresses change: `move/copy-postgres.sh still FOLDER` for each. It notices an old program that came back by itself.
+
+## Old files and SQLite: the app's own `move-data`
+It runs in the cluster, with the app's own image, secrets and rights, while the app is paused. `apps/<app>/production/settings.yaml` says how:
+```yaml
+paused: true
+move_data:
+  commands: [[/server, move-data, --from, /old]]
+```
+1. `deploys/by_hand.py first APP` records the release. The cluster runs `migrate`; then a pod waits for the files. (Connect: `before_migrate: true`, the other way round.)
+2. `COPYFILE_DISABLE=1 tar -C FOLDER -cf - . | move/send-files.sh APP`. The files go straight into that pod, are checked with a SHA-256, and are gone with the pod.
+3. "ITS DATA IS IN PLACE": `deploys/by_hand.py start APP`. "FAILED": read what it says, put it right, `deploys/by_hand.py again APP`, and send the files again.
+
+Until step 3 no server, worker or timed job of the app runs.
 
 ## Users
 - **The old user must see all rows.** On an app's own server that is `postgres`. On RDS it is the main user, if no table has row rules; else a user that may skip

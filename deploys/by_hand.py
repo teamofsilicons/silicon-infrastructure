@@ -2,7 +2,8 @@
 """For the day we move, and for emergencies: a person starts, stops and records backends from their own computer.
 
   deploys/by_hand.py first hook ting    records the newest commit of `main` as the first release. The app must be paused, so only `migrate` runs
-  deploys/by_hand.py start hook         takes `paused` away: the cluster starts the app
+  deploys/by_hand.py start hook         takes `paused` and `move_data` away: the cluster starts the app
+  deploys/by_hand.py again hook         the same once more, with the secrets as they are stored now. Also after a failed migrate or move-data
   deploys/by_hand.py pause hook ting    the way back: every program of these apps stops. The database and the files stay
 
 Each command changes only files of this repo, in one commit on `main`. The cluster follows within about two minutes.
@@ -22,6 +23,19 @@ import record_release as rr
 
 ORIGIN = "https://github.com/teamofsilicons/silicon-infrastructure.git"
 PAUSED = re.compile(r"^paused:.*\n?", re.M)
+MOVE = re.compile(r"^move_data:.*\n?(?:[ \t]+.*\n?)*", re.M)
+SECRETS = re.compile(r"^secrets_version:.*\n?", re.M)
+WORDS = {"start": "start", "pause": "pause", "again": "once more"}
+
+
+def changed_text(action, text):
+    """The new settings.yaml, or the same one if there is nothing to do."""
+    now = yaml.safe_load(text) or {}
+    if action == "again":
+        return SECRETS.sub("", text).rstrip("\n") + f"\nsecrets_version: {int(now.get('secrets_version', 1)) + 1}\n"
+    if (now.get("paused") is True) == (action == "pause"):
+        return text
+    return PAUSED.sub("", text).rstrip("\n") + "\npaused: true\n" if action == "pause" else MOVE.sub("", PAUSED.sub("", text))
 
 
 def paused(folder):
@@ -44,8 +58,8 @@ def first(world, known, app, stored):
     return release
 
 
-def switch(world, apps, on, tries=6):
-    """Sets or takes away `paused` for all these apps in one commit. Returns the apps that really changed."""
+def switch(world, apps, action, tries=6):
+    """Changes the settings.yaml of all these apps in one commit. Returns the apps that really changed."""
     for _ in range(tries):
         world.git("fetch", "--quiet", "origin", rr.BRANCH)
         world.git("reset", "--quiet", "--hard", f"origin/{rr.BRANCH}")
@@ -54,23 +68,23 @@ def switch(world, apps, on, tries=6):
             folder = world.root / rr.folder_of(app)
             if not rr.current(world, app):
                 raise rr.Refused(f"{app} was never released")
-            if paused(folder) == on:
+            text = (folder / "settings.yaml").read_text(encoding="utf-8")
+            if changed_text(action, text) == text:
                 continue
-            text = PAUSED.sub("", (folder / "settings.yaml").read_text(encoding="utf-8"))
-            (folder / "settings.yaml").write_text(text.rstrip("\n") + "\n" + ("paused: true\n" if on else ""), encoding="utf-8")
+            (folder / "settings.yaml").write_text(changed_text(action, text), encoding="utf-8")
             world.render(app)
             world.git("add", "--", *(f"{rr.folder_of(app)}/{name}" for name in ("settings.yaml", "values.yaml")))
             changed.append(app)
         if not changed:
             return []
-        world.git("commit", "--quiet", "-m", f"{', '.join(changed)} {rr.ENVIRONMENT}: {'pause' if on else 'start'}")
+        world.git("commit", "--quiet", "-m", f"{', '.join(changed)} {rr.ENVIRONMENT}: {WORDS[action]}")
         if world.git("push", "--quiet", "origin", f"HEAD:{rr.BRANCH}", check=False) is not None:
             return changed
     raise rr.Refused("the change could not be pushed")
 
 
 def main(arguments):
-    if len(arguments) < 2 or arguments[0] not in ("first", "start", "pause"):
+    if len(arguments) < 2 or arguments[0] not in ("first", *WORDS):
         print(__doc__, file=sys.stderr)
         return 2
     action, apps = arguments[0], list(dict.fromkeys(arguments[1:]))
@@ -90,7 +104,7 @@ def main(arguments):
                     release = first(world, known, app, images.stored)
                     print(f"{app}: recorded {release['commit'][:12]}. Only its migrate runs", flush=True)
             else:
-                changed = switch(world, apps, on=action == "pause")
+                changed = switch(world, apps, action)
                 print(f"{action}: {', '.join(changed) or 'nothing to do, it was so already'}")
         except (rr.Refused, images.Stop, subprocess.SubprocessError) as problem:
             print(f"Stopped: {problem}", file=sys.stderr)

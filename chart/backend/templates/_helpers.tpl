@@ -126,7 +126,7 @@ Two or more copies: never two on one server if another one is free, and spread o
 One copy: better not on a Spot server, which AWS may take away.
 */}}
 {{- define "backend.placement" -}}
-{{- $ := .root -}}
+{{- $ := .root -}}{{- $component := .component -}}
 {{- $many := ge (int .scale.min) 2 -}}
 {{- if .callsServer }}
 nodeSelector: { silicon/group: calls }
@@ -153,7 +153,7 @@ topologySpreadConstraints:
     nodeTaintsPolicy: Honor          # a server that is being emptied doesn't count
     matchLabelKeys: [pod-template-hash]   # count only copies of the same version
     labelSelector:
-      matchLabels: {{- include "backend.selector" (list $ $.component) | nindent 8 }}
+      matchLabels: {{- include "backend.selector" (list $ $component) | nindent 8 }}
 {{- end }}
 {{- end }}
 
@@ -352,6 +352,7 @@ spec:
 replicas: 0                        # paused
 {{- else }}
 # No `replicas` here: the HorizontalPodAutoscaler owns that number. With it, every sync by Argo CD would undo the scaling.
+# Argo CD has no exception (ignoreDifferences) for it either: with one, a paused app would keep its 0 copies for ever.
 {{- end }}
 revisionHistoryLimit: 3
 minReadySeconds: 5

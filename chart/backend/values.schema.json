@@ -107,6 +107,18 @@
         "retries": {"type": "integer", "minimum": 0, "maximum": 5}
       }
     },
+    "moveData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commands": {"type": "array", "items": {"$ref": "#/definitions/command"}},
+        "settings": {"type": "object", "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$"}, "additionalProperties": {"type": "string"}},
+        "secrets": {"$ref": "#/definitions/secretMap"},
+        "beforeMigrate": {"type": "boolean"},
+        "size": {"type": "object"},
+        "room": {"type": "string"}
+      }
+    },
     "workers": {
       "type": "array",
       "items": {

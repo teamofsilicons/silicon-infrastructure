@@ -2,6 +2,7 @@
 //!
 //!   server serve      the web server
 //!   server migrate    changes the database, once before an update
+//!   server move-data FILE   takes over the old server's visits, one time in each line
 //!   server worker     a second program that runs all the time
 //!   server render     a worker that the server calls (stands for a converter)
 //!   server cleanup    a timed job
@@ -228,6 +229,17 @@ async fn migrate() -> Result<(), Failure> {
     Ok(())
 }
 
+async fn move_data(file: &str) -> Result<(), Failure> {
+    let lines: Vec<String> = std::fs::read_to_string(file)?.lines().map(String::from).collect();
+    let mut change = database("DATABASE_URL").begin().await?;
+    for line in &lines {
+        sqlx::query("INSERT INTO visits (at) VALUES ($1::timestamptz)").bind(line).execute(&mut *change).await?;
+    }
+    change.commit().await?;
+    log(&format!("moved {} visits", lines.len()));
+    Ok(())
+}
+
 async fn cleanup() -> Result<(), Failure> {
     let gone = sqlx::query("DELETE FROM beats WHERE at < now() - interval '1 day'")
         .execute(&database("DATABASE_URL"))
@@ -323,12 +335,13 @@ async fn main() {
         }
         Some("migrate") => migrate().await,
         Some("cleanup") => cleanup().await,
+        Some("move-data") if words.len() == 2 => move_data(&words[1]).await,
         Some("connect") if words.len() == 2 && words[1].starts_with("https://") => {
             try_request(&words[1])
         }
         Some("connect") if words.len() == 2 => try_connection(&words[1]).await,
         _ => Err(
-            "use: server serve | migrate | worker | render | cleanup | connect HOST:PORT".into(),
+            "use: server serve | migrate | move-data FILE | worker | render | cleanup | connect HOST:PORT".into(),
         ),
     };
     if let Err(problem) = result {

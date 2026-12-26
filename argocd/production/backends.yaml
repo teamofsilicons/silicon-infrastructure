@@ -71,13 +71,8 @@ spec:
           - CreateNamespace=true
           - PruneLast=true
           - ServerSideApply=true
-          - RespectIgnoreDifferences=true
         managedNamespaceMetadata:
           labels:
             pod-security.kubernetes.io/enforce: restricted # Kubernetes itself refuses programs that want more rights
         retry:
           limit: 0 # migrate tries again by itself. More tries here would only run it again and delay the way back
-      ignoreDifferences:
-        - group: apps
-          kind: Deployment
-          jsonPointers: [/spec/replicas] # the HorizontalPodAutoscaler owns the number of copies

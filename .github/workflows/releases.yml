@@ -1,0 +1,28 @@
+# Releases and a whole move, in a small cluster on GitHub with a real Argo CD (tests/argocd/run.sh). Only GitHub and AWS are stand-ins.
+# No secrets and no way to AWS.
+name: Release test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["argocd/**", "chart/**", "deploys/*.py", "move/send-files.sh", "sample-app/**", "scripts/pod_values.py", "tests/argocd/**", ".github/workflows/releases.yml"]
+
+permissions: {}
+
+concurrency:
+  group: releases-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  releases:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Releases and a move
+        run: tests/argocd/run.sh

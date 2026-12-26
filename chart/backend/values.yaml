@@ -52,6 +52,14 @@ migrate:
   maxMinutes: 15
   retries: 2
 
+moveData:                  # only with paused: the app's own program for the old server's files, see move/README.md
+  commands: []             # one after the other, for example [[/server, move-data, --from, /old]]
+  settings: {}             # more settings, only for these commands
+  secrets: {}              # more names for stored secrets, only for these commands
+  beforeMigrate: false     # true: this program makes the tables itself
+  size: {}                 # only what differs from the server's size
+  room: 5Gi                # for the old files
+
 workers: []                # name, command, size, scale, health (true, false, or port: is the first inner port open?), reachable, innerPorts, internet, update, stopSeconds, settings (its own), secrets, ports, callsServer, image (only if it has its own)
 paths: []                  # path, worker, port: this path of the app's address goes to that worker
 jobs: []                   # name, command, schedule, max_minutes, size, suspend

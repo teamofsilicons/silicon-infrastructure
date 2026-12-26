@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs inside the trial cluster (run.sh starts it). It is a stand-in for GitHub: git over HTTP, commit statuses, starting a
 workflow. And it makes the releases with the same commands as .github/workflows/deploy.yml. Everything else is real: Argo CD,
-the chart, the sample app, release.py, record_release.py, setup.sh. Six apps, side by side, one for each way a release can go."""
+the chart, the sample app, release.py, record_release.py, setup.sh. Seven apps, side by side: one for each way a release can go, and one that moves from an old server."""
 import base64
 import contextlib
 import datetime
@@ -22,9 +22,10 @@ from pathlib import Path
 HOST, REPO = "github.trial.svc", "teamofsilicons/silicon-infrastructure"
 WORK = Path("/tmp/work")
 SERVER, COPY, KEY, TOOLS = WORK / f"git/{REPO}.git", WORK / "copy", WORK / "key.pem", WORK / "bin"
-APPS = ("good", "never", "crash", "errors", "migrate", "alone")
+APPS = ("good", "never", "crash", "errors", "migrate", "alone", "moves")
 BEGAN, LOCK = time.time(), threading.Lock()
 failures, finished = [], []
+MOVES = "paused: true\nmove_data:\n  commands: [[/server, move-data, /old/first.txt], [/server, move-data, /old/more/second.txt]]\n"
 
 
 def say(app, text):
@@ -240,7 +241,7 @@ else:
     run("git", "config", "--global", "safe.directory", "*")
     # A copy of this repo with the stand-in's address and shorter times. Everything else stays as it is.
     COPY.mkdir()
-    for name in ("argocd", "chart", "deploys", "platform", "scripts"):
+    for name in ("argocd", "chart", "deploys", "move", "platform", "scripts"):
         shutil.copytree(f"/repo/{name}", COPY / name)
     (COPY / "argocd/production/platform.yaml").unlink(missing_ok=True)     # AWS's parts, not in this test
     for file in (COPY / "argocd").rglob("*.yaml"):
@@ -253,7 +254,8 @@ else:
     for app in APPS:
         folder = COPY / f"apps/{app}/production"
         folder.mkdir(parents=True)
-        (folder / "settings.yaml").write_text("env: { SAMPLE_GREETING: Hello }\n" + ("" if app == "alone" else "scale: { min: 2 }\n"))
+        (folder / "settings.yaml").write_text("env: { SAMPLE_GREETING: Hello }\n" + ("" if app in ("alone", "moves") else "scale: { min: 2 }\n")
+                                              + (MOVES if app == "moves" else ""))
         (WORK / f"{app}.yaml").write_text(pod_yaml(app))
         run(sys.executable, COPY / "scripts/pod_values.py", "needs", "--app", app, "--from", WORK / f"{app}.yaml")
     run("git", "init", "-q", "-b", "main", COPY)
@@ -450,6 +452,65 @@ def alone():
     check("alone", len({v.rsplit("-", 1)[0] for v in versions}) == 1, "no visitor ever saw the broken version")
 
 
+def moves():
+    """The day an app moves, step by step as in FINAL-DEPLOYMENT.md, with by_hand.py and send-files.sh. Then the way back, and starting again."""
+    sys.path.insert(0, str(COPY / "deploys"))
+    import by_hand  # pylint: disable=import-outside-toplevel
+    run("git", "clone", "-q", SERVER, WORK / "by-hand")
+    world = by_hand.rr.World(WORK / "by-hand", None)
+
+    def rows(question):
+        return k("-n", "trial", "exec", "postgres", "--", "psql", "-U", "postgres", "-qAt", "-d", "moves", "-c", question).strip()
+
+    def servers():
+        return [p for p in get("-n", "moves", "pod", "-l", "app.kubernetes.io/component in (server,worker,renderer)")["items"] if not p["metadata"].get("deletionTimestamp")]
+
+    def becomes(what, test, limit=240):
+        begun = time.time()
+        while not test():
+            if time.time() - begun > limit:
+                raise RuntimeError(f"not within {limit} s: {what}")
+            time.sleep(2)
+        check("moves", True, f"{what} after {time.time() - begun:.0f} s")
+
+    def up():
+        found = servers()
+        return {p["metadata"]["labels"]["app.kubernetes.io/component"] for p in found} == {"server", "worker", "renderer"} and all(
+            c["type"] != "Ready" or c["status"] == "True" for p in found for c in p["status"]["conditions"])
+
+    def press(action):
+        with LOCK:
+            check("moves", by_hand.switch(world, ["moves"], action) == ["moves"], f"by_hand.py {action}")
+
+    release("moves", 1)
+
+    def send(files):
+        folder = WORK / f"old-{len(files)}"
+        for name, text in files.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_text(text)
+        done = run("bash", "-c", f"tar -C {folder} -cf - . | bash {COPY}/move/send-files.sh moves", fine=False, limit=600)
+        return done.returncode, done.stdout + done.stderr
+
+    code, text = send({"first.txt": "2020-01-01 10:00:00+00\nno time at all\n"})
+    check("moves", code != 0 and "FAILED" in text, "damaged old files: move-data says no")
+    check("moves", rows("select count(*) from migrations") == "1" and rows("select count(*) from visits") == "0", "migrate has run, and no half of the old data stayed")
+    check("moves", not servers(), "nothing else of the app runs")
+    press("again")
+    code, text = send({"first.txt": "2020-01-01 10:00:00+00\n2020-01-02 10:00:00+00\n", "more/second.txt": "2020-01-03 10:00:00+00\n"})
+    check("moves", code == 0 and "ITS DATA IS IN PLACE" in text, f"the old files are in the new database {'' if code == 0 else text[-600:]}")
+    check("moves", rows("select count(*) from visits where at < '2021-01-01'") == "3" and not servers(), "all 3 old visits are there, and the app is still off")
+    press("start")
+    becomes("server and workers run", up)
+    check("moves", rows("select count(*) from visits where at < '2021-01-01'") == "3", "move-data did not run again")
+    press("pause")
+    becomes("the way back: nothing of the app runs", lambda: not servers())
+    time.sleep(20)
+    check("moves", not servers(), "and it stays off")
+    press("start")
+    becomes("started again", up)
+
+
 def one(scenario):
     try:
         scenario()
@@ -461,7 +522,7 @@ def one(scenario):
 def main():
     prepare()
     install()
-    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone)]
+    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone, moves)]
     for thread in threads:
         thread.start()
     for thread in threads:

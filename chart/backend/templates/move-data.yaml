@@ -1,0 +1,30 @@
+{{- /* On the day an app moves: its own program puts the old server's files into the new database or bucket. Only while the app is paused, so
+nothing else of it writes. The pod waits until move/send-files.sh has put the files into /old, then runs the commands one after the other. */ -}}
+{{- if and .Values.paused .Values.moveData.commands }}
+{{- $pod := include "backend.pod" (dict "root" . "component" "move-data" "command" (last .Values.moveData.commands) "image" .Values.image
+      "size" (merge (dict) .Values.moveData.size .Values.server.size) "secrets" (merge (dict) .Values.moveData.secrets .Values.server.secrets) "settings" .Values.moveData.settings
+      "stop" .Values.stop.seconds "restart" "Never") | fromYaml }}
+{{- $box := index $pod.spec.containers 0 }}
+{{- $_ := set $box "volumeMounts" (append $box.volumeMounts (dict "name" "old" "mountPath" "/old")) }}
+{{- $_ := set $pod.spec "volumes" (append $pod.spec.volumes (dict "name" "old" "emptyDir" (dict "sizeLimit" .Values.moveData.room))) }}
+{{- /* Python's official image, from Amazon's copy of it: the same as in watch.yaml. */}}
+{{- $waiting := dict "name" "old-files" "image" "public.ecr.aws/docker/library/python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
+      "command" (list "sh" "-c" "until [ -e /old/.complete ]; do sleep 1; done; rm /old/.complete") "securityContext" $box.securityContext
+      "resources" (dict "requests" (dict "cpu" "25m" "memory" "64Mi" "ephemeral-storage" .Values.moveData.room) "limits" (dict "memory" "256Mi"))
+      "volumeMounts" (list (dict "name" "old" "mountPath" "/old")) }}
+{{- $before := list $waiting }}
+{{- range $number, $command := initial .Values.moveData.commands }}
+{{- $before = append $before (merge (dict "name" (printf "part-%d" (add1 $number)) "command" $command) (omit $box "name" "command")) }}
+{{- end }}
+{{- $_ := set $pod.spec "initContainers" $before }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.app }}-move-data
+  labels: {{- include "backend.labels" (list $ "move-data") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ (ternary "-2" "-1" .Values.moveData.beforeMigrate) "job") | nindent 4 }}
+spec:
+  backoffLimit: 0                  # once. A person reads what it said before it runs again
+  activeDeadlineSeconds: 86400
+  template: {{- toYaml $pod | nindent 4 }}
+{{- end }}

@@ -1,3 +1,8 @@
 env: {}
 from_store: [STARTER_ACCOUNTS_APP_ID]
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
+move_data:                 # `deploys/by_hand.py start` takes this part away too
+  commands: [[/server, move-data]]
+  env: { STARTER_OLD_AUTH_FILE: /old/auth.enc, TMPDIR: /old }      # auth.enc.features.sqlite lies beside it
+  secrets: { STARTER_OLD_DATABASE_URL: STARTER_DATABASE_URL }      # the old catalogue is in the copied database
+  size: { memory: 512Mi, memory_limit: 2Gi }                       # it holds the whole catalogue several times
