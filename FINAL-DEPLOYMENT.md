@@ -1,6 +1,14 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 18:29 IST. For the CTO and the co-CTO. **The CTO said "Yes, start preparing" on 26 December: that covers steps 1 to 5. Nothing from step 6 on has a yes yet.**
+Last updated: 2026-12-26, 18:52 IST. For the CTO and the co-CTO.
+
+**The CTO gave the go on the evening of 26 December. The move is running.** The clock times below were made for a morning; tonight only the order counts. Five things are different:
+1. **All 22 apps stopped in one go.** The two waves count only for opening.
+2. **No separate rehearsal.** Nobody writes any more, so the copy made now is the real one. If a step fails, we empty the new database and repeat it. The old databases and the sealed copies stay as they are.
+3. **The core doesn't wait for the second wave's `migrate`.** It waits only until all their databases and files are read completely, sealed and proven readable. If one of them then makes trouble in Mumbai, that app stays closed longer, but nothing is lost.
+4. **All `backend.` addresses change together with the core's,** apart from Extend's two. Some of the old ones answer "retired" (410) today; in Mumbai a closed app says 503, and Accounts keeps its messages for it.
+5. **Step 11 still needs its own yes from the CTO,** because Payments then charges cards again and there is no way back.
+
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause, their data is copied and compared, and they come back in Mumbai in two waves: first the core, then the others.

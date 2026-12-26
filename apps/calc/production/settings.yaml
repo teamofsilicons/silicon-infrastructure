@@ -1,3 +1,4 @@
+scale: { min: 1, max: 1 }   # one conversion over all copies, and one of them needs a whole core. More copies wait for an own, higher value for "start another copy"
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
 move_data:                 # `deploys/by_hand.py start` takes this part away too
   commands: [[/server, move-data, /old]]                  # only the files. The database is copied before, with move/
