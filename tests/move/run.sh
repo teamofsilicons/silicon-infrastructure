@@ -109,7 +109,7 @@ drop app other; make app $W/one/old.language >/dev/null
 echo "- things that go wrong"
 r bash -c 'cd "$1"; cp -r one broken; f=$(ls -S broken/dump/*.dat* | head -1); head -c 1000 "$f" > x; cat x > "$f"' _ "$W"
 check "a damaged copy is not used, and the damaged file is named" 2 "broken is damaged.*dump/" copy app broken put
-r bash -c 'cd "$1/broken"; find . -type f ! -name complete | xargs sha256sum > x; mv x complete' _ "$W"
+r bash -c 'cd "$1/broken"; find . -type f ! -name complete | xargs sha256sum > ../sealed; mv ../sealed complete' _ "$W"
 check "a copy that was damaged before it was sealed fails too" 1 "" copy app broken put
 check "and leaves the new database empty" 0 "^0$" r psql -qAt -d "$A/app" -c "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where relkind='r' and nspname !~ '^(pg_|information_schema)'"
 r bash -c 'cd "$1"; cp -r one half; rm half/old.content; cp -r one unsealed; rm unsealed/complete' _ "$W"
