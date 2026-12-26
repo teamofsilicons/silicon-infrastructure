@@ -37,7 +37,7 @@ mock_resource "aws_sns_topic" {
 }
 mock_resource "aws_acm_certificate" {
   defaults = {
-    arn = "arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000"
+    arn    = "arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000"
     status = "ISSUED"
     domain_validation_options = [{
       domain_name           = "example"

@@ -50,8 +50,8 @@ output "for_cluster" {
     has_nat           = false # without one, a server needs a public address of its own to call out
     # Only certificates that AWS has accepted. One that still waits for its DNS record would block the whole load balancer.
     ready_certificates = module.certificates.ready
-    hosts             = { for app, n in local.apps : app => n.host }
-    valkey_apps       = [for app, n in local.apps : app if n.valkey]
+    hosts              = { for app, n in local.apps : app => n.host }
+    valkey_apps        = [for app, n in local.apps : app if n.valkey]
     # Backends that others of ours call, and apps with something open besides HTTPS.
     called_apps = sort(distinct(flatten([for n in local.apps : n.calls])))
     quic_names  = { for app, n in local.apps : app => n.certificate if n.certificate != "" }
