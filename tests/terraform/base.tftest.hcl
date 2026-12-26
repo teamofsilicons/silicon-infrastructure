@@ -38,8 +38,8 @@ run "base" {
     error_message = "Buckets are called <prefix>-<production or practice>-<app>-<name>."
   }
   assert {
-    condition     = join(" ", output.for_cluster.door_cidrs) == "10.30.0.0/26 10.30.0.64/26"
-    error_message = "Two small networks only for load balancers."
+    condition     = join(" ", output.for_cluster.door_cidrs) == "10.30.0.0/26 10.30.0.64/26 10.30.0.128/26" && join(" ", output.for_cluster.data_cidrs) == "10.30.10.0/24 10.30.11.0/24 10.30.12.0/24"
+    error_message = "Three small networks only for load balancers and three for databases. The first two of each must never change: they are in use."
   }
   assert {
     condition     = length(output.for_cluster.ready_certificates) == 22 && join(" ", output.for_cluster.also_hosts["extend"]) == "api.extend.teamofsilicons.com"

@@ -1,4 +1,4 @@
-# The network of one environment, over two zones (two separate buildings). Three kinds of subnets:
+# The network of one environment, over three zones (separate buildings), because AWS sometimes has no server of a type left in one of them. Three kinds of subnets:
 #   door:    only load balancers. The internet reaches these
 #   servers: the servers with their pods. They have public addresses, so they can call out without a NAT gateway
 #            (about 33 dollars a month each). Coming in is closed: no rule here or in the cluster lets the internet in
@@ -35,7 +35,8 @@ data "aws_availability_zones" "available" {
 }
 
 locals {
-  zones = { a = 0, b = 1 }
+  # Only add at the end. A changed number moves a network, and Terraform would replace everything in it.
+  zones = { a = 0, b = 1, c = 2 }
 }
 
 resource "aws_vpc" "this" {

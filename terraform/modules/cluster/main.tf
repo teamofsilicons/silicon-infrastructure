@@ -179,7 +179,7 @@ resource "aws_eks_cluster" "this" {
   }
 
   vpc_config {
-    subnet_ids              = var.subnet_ids
+    subnet_ids              = slice(var.subnet_ids, 0, 2) # AWS refuses another zone here later. The servers still start in all zones (platform/)
     endpoint_private_access = true
     endpoint_public_access  = length(var.admin_networks) > 0
     public_access_cidrs     = length(var.admin_networks) > 0 ? var.admin_networks : null

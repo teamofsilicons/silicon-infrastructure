@@ -9,8 +9,8 @@ Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`
 | Kubernetes itself (EKS), one cluster | $73 |
 | Postgres `db.t4g.medium`, one zone, 30 GB | $65 |
 | Servers: one normal and one Spot `t4g.large` | $49 |
-| Load balancer for web traffic, with its two addresses | $26 |
-| Entrance for Stream's UDP. The installed programs need it from the start | $25 |
+| Load balancer for web traffic, with an address in each of three zones | $30 |
+| Entrance for Stream's UDP. The installed programs need it from the start | $29 |
 | Server for live calls, `t4g.medium` | $24 |
 | AWS looks after the servers (EKS Auto Mode) | $8 |
 | Addresses and disks of the two large servers | $12 |
@@ -23,7 +23,7 @@ Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`
   500 GB of photos and recordings would be about $44; from there on they should go through CloudFront, where 1,000 GB a month are free.
 - **Calls between our own backends** go through the load balancer and stay inside AWS. They cost cents: 10 million calls with 5 KB are 50 GB, so about $1 to $2.
 - **To Vercel:** the same price as to any user. Pages that ask a backend for much and pass it on pay twice, once at AWS and once at Vercel.
-- **Between the two zones:** $0.01 per GB in each direction.
+- **Between the zones:** $0.01 per GB in each direction.
 
 ## What keeps it small
 - A pod reserves only 25m (a fortieth of a core). It may use more when the server has time. This number decides how many servers we need.

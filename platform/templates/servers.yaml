@@ -20,11 +20,11 @@ spec:
   tags: { project: silicon-pods, silicon-environment: {{ $.Values.environment }} }   # without `project` the budget doesn't see the servers
 ---
 {{- end }}
-{{- /* AWS takes the cheapest type that fits the waiting pods. */}}
+{{- /* AWS takes the cheapest type that is free and fits. Several types, because Mumbai had no t4g.medium left in two of three zones on 26 December 2026. */}}
 {{- $pools := dict
-  "normal" (dict "price" "on-demand" "types" (list "t4g.medium" "t4g.large"))
+  "normal" (dict "price" "on-demand" "types" (list "t4g.medium" "t4g.large" "m6g.large" "m7g.large" "m8g.large"))
   "spot"   (dict "price" "spot"      "types" (list "t4g.medium" "t4g.large" "m6g.large" "m7g.large" "m8g.large"))
-  "calls"  (dict "price" "on-demand" "types" (list "t4g.medium")) }}
+  "calls"  (dict "price" "on-demand" "types" (list "t4g.medium" "t4g.large" "m6g.large")) }}
 {{- if not $s.spot }}{{ $_ := unset $pools "spot" }}{{ end }}
 {{- range $name, $pool := $pools }}
 {{- $calls := eq $name "calls" }}

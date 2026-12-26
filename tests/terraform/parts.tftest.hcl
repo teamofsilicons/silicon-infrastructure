@@ -122,13 +122,17 @@ run "cluster" {
     environment        = "production"
     kubernetes_version = "1.37"
     vpc_id             = "vpc-00000000000000000"
-    subnet_ids         = ["subnet-00000000000000001", "subnet-00000000000000002"]
+    subnet_ids         = ["subnet-00000000000000001", "subnet-00000000000000002", "subnet-00000000000000005"]
     admin_networks     = []
     admins             = ["arn:aws:iam::000000000000:role/example-admin"]
   }
   assert {
     condition     = !aws_eks_cluster.this.vpc_config[0].endpoint_public_access && aws_eks_cluster.this.deletion_protection && aws_eks_cluster.this.upgrade_policy[0].support_type == "STANDARD"
     error_message = "Closed from outside unless somebody names a network, protected, and never at the extended price."
+  }
+  assert {
+    condition     = join(" ", sort(aws_eks_cluster.this.vpc_config[0].subnet_ids)) == "subnet-00000000000000001 subnet-00000000000000002"
+    error_message = "The cluster keeps the two zones it was made with. AWS refuses a third one."
   }
   assert {
     condition     = join(" ", sort([for r in aws_vpc_security_group_ingress_rule.calls : "${r.from_port}-${r.to_port}/${r.ip_protocol}"])) == "3478-3478/udp 7881-7881/tcp 7882-7892/udp"
