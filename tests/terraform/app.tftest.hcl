@@ -52,6 +52,10 @@ run "app_with_files" {
     error_message = "Only buckets with `browser: true` can be reached from a website."
   }
   assert {
+    condition     = alltrue([for c in aws_s3_bucket_cors_configuration.this : alltrue([for r in c.cors_rule : length(setsubtract(r.allowed_methods, ["GET", "HEAD", "PUT"])) == 0])])
+    error_message = "Pages only read files and put them there."
+  }
+  assert {
     condition     = length(aws_s3_bucket_public_access_block.this) == 2 && alltrue([for b in aws_s3_bucket_public_access_block.this : b.block_public_acls && b.block_public_policy && b.ignore_public_acls && b.restrict_public_buckets])
     error_message = "Every bucket is private."
   }

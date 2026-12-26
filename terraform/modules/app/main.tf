@@ -268,7 +268,7 @@ resource "aws_s3_bucket_cors_configuration" "this" {
   bucket   = aws_s3_bucket.this[each.key].id
   cors_rule {
     allowed_origins = var.browser_origins
-    allowed_methods = ["GET", "HEAD", "PUT", "POST"]
+    allowed_methods = ["GET", "HEAD", "PUT"] # with signed links; no page of ours sends a form (POST) to a bucket
     allowed_headers = ["*"]
     expose_headers  = ["ETag", "Content-Disposition", "Content-Length", "Content-Range"]
     max_age_seconds = 3600
