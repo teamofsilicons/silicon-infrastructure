@@ -55,6 +55,19 @@ check "one address under two names" 0 "^two two$" r bash -c 'cmp "$1/URL" "$1/TE
 check "does not touch them a second time" 2 "exists already" many one two
 check "the real list is readable" 2 "accounts/old.language is missing. Nothing was made" r env ADMIN_URL=x HOST=x move/new-databases.sh "$W"
 
+echo "- with a limit for time, and an extension"
+lone() { r env ADMIN_URL="postgres://rds_main:test-only@$NH/postgres" HOST="$NH" SECRETS="$W/lone" STORE="bash $W/store" URL_TAIL='' "$@" move/new-database.sh lone - lone=URL; }
+check "refuses a limit that is not a number" 2 "LIMIT_SECONDS is not a number" lone LIMIT_SECONDS=60s
+check "refuses an extension that the server doesn't have, before it changes anything" 2 'no extension "no_such". Nothing was changed' lone EXTENSIONS="citext no_such"
+check "makes both" 0 "Made: database lone" lone CONNECTIONS=10 LIMIT_SECONDS=1 EXTENSIONS="citext pg_trgm"
+check "the extensions are there" 0 "^citext pg_trgm$" as lone/URL -c "select string_agg(extname, ' ' order by extname) from pg_extension where extname <> 'plpgsql'"
+check "a query that takes too long is stopped" 1 "statement timeout" as lone/URL -c "select pg_sleep(3)"
+check "and so is an open transaction that does nothing" 0 "^1s 1s$" as lone/URL -c "select current_setting('statement_timeout'), current_setting('idle_in_transaction_session_timeout')"
+check "a program may ask for more, for example while it loads" 0 "^loaded$" as lone/URL -c "set statement_timeout = 0" -c "select 'loaded' from pg_sleep(2)"
+check "only its own user may connect, not even the main one" 0 "^lone$" r psql -qAt -d "$A/postgres" -c "select string_agg(distinct case grantee when 0 then 'everybody' else pg_get_userbyid(grantee)::text end, ' ') from pg_database, aclexplode(datacl) where datname = 'lone'"
+check "its user gets into no other database" 2 "permission denied for database" r bash -c 'psql -d "$(sed "s#/lone\$#/one#" "$1/lone/URL")" -c "select 1"' _ "$W"
+check "and nobody else into it" 2 "permission denied for database" r bash -c 'psql -d "$(sed "s#/two\$#/lone#" "$1/many/hub/URL")" -c "select 1"' _ "$W"
+
 echo "- copying"
 r psql -q -d "$O/app" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
 check "refuses while a program is still connected" 2 "other connections" copy app two take

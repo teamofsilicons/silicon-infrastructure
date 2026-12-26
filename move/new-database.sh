@@ -9,14 +9,18 @@
 #   PRACTICE=yes                         for a rehearsal: marks it, so that empty-databases.sh may empty it, and no real copy gets in before
 #   SKIPS_ROW_RULES="app_worker"         users that may see all rows (BYPASSRLS)
 #   CONNECTIONS=40                       most connections for each user
+#   LIMIT_SECONDS=60                     most time for one query, and for an open transaction that does nothing. A program can still ask for more by itself
+#   EXTENSIONS="vector"                  extensions that only the main user may add. They come from the server's own list
 #   URL_TAIL='?sslmode=verify-full&sslrootcert=/certificates/rds.pem'
 #   STORE='command'                      gets the name as last argument and the value on its input. Without it: AWS Parameter Store, encrypted
 set -euo pipefail; umask 077; . "$(cd "$(dirname "$0")" && pwd)/facts.sh"
-: "${ADMIN_URL:?}" "${HOST:?}" "${SECRETS:?}"; db="${1:?name of the database}"; like="${2:?language file or -}"; shift 2; [ $# -gt 0 ] || { sed -n 2,14p "$0"; exit 2; }
+: "${ADMIN_URL:?}" "${HOST:?}" "${SECRETS:?}"; db="${1:?name of the database}"; like="${2:?language file or -}"; shift 2; [ $# -gt 0 ] || { sed -n 2,16p "$0"; exit 2; }
 ok='^[a-z][a-z0-9_]{0,62}$'; tail="${URL_TAIL-?sslmode=verify-full&sslrootcert=/certificates/rds.pem}"
 admin() { psql -X -v ON_ERROR_STOP=1 -qAt -d "$ADMIN_URL" "$@"; }
 store() { if [ -n "${STORE:-}" ]; then $STORE "$1"; else aws ssm put-parameter --type SecureString --name "$1" --value file:///dev/stdin >/dev/null; fi; }
 [[ "$db" =~ $ok ]] || { echo "STOPPED: a wrong database name"; exit 2; }
+[[ "${LIMIT_SECONDS:-1}" =~ ^[1-9][0-9]*$ ]] || { echo "STOPPED: LIMIT_SECONDS is not a number of seconds"; exit 2; }
+for e in ${EXTENSIONS:-}; do [[ "$e" =~ $ok ]] && [ -n "$(admin -c "select 1 from pg_available_extensions where name = '$e'")" ] || { echo "STOPPED: this server has no extension \"$e\". Nothing was changed."; exit 2; }; done
 for u in "$@"; do [[ "${u%%=*}" =~ $ok && "$u" == *=?* ]] || { echo "STOPPED: \"$u\" is not user=NAME"; exit 2; }
   [ -z "$(admin -c "select 1 from pg_roles where rolname = '${u%%=*}'")" ] || { echo "STOPPED: the user ${u%%=*} exists already. Nothing was changed."; exit 2; }; done
 [ -z "$(admin -c "select 1 from pg_database where datname = '$db'")" ] || { echo "STOPPED: the database $db exists already. Nothing was changed."; exit 2; }
@@ -28,9 +32,15 @@ for u in "$@"; do
   # The address is stored first. If that fails, there is no user nobody can sign in as.
   for name in $(tr , ' ' <<< "${u#*=}"); do printf 'postgres://%s:%s@%s/%s%s' "$user" "$password" "$HOST" "$db" "$tail" | store "$SECRETS/$name"; done
   admin <<< "create role $user login nosuperuser nocreatedb nocreaterole $skips connection limit ${CONNECTIONS:-40} password '$password'; grant $user to current_user with set true, inherit false;"
+  [ -z "${LIMIT_SECONDS:-}" ] || admin -c "alter role $user set statement_timeout = '${LIMIT_SECONDS}s'" -c "alter role $user set idle_in_transaction_session_timeout = '${LIMIT_SECONDS}s'"
 done
 admin -c "create database $db owner $owner template template0 $words"
 admin -c "set role $owner" -c "revoke all on database $db from public"
+if [ -n "${EXTENSIONS:-}" ]; then # the main user gets in only for this
+  me=$(admin -c 'select quote_ident(current_user)')
+  { echo "set role $owner; grant connect, create on database $db to $me;"; printf '\\connect %s\n' "$db"; for e in $EXTENSIONS; do echo "create extension $e;"; done
+    echo "set role $owner; revoke connect, create on database $db from $me;"; } | admin
+fi
 [ "${PRACTICE:-}" != yes ] || admin -c "set role $owner" -c "comment on database $db is '$PRACTICE_MARK'"
 for u in "$@"; do admin -c "set role $owner" -c "grant connect on database $db to ${u%%=*}"; done
 echo "Made: database $db, users ${*%%=*}. Their addresses are stored under $SECRETS/."
