@@ -45,18 +45,20 @@ The copy shows one frozen moment, so it can be compared although people keep wor
 - Put passwords into a file (`PGPASSFILE`) and leave them out of the addresses if others can see the running programs on that computer.
 
 ## Per project
-What the project managers wrote. Versions come from their code; `take` reads the real one.
+From the project managers and the AWS manager's list of 26 December. `take` reads the real version again. Everything together is only about 1.3 GB.
 
 | Project | Version | Special |
 |---|---|---|
 | Accounts | 16 | Photos are in the database. Same pause as Organizations |
 | Organizations | 16 | Logos up to 2 MB. Same pause as Accounts |
+| Contacts, Present | 16 | Nothing special |
 | Interfaces, Payments | 16 | Payments: at most a few hours of pause, then look whether Razorpay switched its webhook off |
 | Write | 16 | Recordings up to 64 MB in one row. Its sorting must be the same |
 | Calc | 16 | Extension `citext`. Its backup timer starts the app again: stop the timer first |
-| Commit | 16 or newer | Two schemas. Rights come from its `migrate` |
-| Hook | 16 or newer | 15 tables with forced row rules: take it as `postgres`. Stop before Ting, start after Ting |
-| Waveform | 17 | Audio up to 25 MB per row. Let running requests finish first (10 minutes) |
+| Commit | 18, RDS | Two schemas. Rights come from its `migrate` |
+| Hook | 16 | 15 tables with forced row rules: take it as `postgres`. Stop before Ting, start after Ting |
+| Extend, Starter | 18, RDS | Starter also has files and one SQLite file, which its own `move-data` takes |
+| Waveform | 18, RDS | Audio up to 25 MB per row. Let running requests finish first (10 minutes) |
 | Remind | 17, RDS | Then `runtime-grants.sql`. A second database for tests, with one schema for each test environment and two owners |
 | DM | 17, RDS | Two schemas, audio in rows. Then `migrate`, then `runtime-grants.sql` |
 | Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`, three users, the worker may skip row rules |
