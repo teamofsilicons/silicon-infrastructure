@@ -1,0 +1,122 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: remind
+environment: production
+group: app
+commit: e602023dcc87826113a41c0192869935379c84f9
+host: backend.remind.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/remind
+  digest: sha256:e443aaa59cac86b1d6938fbcca622f1f51ce6c46d2158405de72ffc4bc1cba56
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    REMIND_ACCOUNTS_WEBHOOK_SECRET: REMIND_ACCOUNTS_WEBHOOK_SECRET
+    REMIND_APP_SECRET: REMIND_APP_SECRET
+    REMIND_DATABASE_URL: REMIND_DATABASE_URL
+    REMIND_ENCRYPTION_KEYRING: REMIND_ENCRYPTION_KEYRING
+    REMIND_POSTMARK_SERVER_TOKEN: REMIND_POSTMARK_SERVER_TOKEN
+    REMIND_ENCRYPTION_CURRENT_VERSION: REMIND_ENCRYPTION_CURRENT_VERSION
+    REMIND_APP_ID: REMIND_APP_ID
+    REMIND_PROOF_ISSUERS: REMIND_PROOF_ISSUERS
+    REMIND_WORKER_MAX_DELIVERY_CONCURRENCY: REMIND_WORKER_MAX_DELIVERY_CONCURRENCY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /remind-worker
+  health: true
+  reachable: false
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 50m
+    memory: 32Mi
+    memory_limit: 128Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 3
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
+  settings: {}
+  secrets:
+    REMIND_DATABASE_URL: REMIND_DATABASE_URL
+    REMIND_APP_SECRET: REMIND_APP_SECRET
+    REMIND_ACCOUNTS_WEBHOOK_SECRET: REMIND_ACCOUNTS_WEBHOOK_SECRET
+    REMIND_ENCRYPTION_KEYRING: REMIND_ENCRYPTION_KEYRING
+    REMIND_POSTMARK_SERVER_TOKEN: REMIND_POSTMARK_SERVER_TOKEN
+    REMIND_ENCRYPTION_CURRENT_VERSION: REMIND_ENCRYPTION_CURRENT_VERSION
+    REMIND_APP_ID: REMIND_APP_ID
+    REMIND_PROOF_ISSUERS: REMIND_PROOF_ISSUERS
+    REMIND_WORKER_MAX_DELIVERY_CONCURRENCY: REMIND_WORKER_MAX_DELIVERY_CONCURRENCY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  REMIND_ENVIRONMENT: production
+  REMIND_WORKER_OPERATIONAL_BIND_ADDR: 0.0.0.0:8080
+buckets: []
+secrets:
+  path: /silicon/production/remind
+  version: '1'
+  shared:
+  - REMIND_ACCOUNTS_WEBHOOK_SECRET
+  - REMIND_APP_SECRET
+  - REMIND_DATABASE_URL
+  - REMIND_ENCRYPTION_KEYRING
+  - REMIND_POSTMARK_SERVER_TOKEN
+  - REMIND_APP_ID
+  - REMIND_ENCRYPTION_CURRENT_VERSION
+  - REMIND_PROOF_ISSUERS
+  - REMIND_WORKER_MAX_DELIVERY_CONCURRENCY
+  migrate:
+  - REMIND_APP_ID
+  - REMIND_ENCRYPTION_CURRENT_VERSION
+  - REMIND_MIGRATOR_DATABASE_URL
+  - REMIND_PROOF_ISSUERS
+  - REMIND_TEST_MIGRATOR_DATABASE_URL
+  - REMIND_WORKER_MAX_DELIVERY_CONCURRENCY
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 15
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false

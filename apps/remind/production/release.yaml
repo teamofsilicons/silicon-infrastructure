@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/remind
+  digest: sha256:e443aaa59cac86b1d6938fbcca622f1f51ce6c46d2158405de72ffc4bc1cba56
+commit: e602023dcc87826113a41c0192869935379c84f9
+repo: teamofsilicons/silicon-remind
+released_at: '2026-12-26T14:02:49Z'
