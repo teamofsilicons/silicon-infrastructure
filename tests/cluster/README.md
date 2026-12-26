@@ -12,7 +12,7 @@ tests/cluster/down.sh                                                        # t
 ```
 
 `CLUSTER=name` in front of all commands makes a second one. The tests with the sample app: `tests/cluster/test.py`. GitHub runs them after every change
-of the chart (`.github/workflows/cluster.yml`).
+of the chart (`.github/workflows/cluster.yml`). The newest results: [RESULTS.md](RESULTS.md).
 
 | On AWS | Here |
 |---|---|
