@@ -107,7 +107,8 @@ locals {
         Resource = local.bucket_arns
       },
       {
-        # No right to delete old versions, so a mistake in an app can be undone.
+        # No right to delete old versions, so a mistake in an app can be undone. An app that must delete for good, such as
+        # Briefcase, asks for that right in needs.yaml.
         Sid      = "UseOwnFiles"
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]

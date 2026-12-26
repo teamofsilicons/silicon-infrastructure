@@ -12,7 +12,7 @@ variables {
   service_account   = "briefcase"
   bucket_prefix     = "example"
   browser_origins   = ["https://briefcase.teamofsilicons.com"]
-  old_versions_days = 90
+  old_versions_days = 30
   files             = [{ name = "files", browser = true }, { name = "previews", browser = false }]
   only_migrate      = ["BRIEFCASE_OWNER_DATABASE_URL"]
 }
@@ -104,5 +104,29 @@ run "app_with_one_right_and_an_existing_bucket" {
   assert {
     condition     = [for s in jsondecode(aws_iam_role_policy.this.policy).Statement : s.Resource if s.Sid == "Right1"] == [["arn:aws:s3:::example-old/*"]]
     error_message = "A right over files is always for the app's own bucket, also when somebody writes a star."
+  }
+}
+
+run "deleted_for_good_and_kept_only_for_a_moment" {
+  command   = apply
+  state_key = "for-good"
+  module {
+    source = "../../terraform/modules/app"
+  }
+  variables {
+    aws_rights        = { "s3:DeleteObjectVersion" = [], "s3:ListBucketVersions" = [] }
+    delete_after_days = { previews = 1 }
+  }
+  assert {
+    condition     = [for s in jsondecode(aws_iam_role_policy.this.policy).Statement : s.Resource if s.Sid == "Right0"] == [["arn:aws:s3:::example-production-briefcase-files/*", "arn:aws:s3:::example-production-briefcase-previews/*"]]
+    error_message = "Deleting old versions: only files in the app's own buckets."
+  }
+  assert {
+    condition     = [for s in jsondecode(aws_iam_role_policy.this.policy).Statement : s.Resource if s.Sid == "Right1"] == [["arn:aws:s3:::example-production-briefcase-files", "arn:aws:s3:::example-production-briefcase-previews"]]
+    error_message = "Seeing old versions is a right over the bucket, not over the files in it."
+  }
+  assert {
+    condition     = { for k, l in aws_s3_bucket_lifecycle_configuration.this : k => "${length(l.rule)} ${l.rule[0].noncurrent_version_expiration[0].noncurrent_days}" } == { files = "1 30", previews = "2 1" }
+    error_message = "Files that are only there for a moment leave no old versions for a month."
   }
 }

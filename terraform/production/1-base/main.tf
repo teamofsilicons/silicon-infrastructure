@@ -77,7 +77,7 @@ module "app" {
   bucket_prefix     = var.bucket_prefix
   existing_buckets  = try(var.existing_buckets[each.key], {})
   browser_origins   = try(var.browser_origins[each.key], local.websites[each.key])
-  old_versions_days = var.old_versions_days
+  old_versions_days = lookup(var.old_versions_days_of, each.key, var.old_versions_days)
   delete_after_days = try(var.delete_after_days[each.key], {})
   aws_rights        = { for right in each.value.aws : right => try(var.aws_resources[each.key][right], []) }
   only_migrate      = each.value.only_migrate
@@ -96,7 +96,7 @@ module "practice" {
   files             = each.value.files
   bucket_prefix     = var.bucket_prefix
   browser_origins   = try(var.browser_origins[each.key], local.websites[each.key])
-  old_versions_days = 7
+  old_versions_days = 1
   delete_after_days = try(var.delete_after_days[each.key], {})
   aws_rights        = { for right in each.value.aws : right => [] if startswith(right, "s3:") }
   only_migrate      = each.value.only_migrate

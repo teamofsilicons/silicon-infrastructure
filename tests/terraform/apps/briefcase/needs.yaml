@@ -7,7 +7,7 @@ postgres_users: [briefcase_api, briefcase_owner]
 files: 
   - { name: files, holds: Files people keep, env: BRIEFCASE_BUCKET, browser: true }
   - { name: previews, holds: Small pictures, env: BRIEFCASE_PREVIEWS_BUCKET, browser: false }
-aws: []
+aws: [s3:DeleteObjectVersion, s3:ListBucketVersions]
 valkey: false
 other: []
 tcp: []

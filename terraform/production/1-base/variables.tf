@@ -91,13 +91,19 @@ variable "practice" {
 }
 
 variable "old_versions_days" {
-  description = "How long a replaced or deleted file can be brought back"
+  description = "How long a replaced or deleted file can be brought back. This is for our mistakes, not a recycle bin for people"
   type        = number
-  default     = 90
+  default     = 30
+}
+
+variable "old_versions_days_of" {
+  description = "App => another number of days than old_versions_days"
+  type        = map(number)
+  default     = {}
 }
 
 variable "delete_after_days" {
-  description = "App => bucket name in needs.yaml => files are deleted after so many days. Extend only keeps a file until it is in Briefcase"
+  description = "App => bucket name in needs.yaml => files are deleted after so many days. Old versions go just as fast. Extend only keeps a file until it is in Briefcase"
   type        = map(map(number))
   default     = { extend = { uploads = 1 } }
 }

@@ -47,6 +47,8 @@ Buckets, the cluster and the database refuse to be deleted by Terraform. An app 
 - **Files that are in S3 already** stay where they are: name the bucket in `existing_buckets`. It may be in another region, but only buckets in our own
   region use the free way through the S3 gateway endpoint. Traffic to another region costs money.
 - **Images:** the newest 20 of each program stay. Nothing is removed by age.
+- **Old versions of files** stay 30 days, so that we can undo a mistake of ours (`old_versions_days`, per app `old_versions_days_of`). An app that must delete
+  for good, such as Briefcase, asks for `s3:ListBucketVersions` and `s3:DeleteObjectVersion`. In practice buckets old versions go after a day.
 - **Rights over files** (`s3:...` in `needs.yaml`) only ever count for the app's own buckets. Any other right needs its exact target in `aws_resources`.
 - **The migrate job's secrets:** the app's AWS role is refused reading them, because server and job share that role.
 - **The budget** counts before credits. After credits everything costs 0 today, and the alarm would never ring.

@@ -49,7 +49,7 @@ run "cluster" {
   }
 
   assert {
-    condition     = { for k, a in aws_eks_pod_identity_association.this : k => a.role_arn }["accounts/accounts"] == "arn:aws:iam::000000000000:role/silicon-production-accounts"
+    condition     = aws_eks_pod_identity_association.this["accounts/accounts"].role_arn == "arn:aws:iam::000000000000:role/silicon-production-accounts"
     error_message = "An app's pods get the app's role."
   }
   assert {
