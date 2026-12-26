@@ -62,12 +62,13 @@ def repository(app, name):
     return f"silicon/{app}" if name == "server" else f"silicon/{app}-{name}"
 
 
-def plan(app, images):
+def plan(app, images, commit="unknown"):
     """The build plan for `docker buildx bake`: all images of the project side by side, for ARM."""
     return {
         "group": {"default": {"targets": [f"image-{name}" for name in images]}},
         "target": {f"image-{name}": {
             "context": ".", "dockerfile": file, "platforms": ["linux/arm64"], "tags": [local(app, name)], "output": ["type=docker"],
+            "args": {"GIT_COMMIT_SHA": commit},  # so that a running server can say which version it is. A Dockerfile without this ARG ignores it
             # GitHub's own cache, no extra service. Only the finished image, because Rust's build files would fill it at once.
             "cache-from": [f"type=gha,scope={name}"], "cache-to": [f"type=gha,scope={name},mode=min,ignore-error=true"],
         } for name, file in images.items()},
@@ -128,13 +129,14 @@ def main(arguments=None):
         sub.add_argument("--pod", default="deploy/pod.yaml")
         if name == "plan":
             sub.add_argument("--bake", required=True)
+            sub.add_argument("--commit", default=os.environ.get("GITHUB_SHA") or "unknown")
         else:
             sub.add_argument("--commit", required=True)
     options = parser.parse_args(arguments)
     try:
         app, images = read(options.pod)
         if options.command == "plan":
-            Path(options.bake).write_text(json.dumps(plan(app, images), indent=2), encoding="utf-8")
+            Path(options.bake).write_text(json.dumps(plan(app, images, options.commit), indent=2), encoding="utf-8")
             workers = " ".join(f"{n.upper().replace('-', '_')}_IMAGE={local(app, n)}" for n in images if n != "server")
             result = {"app": app, "server_image": local(app, "server"), "worker_images": workers}
             print(f"{app}: " + ", ".join(f"{repository(app, n)} from {f}" for n, f in images.items()))

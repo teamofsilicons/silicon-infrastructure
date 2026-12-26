@@ -55,6 +55,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 - The build folder of every Dockerfile is the root of the app's repo.
 - **One image, built once.** On `main` only `deploy.yml` builds. It runs `deploy/pods/test.sh IMAGE` with exactly this image, and uploads it only when all tests are good. A project uploads nothing itself. Workers with an
   image of their own get it as `<WORKER>_IMAGE`, for example `CONVERTER_IMAGE`.
+- **The commit** arrives in every build as the argument `GIT_COMMIT_SHA`. An image that wants to say its version takes it with `ARG GIT_COMMIT_SHA=unknown`, as late as possible in the Dockerfile, because everything after it is built anew each time.
 - **Addresses of our apps** stand in one file, `chart/backend/files/addresses.yaml`. Every pod gets the whole list: `SILICON_<APP>_BACKEND_URL` and `SILICON_<APP>_URL`. An app can't set these names itself; only a practice copy may put a
   harmless value in their place (`practice_stand_ins`).
 - Port 8080, `/healthz`, `/readyz`. User and group 65532, not root, read-only disk, all capabilities dropped, `RuntimeDefault` seccomp, no ServiceAccount token.

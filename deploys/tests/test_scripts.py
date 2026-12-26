@@ -198,7 +198,8 @@ class Images(unittest.TestCase):
         app, two = self.project("name: present\nworkers: [{name: renderer, dockerfile: renderer/Dockerfile}]")
         self.assertEqual(two, {"server": "Dockerfile", "renderer": "renderer/Dockerfile"})
         self.assertEqual([images.repository(app, n) for n in two], ["silicon/present", "silicon/present-renderer"])
-        targets = images.plan(app, two)["target"]
+        targets = images.plan(app, two, "a" * 40)["target"]
+        self.assertEqual({t["args"]["GIT_COMMIT_SHA"] for t in targets.values()}, {"a" * 40})
         self.assertEqual({t["context"] for t in targets.values()}, {"."})
         self.assertEqual({p for t in targets.values() for p in t["platforms"]}, {"linux/arm64"})
 
