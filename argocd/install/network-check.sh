@@ -38,6 +38,11 @@ result() {
 }
 open="$(result open)"; closed="$(result closed)"
 if [ "$open" = Succeeded ] && [ "$closed" = Failed ]; then echo "yes: the open pod got through, the closed one didn't"; exit 0; fi
+if [ "$open" = "no answer" ] || [ "$closed" = "no answer" ]; then   # says nothing about the rules: a pod didn't even start
+  echo "NO ANSWER. A test pod did not run within 5 minutes. Nothing is known about the network rules, so stop here. What the cluster says:" >&2
+  { k "$context" get pod -o wide; k "$context" get events --sort-by=.lastTimestamp | tail -12; kubectl --context "$context" get nodes; } >&2 || true
+  exit 1
+fi
 echo "NO. The pod without a rule: $open (must be Succeeded). The pod with a rule against everything: $closed (must be Failed)." >&2
 echo "Stop here: practice copies could reach the real world. Look at the ConfigMap amazon-vpc-cni in kube-system." >&2
 exit 1
