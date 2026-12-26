@@ -115,7 +115,7 @@ run "deleted_for_good_and_kept_only_for_a_moment" {
   }
   variables {
     aws_rights        = { "s3:DeleteObjectVersion" = [], "s3:ListBucketVersions" = [] }
-    delete_after_days = { previews = 1 }
+    delete_after_days = { previews = { "" = 1 } }
   }
   assert {
     condition     = [for s in jsondecode(aws_iam_role_policy.this.policy).Statement : s.Resource if s.Sid == "Right0"] == [["arn:aws:s3:::example-production-briefcase-files/*", "arn:aws:s3:::example-production-briefcase-previews/*"]]
@@ -126,7 +126,7 @@ run "deleted_for_good_and_kept_only_for_a_moment" {
     error_message = "Seeing old versions is a right over the bucket, not over the files in it."
   }
   assert {
-    condition     = { for k, l in aws_s3_bucket_lifecycle_configuration.this : k => "${length(l.rule)} ${l.rule[0].noncurrent_version_expiration[0].noncurrent_days}" } == { files = "1 30", previews = "2 1" }
-    error_message = "Files that are only there for a moment leave no old versions for a month."
+    condition     = { for k, l in aws_s3_bucket_lifecycle_configuration.this : k => "${length(l.rule)} ${l.rule[0].noncurrent_version_expiration[0].noncurrent_days}" } == { files = "1 30", previews = "2 30" }
+    error_message = "A rule of its own only for the bucket that has an end date."
   }
 }

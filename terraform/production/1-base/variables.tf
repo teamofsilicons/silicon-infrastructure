@@ -67,7 +67,7 @@ variable "create_github_provider" {
 }
 
 variable "existing_buckets" {
-  description = "App => bucket name in needs.yaml => the bucket that is there already. Terraform only gives access to it"
+  description = "Not used today: all our buckets are new. App => bucket name in needs.yaml => a bucket that is there already. Terraform only gives access to it"
   type        = map(map(object({ bucket = string, kms_key_arn = optional(string) })))
   default     = {}
 }
@@ -97,15 +97,20 @@ variable "old_versions_days" {
 }
 
 variable "old_versions_days_of" {
-  description = "App => another number of days than old_versions_days"
+  description = "App => another number of days than old_versions_days, where people were told that files are really gone by a certain day"
   type        = map(number)
-  default     = {}
+  default     = { browser = 1, extend = 1 }
 }
 
+# S3 counts whole days and rounds up to the next midnight, for the file and again for its old version. So a file is really gone at
+# the latest after: days here + old versions + 2. Browser promises 180 days for recordings: 177 + 1 + 2.
 variable "delete_after_days" {
-  description = "App => bucket name in needs.yaml => files are deleted after so many days. Old versions go just as fast. Extend only keeps a file until it is in Briefcase"
-  type        = map(map(number))
-  default     = { extend = { uploads = 1 } }
+  description = "App => bucket name in needs.yaml => beginning of the file names => days after which those files are deleted. \"\" means all files"
+  type        = map(map(map(number)))
+  default = {
+    browser = { recordings = { "recordings/ready/" = 2, "recordings/archive/" = 177 } }
+    extend  = { uploads = { "" = 1 } } # only there until they are in Briefcase
+  }
 }
 
 variable "keep_images" {

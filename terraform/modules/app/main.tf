@@ -62,8 +62,8 @@ variable "aws_rights" {
 }
 
 variable "delete_after_days" {
-  description = "Bucket name in needs.yaml => files are deleted this many days after they were stored. Only for buckets that hold things for a moment"
-  type        = map(number)
+  description = "Bucket name in needs.yaml => beginning of the file names => days after which those files are deleted. \"\" means all files"
+  type        = map(map(number))
   default     = {}
 }
 
@@ -235,20 +235,26 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
     status = "Enabled"
     filter {}
     abort_incomplete_multipart_upload {
-      days_after_initiation = min(7, lookup(var.delete_after_days, each.key, 7))
+      days_after_initiation = min(7, var.old_versions_days)
     }
     # Only versions that were replaced or deleted. Current files are never touched.
     noncurrent_version_expiration {
-      noncurrent_days = min(var.old_versions_days, lookup(var.delete_after_days, each.key, var.old_versions_days))
+      noncurrent_days = var.old_versions_days
+    }
+    # The mark that S3 leaves behind for a deleted file, once nothing is left under it.
+    expiration {
+      expired_object_delete_marker = true
     }
   }
 
   dynamic "rule" {
-    for_each = contains(keys(var.delete_after_days), each.key) ? [var.delete_after_days[each.key]] : []
+    for_each = lookup(var.delete_after_days, each.key, {})
     content {
-      id     = "only-for-a-moment"
+      id     = "delete-${rule.key == "" ? "all" : trimsuffix(replace(rule.key, "/", "-"), "-")}"
       status = "Enabled"
-      filter {}
+      filter {
+        prefix = rule.key == "" ? null : rule.key
+      }
       expiration {
         days = rule.value
       }

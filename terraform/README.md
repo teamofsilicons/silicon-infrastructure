@@ -46,11 +46,13 @@ Buckets, the cluster and the database refuse to be deleted by Terraform. An app 
 - **Settings that change the price** (all in `2-cluster/variables.tf`): `database_two_zones`, `database_class`, `spot`, `public_addresses`, `internal_load_balancer`.
 - **No NAT gateway.** Servers call out with their own public address. Nothing from the internet reaches them, except on servers for live calls, on
   7882-7892/udp, 3478/udp and 7881/tcp.
-- **Files that are in S3 already** stay where they are: name the bucket in `existing_buckets`. It may be in another region, but only buckets in our own
-  region use the free way through the S3 gateway endpoint. Traffic to another region costs money.
+- **File buckets are all new**, private, in our own region, and keep old versions. Traffic between servers and buckets of our own region is free (S3 gateway
+  endpoint). If a bucket ever has to stay where it is, `existing_buckets` gives an app access to it; from another region that traffic costs money.
 - **Images:** the newest 20 of each program stay. Nothing is removed by age.
-- **Old versions of files** stay 30 days, so that we can undo a mistake of ours (`old_versions_days`, per app `old_versions_days_of`). An app that must delete
-  for good, such as Briefcase, asks for `s3:ListBucketVersions` and `s3:DeleteObjectVersion`. In practice buckets old versions go after a day.
+- **Old versions of files** stay 30 days, so that we can undo a mistake of ours (`old_versions_days`). In practice buckets they go after a day. An app that must
+  delete for good, such as Briefcase, asks for `s3:ListBucketVersions` and `s3:DeleteObjectVersion`.
+- **Files with an end** (`delete_after_days`): Extend's uploads after a day, Browser's recordings after 2 days, in the archive after 177. S3 rounds up twice, so 177 days
+  and one day as an old version are together never more than the 180 days that Browser promises.
 - **Rights over files** (`s3:...` in `needs.yaml`) only ever count for the app's own buckets. Any other right needs its exact target in `aws_resources`.
 - **The migrate job's secrets:** the app's AWS role is refused reading them, because server and job share that role.
 - **The budget** counts before credits. After credits everything costs 0 today, and the alarm would never ring.

@@ -18,11 +18,6 @@ github_infrastructure_subject = "repo:example@1/silicon-infrastructure@3:ref:ref
 # Recommended as soon as the shared workflow exists. Then no other workflow on main can use a build role:
 # github_build_workflows = ["example/workflows/.github/workflows/deploy.yml@refs/heads/main"]
 
-# Files that are in S3 already stay where they are:
-# existing_buckets = {
-#   briefcase = { files = { bucket = "example-bucket-of-today" } }
-# }
-
 # What an AWS right from needs.yaml is for:
 # aws_resources = {
 #   browser = { "lambda:InvokeFunction" = ["arn:aws:lambda:ap-south-1:000000000000:function:example"] }

@@ -103,6 +103,11 @@ run "real_apps" {
     condition     = !contains(keys(output.for_cluster.roles), "sample")
     error_message = "The sample app gets nothing in production."
   }
+  # S3 rounds up to the next midnight twice: when the file goes, and when its old version goes.
+  assert {
+    condition     = alltrue([for e in ["production", "practice"] : var.delete_after_days["browser"]["recordings"]["recordings/archive/"] + (e == "practice" ? 1 : var.old_versions_days_of["browser"]) + 2 <= 180])
+    error_message = "Browser promises that a recording is really gone after 180 days."
+  }
   assert {
     condition     = contains(keys(output.image_stores), "silicon/present-converter")
     error_message = "Present's converter has an image store of its own."
