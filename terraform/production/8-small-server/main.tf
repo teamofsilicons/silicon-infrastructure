@@ -49,6 +49,15 @@ variable "disk_gb" {
   default     = 12
 }
 
+variable "more_processor" {
+  description = <<-EOT
+    Off: it may use the processor time that it has saved, then it gets slower (20 percent of each processor). A new server has saved nothing yet.
+    On: it is always fast, and AWS charges what goes beyond, a few cents an hour. Only for the hours of a move. Changing it stops nothing.
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "may_store" {
   description = "Secrets that it may write itself, for example [\"app/SETTINGS\"]. Only while an app moves in: afterwards empty again, so it only reads"
   type        = set(string)
@@ -194,9 +203,8 @@ resource "aws_instance" "server" {
   ebs_optimized           = true
   disable_api_termination = true
 
-  # When its saved time on the processor is used up, it gets slower. With "unlimited" it would get more expensive instead.
   credit_specification {
-    cpu_credits = "standard"
+    cpu_credits = var.more_processor ? "unlimited" : "standard"
   }
 
   metadata_options {

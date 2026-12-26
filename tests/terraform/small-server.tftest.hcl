@@ -83,7 +83,12 @@ run "while_an_app_moves_in" {
     source = "../../terraform/production/8-small-server"
   }
   variables {
-    may_store = ["one/SETTINGS", "two/SETTINGS"]
+    may_store      = ["one/SETTINGS", "two/SETTINGS"]
+    more_processor = true
+  }
+  assert {
+    condition     = aws_instance.server.credit_specification[0].cpu_credits == "unlimited"
+    error_message = "Fast while an app moves in."
   }
   assert {
     condition = [for s in jsondecode(aws_iam_role_policy.server.policy).Statement : s.Resource if s.Action == ["ssm:PutParameter"]] == [
