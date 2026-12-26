@@ -1,24 +1,29 @@
 #!/usr/bin/env bash
 # Does the rule in platform/templates/call-ports.yaml forbid everything that Kubernetes' level "restricted" forbids, except LiveKit's ports?
-# It asks a real cluster, but only as a rehearsal (--dry-run=server): no pod is ever started. It makes two empty namespaces and a copy of the
-# rule that counts only in one of them, and takes all three away again.
+# It asks a real cluster, but only as a rehearsal (--dry-run=server): no pod is ever started. What it makes, it takes away again: empty
+# namespaces and a copy of the rule that counts only in one of them.
 #
-#   tests/call-ports.sh KUBECTL_CONTEXT
+#   tests/call-ports.sh KUBECTL_CONTEXT          a copy of the rule from these files, before a change of it goes live
+#   tests/call-ports.sh KUBECTL_CONTEXT ring     the live rule in the real namespace: after each change of the rule or of the namespace's level
 #
 # The other namespace has the level "restricted". Each bad pod must be refused in both, so the rule is as strict as Kubernetes itself.
 set -euo pipefail
-context="${1:-}"; [ -n "$context" ] || { sed -n 2,8p "$0"; exit 2; }
-root="$(cd "$(dirname "$0")/.." && pwd)"; id="call-ports-$$"; bad=0
+context="${1:-}"; live="${2:-}"; [ -n "$context" ] || { sed -n 2,9p "$0"; exit 2; }
+root="$(cd "$(dirname "$0")/.." && pwd)"; id="call-ports-$$"; strict="$id-restricted"; rule="call-ports-$$"; bad=0
 k() { kubectl --context "$context" "$@"; }
-clean() { k delete validatingadmissionpolicybinding,validatingadmissionpolicy "$id" --ignore-not-found > /dev/null 2>&1; k delete namespace "$id" "$id-restricted" --ignore-not-found --wait=false > /dev/null 2>&1; }
+clean() { [ -n "$live" ] || k delete validatingadmissionpolicybinding,validatingadmissionpolicy "$rule" --ignore-not-found > /dev/null 2>&1; k delete namespace "$rule" "$strict" --ignore-not-found --wait=false > /dev/null 2>&1; }
 trap clean EXIT
-for name in "$id" "$id-restricted"; do
-  level=privileged; [ "$name" = "$id" ] || level=restricted
-  echo "{apiVersion: v1, kind: Namespace, metadata: {name: $name, labels: {pod-security.kubernetes.io/enforce: $level}}}" | k create -f - > /dev/null
-done
-helm template platform "$root/platform" --show-only templates/call-ports.yaml --set region=eu-west-1,logGroup=/x,networkCidr=10.0.0.0/16 --set-json "callPortsNamespaces=[\"$id\"]" |
-  sed "s/name: call-ports$/name: $id/; s/policyName: call-ports$/policyName: $id/" | k create -f - > /dev/null
-problems="$(for _ in $(seq 10); do sleep 2; k get validatingadmissionpolicy "$id" -o jsonpath='{.status.typeChecking.expressionWarnings}'; done | sort -u)"
+make() { echo "{apiVersion: v1, kind: Namespace, metadata: {name: $1, labels: {pod-security.kubernetes.io/enforce: $2}}}" | k create -f - > /dev/null; }
+make "$strict" restricted
+if [ -n "$live" ]; then
+  id="$live"; rule=call-ports
+  [ "$(k get namespace "$id" -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/enforce}')" = privileged ] || { echo "FAILED  $id doesn't have the open level, so this would only test Kubernetes itself"; exit 1; }
+else
+  make "$id" privileged
+  helm template platform "$root/platform" --show-only templates/call-ports.yaml --set region=eu-west-1,logGroup=/x,networkCidr=10.0.0.0/16 --set-json "callPortsNamespaces=[\"$id\"]" |
+    sed "s/name: call-ports$/name: $id/; s/policyName: call-ports$/policyName: $id/" | k create -f - > /dev/null
+fi
+problems="$(for _ in $(seq 10); do sleep 2; k get validatingadmissionpolicy "$rule" -o jsonpath='{.status.typeChecking.expressionWarnings}'; done | sort -u)"
 [ -z "$problems" ] || { echo "FAILED  Kubernetes finds mistakes in the rule: $problems"; bad=1; }
 
 # pod LABEL PATCH: a pod that "restricted" allows, changed by PATCH (JSON merge patch; ports and security settings belong to its only container)
@@ -38,11 +43,12 @@ if "init" in patch:
 print(json.dumps({"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "t", "labels": {"app.kubernetes.io/component": label}, "annotations": patch.get("annotations", {})}, "spec": spec}))
 P
 }
-ask() { pod "$2" "$3" | k -n "$1" create --dry-run=server -f - 2>&1 > /dev/null || true; }
+# "Warning: would violate ..." is no refusal: `ring` keeps the warnings of the strict level
+ask() { pod "$2" "$3" | k -n "$1" create --dry-run=server -f - 2>&1 > /dev/null | grep -v "^Warning: would violate" || true; }
 yes() { local said; said="$(ask "$id" "$2" "$3")"; if [ -z "$said" ]; then echo "ok      allowed: $1"; else echo "FAILED  should be allowed: $1: ${said:0:300}"; bad=1; fi; }
 no() {
-  local rule level; rule="$(ask "$id" "$2" "$3")"; level="$(ask "$id-restricted" "$2" "$3")"
-  if [[ "$rule" != *"$id"*denied* ]]; then echo "FAILED  our rule lets it through: $1 ${rule:0:300}"; bad=1
+  local ours level; ours="$(ask "$id" "$2" "$3")"; level="$(ask "$strict" "$2" "$3")"
+  if [[ "$ours" != *"$rule"*denied* ]]; then echo "FAILED  our rule lets it through: $1 ${ours:0:300}"; bad=1
   elif [[ "$level" != *PodSecurity* ]]; then echo "FAILED  restricted would allow it, so this test is wrong: $1 ${level:0:200}"; bad=1
   else echo "ok      refused by both: $1"; fi
 }
