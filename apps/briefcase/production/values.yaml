@@ -6,7 +6,7 @@ commit: 0c22d5b5243076e990f1ae3dc9f90994fe95adf3
 host: backend.briefcase.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/briefcase
   digest: sha256:f02b36e3af1aaf52f42c69b063e71d8043d964e040957311a5ba882179ea8332
@@ -43,20 +43,6 @@ server:
 migrate:
   command:
   - /briefcase-migrate
-moveData:
-  commands:
-  - - /briefcase-check-files
-  settings: {}
-  secrets:
-    BRIEFCASE_WORKER_DATABASE_URL: BRIEFCASE_WORKER_DATABASE_URL
-    BRIEFCASE_POSTMARK_SERVER_TOKEN: BRIEFCASE_POSTMARK_SERVER_TOKEN
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 256Mi
-    memory_limit: 512Mi
-    tmp: 300Mi
-  room: 2Gi
 workers:
 - name: worker
   command:
