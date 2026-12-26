@@ -22,6 +22,6 @@ jobs:
         run: |
           docker pull -q postgres:16 & docker pull -q postgres:17 & docker pull -q postgres:18 & wait
           for v in 16 17 18; do for part in copy damage users live; do
-            ( OLD_VERSION=$v tests/move/run.sh $part > $v.$part.txt 2>&1 < /dev/null; echo $? > $v.$part.exit ) &
+            ( if OLD_VERSION=$v tests/move/run.sh $part > $v.$part.txt 2>&1 < /dev/null; then echo ok > $v.$part.passed; fi ) &
           done; done; wait
-          cat 1*.txt; ! grep -qv '^0$' *.exit
+          cat 1*.txt; passed=$(find . -maxdepth 1 -name '*.passed' | wc -l); echo "$passed of 12 parts passed"; [ "$passed" -eq 12 ]

@@ -57,7 +57,7 @@ still() {
 
 put() {
   [ -e "$d/old.content" ] || stop "$d holds no finished copy."
-  local found missing u version; version=$(major "$NEW_URL")
+  local found missing me left version; version=$(major "$NEW_URL")
   [ "$version" -ge "$(cat "$d/old.version")" ] || stop "the new database is Postgres $version, older than the old one ($(cat "$d/old.version"))."
   [ "$tool" -ge "$version" ] || stop "the new database is Postgres $version, but pg_restore here is $tool."
   found=$(sql -d "$NEW_URL" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p','v','m','S') and $(ours n.nspname)
@@ -69,7 +69,9 @@ put() {
   missing=$(join -v1 <(cut -f1 "$d/old.extensions" | sort) <(sql -d "$NEW_URL" -c 'select name from pg_available_extensions' | sort) | xargs); [ -z "$missing" ] || stop "the new server doesn't offer these extensions: $missing"
   { cat "$d/old.rule-users"; [ "${RIGHTS:-}" != keep ] || cut -f3 "$d/old.rights" | grep -vx everybody || true; } | sort -u > "$d/users"
   missing=$(join -v1 "$d/users" <(sql -d "$NEW_URL" -c 'select rolname from pg_roles' | sort) | xargs); [ -z "$missing" ] || stop "these users must exist in the new database first: $missing"
-  restore() { pg_restore --no-owner $([ "${RIGHTS:-}" = keep ] || echo --no-privileges) --exit-on-error --single-transaction --dbname="$NEW_URL" "$@" "$d/dump"; }
+  me=$(sql -d "$NEW_URL" -c 'select pg_get_userbyid(datdba) from pg_database where datname = current_database()')
+  pg_restore -l "$d/dump" > "$d/list.all"; grep -v ' DEFAULT ACL ' "$d/list.all" > "$d/list" || true; grep ' DEFAULT ACL ' "$d/list.all" > "$d/list.later" || true
+  restore() { pg_restore --no-owner $([ "${RIGHTS:-}" = keep ] || echo --no-privileges) --use-list="$d/list" --exit-on-error --single-transaction --dbname="$NEW_URL" "$@" "$d/dump"; }
   # First tables and rows, then the comparison, then indexes, triggers and row rules. In this order, because later not even the owner may see
   # all rows of a protected table.
   restore --section=pre-data --section=data
@@ -77,10 +79,19 @@ put() {
   restore --section=post-data
   shape "$NEW_URL" > "$d/new.shape"; counters "$NEW_URL" > "$d/new.counters"; extensions "$NEW_URL" > "$d/new.extensions"
   differences "$d" || { echo "NOT THE SAME. Don't use this copy."; exit 1; }
-  if [ "${RIGHTS:-}" = keep ]; then rights_back || exit 1
-  elif [ -s "$d/old.rights" ]; then echo "Left out: rights of $(cut -f3 "$d/old.rights" | sort -u | xargs). The app's \`migrate\` or its own file has to give them. Then check with: rights $d"; fi
-  psql -X -v ON_ERROR_STOP=1 -q -d "$NEW_URL" -c 'analyze'
+  left=$(cut -f3 "$d/old.rights" | sort -u | grep -vxF "$me" | xargs || true)
+  if [ "${RIGHTS:-}" = keep ]; then later_rights; rights_back || exit 1
+  elif [ -n "$left" ]; then echo "Left out: rights of $left. The app's \`migrate\` or its own file has to give them. Then check with: rights $d"; fi
+  psql -X -v ON_ERROR_STOP=1 -q -d "$NEW_URL" -c 'set client_min_messages = error' -c 'analyze'
   echo "PROVEN THE SAME: $(wc -l < "$d/new.content" | tr -d ' ') tables, $(awk -F'\t' '{s+=$2} END{print s+0}' "$d/new.content") rows, $(wc -l < "$d/new.counters" | tr -d ' ') counters, $(grep -c 'Type: POLICY' "$d/new.shape" || true) row rules, $((SECONDS-began)) seconds."
+}
+
+# Rights for tables that are made later belong to the user who makes them. Here everything has one new owner, so they are set for that one.
+later_rights() {
+  [ -s "$d/list.later" ] || return 0
+  pg_restore --use-list="$d/list.later" -f - "$d/dump" | grep '^ALTER DEFAULT PRIVILEGES ' | sed -E 's/^ALTER DEFAULT PRIVILEGES FOR ROLE ("([^"]|"")+"|[^ ]+) /ALTER DEFAULT PRIVILEGES /' > "$d/later.sql"
+  psql -X -v ON_ERROR_STOP=1 -q --single-transaction -d "$NEW_URL" -f "$d/later.sql"
+  echo "Rights for later tables of $(awk '{print $NF}' "$d/list.later" | sort -u | xargs) now count for tables that $me makes."
 }
 
 rights_back() {

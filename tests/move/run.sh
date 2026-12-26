@@ -75,6 +75,11 @@ check "after repairing everything they are the same again" 0 "SAME:" compare
 
 fi; if is users; then echo "- users and their rights"; fresh
 check "keeps the rights of all users" 0 "All [0-9]* old rights are there" copy app one RIGHTS=keep put
+check "says whose rights for later tables it moved" 0 "of postgres now count for tables that app_migrator makes" cat "$out/$n.txt"
+as app/OWNER_URL -c "create table made_later (x int)" >/dev/null
+check "a table made later gets its rights by itself" 0 "^0$" as app/API_URL -c "select count(*) from made_later"
+check "but not more than before" 1 "permission denied" as app/API_URL -c "insert into made_later values (1)"
+as app/OWNER_URL -c "drop table made_later" >/dev/null
 check "a protected row is visible to the right user only" 0 "^x$" as app/API_URL -c "set app.owner = 'a'" -c "select body from secrets_by_owner"
 new "revoke select on secrets_by_owner from app_api"
 check "notices one missing right" 1 "secrets_by_owner.*app_api.*SELECT" copy app one rights
