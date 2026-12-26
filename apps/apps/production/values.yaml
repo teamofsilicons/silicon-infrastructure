@@ -1,0 +1,105 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: apps
+environment: production
+group: core
+commit: a12dc02068414500f70e18b88a026fd5696665f9
+host: backend.apps.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/apps
+  digest: sha256:a4ebd079f580aefaf6bf97daadad8d46f52b2aef9629a43b3f7c6e390ee4502e
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 256Mi
+    memory_limit: 1Gi
+    tmp: 3328Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    APPS_ACCOUNTS_APP_SECRET: APPS_ACCOUNTS_APP_SECRET
+    APPS_ACCOUNTS_SERVICE_TOKEN: APPS_ACCOUNTS_SERVICE_TOKEN
+    APPS_RUNNER_TOKEN: APPS_RUNNER_TOKEN
+    APPS_SIGNING_KEYS: APPS_SIGNING_KEYS
+    DATABASE_URL: DATABASE_URL
+    SILICON_APPS_PAGES_KEY: SILICON_APPS_PAGES_KEY
+    APPS_ALLOWED_ORIGINS: APPS_ALLOWED_ORIGINS
+    APPS_FRIENDLINESS_REVIEWERS: APPS_FRIENDLINESS_REVIEWERS
+    APPS_HISTORICAL_APP_IDS: APPS_HISTORICAL_APP_IDS
+    APPS_IMPORT_ACCOUNTS: APPS_IMPORT_ACCOUNTS
+    APPS_RUNNER_TARGETS: APPS_RUNNER_TARGETS
+    APPS_RUNNER_URL: APPS_RUNNER_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+moveData:
+  commands:
+  - - /move-data
+    - --from
+    - /old
+  settings:
+    TMPDIR: /old
+  secrets: {}
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 512Mi
+    memory_limit: 2Gi
+    tmp: 3328Mi
+  room: 20Gi
+workers: []
+jobs: []
+settings:
+  APPS_BIND: 0.0.0.0:8080
+buckets:
+- name: files
+  env: APPS_FILES_BUCKET
+secrets:
+  path: /silicon/production/apps
+  version: '1'
+  shared:
+  - APPS_ACCOUNTS_APP_SECRET
+  - APPS_ACCOUNTS_SERVICE_TOKEN
+  - APPS_RUNNER_TOKEN
+  - APPS_SIGNING_KEYS
+  - DATABASE_URL
+  - SILICON_APPS_PAGES_KEY
+  - APPS_ALLOWED_ORIGINS
+  - APPS_FRIENDLINESS_REVIEWERS
+  - APPS_HISTORICAL_APP_IDS
+  - APPS_IMPORT_ACCOUNTS
+  - APPS_RUNNER_TARGETS
+  - APPS_RUNNER_URL
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: true
+stop:
+  seconds: 30
+maxRequestSeconds: 180
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
