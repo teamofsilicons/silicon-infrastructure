@@ -1,0 +1,103 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: commit
+environment: production
+group: app
+commit: e45c2f27cc7d41f98eb0c5ad9a656c20c5defa3d
+host: backend.commit.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/commit
+  digest: sha256:38b900c1c32015a045411560e05f071d87ad60f0ade8c72e570e986e912ca891
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    COMMIT_ACCOUNTS_WEBHOOK_SECRET: COMMIT_ACCOUNTS_WEBHOOK_SECRET
+    COMMIT_API_DATABASE_URL: COMMIT_API_DATABASE_URL
+    COMMIT_APP_SECRET: COMMIT_APP_SECRET
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /server
+  - worker
+  health: true
+  reachable: false
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 50m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 3
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
+  settings: {}
+  secrets:
+    COMMIT_DATABASE_URL: COMMIT_WORKER_DATABASE_URL
+    COMMIT_POSTMARK_SERVER_TOKEN: COMMIT_POSTMARK_SERVER_TOKEN
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  COMMIT_API_DATABASE_ROLE: commit_api
+  COMMIT_ENVIRONMENT: production
+  COMMIT_SCHEMA_OWNER: commit
+  COMMIT_WORKER_DATABASE_ROLE: commit_worker
+buckets: []
+secrets:
+  path: /silicon/production/commit
+  version: '1'
+  shared:
+  - COMMIT_ACCOUNTS_WEBHOOK_SECRET
+  - COMMIT_API_DATABASE_URL
+  - COMMIT_APP_SECRET
+  - COMMIT_POSTMARK_SERVER_TOKEN
+  - COMMIT_WORKER_DATABASE_URL
+  migrate:
+  - COMMIT_MIGRATOR_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 15
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
