@@ -15,7 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = re.search(r"argo-cd/(v[0-9.]+)/", (ROOT / "argocd/install/kustomization.yaml").read_text()).group(1)
 
-HELPERS = dict(re.findall(r"- name: ([a-z-]+)\n\s+repo: \S+\n\s+version: v?([0-9.]+)", (ROOT / "argocd/production/platform.yaml").read_text()))
+HELPERS = dict(re.findall(r"- helper: ([a-z-]+)\n\s+repo: \S+\n\s+version: v?([0-9.]+)", (ROOT / "argocd/production/platform.yaml").read_text()))
 RAW = "https://raw.githubusercontent.com"
 ADDRESSES = [f"{RAW}/argoproj/argo-cd/{VERSION}/manifests/crds/{name}-crd.yaml" for name in ("application", "applicationset", "appproject")] + [
     f"{RAW}/external-secrets/external-secrets/v{HELPERS['external-secrets']}/config/crds/bases/external-secrets.io_clustersecretstores.yaml",

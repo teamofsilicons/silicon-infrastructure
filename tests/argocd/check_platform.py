@@ -156,11 +156,11 @@ if not right:
 accounts = {n for kind, n in now if kind == "ServiceAccount"}
 for h in more:
     (OUT / "values.yaml").write_text(h["values"])
-    text = helm("template", h["name"], h["name"], "--repo", h["repo"], "--version", h["version"], "-n", "platform", "-f", "/out/values.yaml", "--include-crds")
-    (OUT / f"helper-{h['name']}.yaml").write_text(text)
+    text = helm("template", h["helper"], h["helper"], "--repo", h["repo"], "--version", h["version"], "-n", "platform", "-f", "/out/values.yaml", "--include-crds")
+    (OUT / f"helper-{h['helper']}.yaml").write_text(text)
     part = objects(text)
     accounts |= {n for kind, n in part if kind == "ServiceAccount"}
-    if h["name"] == "external-secrets":
+    if h["helper"] == "external-secrets":
         check(part["Deployment", "external-secrets"]["spec"]["template"]["spec"]["nodeSelector"] == {"karpenter.sh/capacity-type": "on-demand"}, "External Secrets runs on a normal server")
     for (kind, n), o in part.items():
         if kind == "Deployment":
