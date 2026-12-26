@@ -84,6 +84,17 @@ check(app["loadBalancers"] == ["public"] and other_app["loadBalancers"] == ["pub
 check([h["helper"] for h in helpers] == ["external-secrets", "metrics-server"] and [h["helper"] for h in more][2:] == ["cert-manager"], "switch certificates adds cert-manager")
 # In a matrix the first list wins, and a cluster brings these fields itself. The same name in ours would give every helper the cluster's name.
 check(not {"name", "nameNormalized", "server", "project", "metadata"} & {field for h in more for field in h}, "no field of the helpers has the name of a cluster's field")
+# Kubernetes' level "restricted" forbids ports on a server. On 26 December 2026 LiveKit therefore didn't start in Mumbai, and no test had seen it before.
+open_level = yaml.safe_load((ROOT / "platform/values.yaml").read_text())["callPortsNamespaces"]
+needs_ports = sorted({f.parts[-3] for f in (ROOT / "apps").glob("*/production/pod.yaml") if re.search(r"^ +calls_server: true", f.read_text(), re.M)})
+labels = yaml.safe_dump(sets["backends"]["template"]["spec"]["syncPolicy"]["managedNamespaceMetadata"]["labels"], width=1000)
+level = {n: {k.split("/")[1]: v for k, v in fill(labels, {"path": {"segments": ["apps", n, "production"]}}).items()} for n in [*open_level, "accounts", "hook"]}
+check(needs_ports == open_level and all(v == {"enforce": "privileged" if n in open_level else "restricted", "warn": "restricted", "audit": "restricted"} for n, v in level.items()),
+      f"only {open_level} may open ports on a server, everybody else has the strict level")
+guard, bound = now["ValidatingAdmissionPolicy", "call-ports"]["spec"], now["ValidatingAdmissionPolicyBinding", "call-ports"]["spec"]
+check(guard["failurePolicy"] == "Fail" and bound["validationActions"] == ["Deny"]
+      and bound["matchResources"]["namespaceSelector"]["matchExpressions"] == [{"key": "kubernetes.io/metadata.name", "operator": "In", "values": open_level}],
+      "and there our own rule refuses the rest, also when it can't decide")
 page = other["Ingress", "back-soon"]
 answer = json.loads(page["metadata"]["annotations"]["alb.ingress.kubernetes.io/actions.back-soon"])
 check(("Ingress", "back-soon") not in now and answer == {"type": "fixed-response", "fixedResponseConfig": {
