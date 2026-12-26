@@ -31,7 +31,7 @@ chart() { tests/chart/static.sh; } # lint, render, kubeconform, the script's tes
 unit() { "$python" -m unittest discover -s deploys/tests; }
 conform() { # folder with the schemas of other people's kinds, then the paths to check
   local schemas="$1"; shift; mkdir -p "$out/cache-$schemas"
-  again inside -v "$out:/out:ro" "$kubeconform" -strict -summary -skip CustomResourceDefinition,APIService -kubernetes-version 1.37.4 -cache "/out/cache-$schemas" \
+  again inside --user "$(id -u):$(id -g)" -v "$out:/out" "$kubeconform" -strict -summary -skip CustomResourceDefinition,APIService -kubernetes-version 1.37.4 -cache "/out/cache-$schemas" \
     -schema-location "/out/$schemas/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json" -schema-location default "$@"
 }
 argocd() { # our own files, and Argo CD as it is after our changes to it
