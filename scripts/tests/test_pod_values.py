@@ -447,13 +447,13 @@ class Render(Base):
         self.assertIn("SENTRY_URL", self.values(pod=pod, settings=SETTINGS + "optional_secrets: [SENTRY_URL]\n")["server"]["secrets"])
 
     def test_own_valkey(self):
+        self.refused("goes only together with", settings=SETTINGS + "own_valkey: true\n")
         with_it = POD.replace("valkey: false", "valkey: true")
         self.assertNotEqual(with_it, POD)
         values = self.values(pod=with_it, settings=SETTINGS + "own_valkey: true\n")
         self.assertEqual((values["ownValkey"], values["privateAccess"]["valkey"]), (True, False))
         values = self.values(pod=with_it)
         self.assertEqual((values.get("ownValkey"), values["privateAccess"]["valkey"]), (None, True))
-        self.refused("goes only together with", settings=SETTINGS + "own_valkey: true\n")
 
     def test_from_store(self):
         pod = POD.replace("  HOOK_LINK_URL: Where links lead\n", "  HOOK_LINK_URL: Where links lead\n  HOOK_ADMINS: Who runs it\n") + "migrate_secrets: [MIGRATOR_URL]\n" + WORKER + (
