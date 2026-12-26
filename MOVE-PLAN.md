@@ -11,10 +11,27 @@ Last updated: 2026-12-26. A plan only: nothing here has been started. The steps 
 ## Practice, while the live apps keep running
 
 1. Copy each database into `<app>_practice` on the new server (`move/README.md`). The tool looks at one frozen moment, so the comparison is exact although people work.
-2. Start the pods in **practice mode**. A copy contains real messages, reminders, webhooks and payments that wait to be sent, and some workers delete files. So practice pods have no way out except to
-   other practice pods, their own buckets, stand-ins instead of keys for Ting, push, email, payments and providers, and no workers or timed jobs.
+2. Start the pods in **practice mode**. A copy contains real messages, reminders, webhooks and payments that wait to be sent, and some programs delete files. So practice pods:
+   - get **no real secret**, only the address of their own copied database. Every other key is made up in the right format;
+   - reach only each other, the database and their own practice buckets, nothing else;
+   - run no workers and no timed jobs. Where the timer is inside the server, the app needs a switch for it first (table below).
 3. Run `migrate` and the app's own `move-data`. Sign in, read old data, save something new, open an old file, open one encrypted record.
 4. Write down how long everything took. That is the length of the pause.
+
+### What must be true before a practice copy
+
+| App | Condition |
+|---|---|
+| Accounts | Its server handles a new database's transaction numbers (`xid8`). After every copy `migrate` runs before the first start |
+| Payments | `PAYMENTS_TIMER=off` exists: the timer renews subscriptions and charges cards. Empty `sessions` and `oauth_flows` after the comparison |
+| Browser | `SB_PRACTICE_COPY=true` is tested |
+| Waveform | `WAVEFORM_TIMED_WORK` exists. The made-up `WAVEFORM_ENCRYPTION_KEY` has 64 characters from 0-9 and a-f |
+| Contacts | A made-up `CONTACTS_ENCRYPTION_KEY`, so that nobody's real sign-in is used up |
+| Calc, Extend, Ring | A bucket of their own: they delete files that the copied database doesn't name |
+| Briefcase | A third bucket, and no right to take on roles in other people's accounts |
+| Connect | No server on a copy of real records at all. `move-data` compares every record; its pods practise with made-up data |
+
+Webhooks between our apps can't be tested in the practice, because apps refuse private addresses. So one real webhook from Accounts to another app is tested right after the move.
 
 ## The pause: all apps at once
 
@@ -23,19 +40,20 @@ All last copies come from the same pause, because apps remember how far they hav
 1. **Stop** all old programs, workers, timers and backup timers. Let long requests finish first (Waveform: 10 minutes). Calc's backup timer would start Calc again, so it stops first.
 2. **Copy and compare** all Postgres databases with `move/all.sh`. It starts only when nobody is connected any more. Meanwhile `move-data` for SQLite and files.
 3. Each app's `migrate`, then its rights file if it has one. Check the rights with the tool.
-4. **Start the new pods,** first Accounts, then Organizations, Contacts and Ting, then all others, with the real keys. Hook after Ting.
-5. Test through the new load balancer's own address.
-6. Ask the old databases once more: did anybody write since the copy? (`copy-postgres.sh still`)
-7. **Change the addresses** at Namecheap. The waiting time (TTL) was set to 60 seconds the day before.
-8. Watch for an hour: errors, sign-ins, waiting messages. Razorpay: look in its dashboard whether the webhook is still on. It switches it off after 24 hours without an answer.
+4. **Change what Accounts keeps for the other apps:** ten webhook addresses and two sign-in return addresses still point to the old places. They are data, so they move along unchanged. The Accounts manager has the list.
+5. **Start the new pods,** first Accounts, then Organizations, Contacts and Ting, then all others, with the real keys. Hook after Ting.
+6. Test through the new load balancer's own address.
+7. Ask the old databases once more: did anybody write since the copy? (`copy-postgres.sh still`)
+8. **Change the addresses** at Namecheap. The waiting time (TTL) was set to 60 seconds the day before.
+9. Watch for an hour: errors, sign-ins, waiting messages. Razorpay: look in its dashboard whether the webhook is still on. It switches it off after 24 hours without an answer.
 
 ## The way back
 
 | When | What we do | What is lost |
 |---|---|---|
-| Before step 7 | Stop the new pods, start the old programs | Nothing |
-| After step 7, new version did not change the structure | Pause again, copy back into a **new, empty** database next to the old one, start the old programs with it, change the addresses back | Nothing |
-| After step 7, structure changed | Old programs may refuse it (Payments, Waveform and Contacts say so). Then we repair forward | Nothing |
+| Before step 8 | Stop the new pods, start the old programs | Nothing |
+| After step 8, new version did not change the structure | Pause again, copy back into a **new, empty** database next to the old one, start the old programs with it, change the addresses back | Nothing |
+| After step 8, structure changed | Old programs may refuse it (Payments, Waveform and Contacts say so). Then we repair forward | Nothing |
 
 Never copy back over an old database. It is the last proof of what was there. Workers are special: an old worker doesn't know what the new one has already sent, and would send it again.
 
@@ -53,6 +71,8 @@ Without the same keys every number is right and people's data still can't be rea
 | Remind | `REMIND_ENCRYPTION_KEYRING`, `REMIND_ENCRYPTION_CURRENT_VERSION` |
 | DM | `DM_DATA_KEY` |
 | Waveform | `WAVEFORM_ENCRYPTION_KEY`, `WAVEFORM_IDEMPOTENCY_DIGEST_KEY` |
+| Contacts | `CONTACTS_ENCRYPTION_KEY` (only sign-ins depend on it) |
+| Ring | the key that encrypts saved sign-ins |
 | All others | Their managers have not named any yet. Ask before the practice |
 
 ## How each project's data moves
@@ -63,7 +83,8 @@ Without the same keys every number is right and people's data still can't be rea
 | Postgres run by AWS (RDS) | Remind, DM, Briefcase, Commit, Extend, Waveform, Starter | The same tool |
 | SQLite | Apps, Browser, Connect, Ring, Ting; Starter has a small one next to its Postgres | The project's own `move-data` |
 | Files on the server | Interfaces, Calc, Present, Write, Stream | `move-data` to S3, with checksums. It needs the copied database, so it runs after it |
-| Files in S3 | Briefcase and others | They stay in their bucket, and the new app gets access. Old and new worker must never run at the same time, because both delete |
+| Files in S3, copied to a new bucket in Mumbai | Briefcase, Browser | The files are copied under the same names. The old bucket stays, and the new app gets no right to change it |
+| Other files in S3 | the rest | They stay in their bucket, and the new app gets access. Old and new worker must never run at the same time, because both delete |
 
 Space Station is paused and doesn't move. The old servers are in the US, the new ones in Mumbai, so every copy travels far: it goes encrypted, and never over an open database port.
 

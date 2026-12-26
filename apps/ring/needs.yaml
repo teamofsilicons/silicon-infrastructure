@@ -1,0 +1,49 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app ring --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: ring
+group: app
+host: backend.ring.teamofsilicons.com
+postgres: true
+postgres_users: []
+files:
+- name: audio
+  holds: Recordings of calls, voicemail and greetings
+  browser: true
+aws: []
+valkey: true
+other: []
+tcp:
+- 7881
+udp:
+- 3478
+- 7882
+- 7883
+- 7884
+- 7885
+- 7886
+- 7887
+- 7888
+- 7889
+- 7890
+- 7891
+- 7892
+certificate: ''
+calls_server: true
+secrets:
+- DATABASE_URL
+- DEEPGRAM_API_KEY
+- OPENAI_API_KEY
+- RING_ACCOUNTS_APP_SECRET
+- RING_ACCOUNTS_WEBHOOK_SECRET
+- RING_APNS_KEY_BASE64
+- RING_ENCRYPTION_KEY
+- RING_FCM_SERVICE_ACCOUNT_BASE64
+- RING_LIVEKIT_API_KEY
+- RING_LIVEKIT_API_SECRET
+- RING_LIVEKIT_KEYS
+- RING_MEDIA_SECRET
+- RING_VALKEY_PASSWORD
+- RING_VAPID_PRIVATE_KEY
+migrate_secrets: []
+images: []

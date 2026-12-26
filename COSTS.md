@@ -10,7 +10,7 @@ Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`
 | Postgres `db.t4g.medium`, one zone, 30 GB | $65 |
 | Servers: one normal and one Spot `t4g.large` | $49 |
 | Load balancer for web traffic, with its two addresses | $26 |
-| Entrance for Stream's UDP. Off until we know that it is needed | $25 |
+| Entrance for Stream's UDP. The installed programs need it from the start | $25 |
 | Server for live calls, `t4g.medium` | $24 |
 | AWS looks after the servers (EKS Auto Mode) | $8 |
 | Addresses and disks of the two large servers | $12 |

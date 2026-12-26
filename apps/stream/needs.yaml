@@ -13,7 +13,7 @@ other: []
 tcp: []
 udp:
 - 8781
-certificate: ''
+certificate: quic.stream.teamofsilicons.com
 calls_server: false
 secrets:
 - ACCOUNTS_APP_SECRET

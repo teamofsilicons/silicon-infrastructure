@@ -1,0 +1,29 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app write --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: write
+group: app
+host: backend.write.teamofsilicons.com
+postgres: true
+postgres_users: []
+files:
+- name: uploads
+  holds: Pictures in docs, and the originals of files people opened
+  browser: false
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- WRITE_ACCOUNTS_WEBHOOK_SECRET
+- WRITE_APP_SECRET
+- WRITE_DATABASE_URL
+- WRITE_DEEPGRAM_API_KEY
+- WRITE_POSTMARK_TOKEN
+- WRITE_TICKET_SECRET
+migrate_secrets: []
+images:
+- converter
