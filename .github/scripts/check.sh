@@ -36,7 +36,12 @@ conform() { # folder with the schemas of other people's kinds, then the paths to
 }
 argocd() { # our own files, and Argo CD as it is after our changes to it
   "$python" tests/argocd/argo_schemas.py "$out/argocd-schemas" && mkdir -p "$out/argocd-install" || return 1
-  inside --entrypoint kubectl "$kubectl" kustomize argocd/install > "$out/argocd-install/all.yaml" || return 1
+  local wait # Argo CD's own file comes from GitHub, whose file server sometimes doesn't answer. Any other mistake is reported at once
+  for wait in 15 45 90 0; do
+    inside --entrypoint kubectl "$kubectl" kustomize argocd/install > "$out/argocd-install/all.yaml" 2> "$out/argocd-install/problem.txt" && break
+    if [ "$wait" = 0 ] || ! grep -q 'raw.githubusercontent.com' "$out/argocd-install/problem.txt"; then cat "$out/argocd-install/problem.txt" >&2; return 1; fi
+    sleep "$wait"
+  done
   conform argocd-schemas argocd/production /out/argocd-install/all.yaml
 }
 platform() { # the shared parts of the cluster, with Terraform's settings and switches passed through all files

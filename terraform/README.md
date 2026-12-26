@@ -14,6 +14,7 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/6-sign-ins` | Off. Tables where 13 of our websites at Vercel remember who is signed in | cents |
 | `production/7-helper` | Off. A small server in the old region that reads the old databases on RDS. Only for the days of the move | less than 1 cent an hour |
 | `production/8-small-server` | One small server for older programs of ours outside the cluster, on the shared Postgres | about $13 a month |
+| `production/9-checker` | The server that checks Linux packages for Apps, locked away in a network of its own. It takes the place of `4-checker` | about $15 a month |
 | `modules/` | The building blocks of the folders above | |
 
 The servers themselves and the load balancers are not here. The cluster makes them, after the settings in `platform/`.
