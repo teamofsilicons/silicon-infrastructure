@@ -1,6 +1,7 @@
 # Used by copy-postgres.sh and compare-postgres.sh. It only reads. SNAPSHOT (optional): look at exactly this frozen moment.
 export LC_ALL=C
 sql() { PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=0 -c search_path=pg_catalog' psql -X -v ON_ERROR_STOP=1 -qAt -F $'\t' "$@"; }
+sums() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 sorted() { sort -t $'\t' -k1,1; } # by name, the way join wants it
 ours() { echo "$1 !~ '^pg_' and $1 <> 'information_schema'"; }
 
@@ -78,6 +79,11 @@ server_numbers() {
     union all select 'default of ' || d.adrelid::regclass::text from pg_attrdef d where pg_get_expr(d.adbin, d.adrelid) ~ 'txid_|pg_current_(xact|snapshot|wal)'
     union all select 'function ' || p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where $(ours n.nspname) and p.prosrc ~ 'txid_|pg_current_(xact|snapshot|wal)'"
 }
+
+# How many others are connected to this database. Postgres tells a normal user nothing about the kind of somebody else's connection, only its user.
+# So without a kind, a connection with a user counts. The ones without a user are Postgres' own cleaning.
+connected() { sql -d "$1" -c "select count(*) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()
+  and coalesce(backend_type, case when usesysid is null then 'its own' else 'client backend' end) = 'client backend'"; }
 
 # Rows written since the server's numbers began. When this changes after the copy, somebody has written to the old database.
 writes() { sql -d "$1" -c "select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) from pg_stat_user_tables"; }

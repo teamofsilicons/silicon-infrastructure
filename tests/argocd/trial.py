@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Runs inside the trial cluster (run.sh starts it). It is a stand-in for GitHub: git over HTTP, commit statuses, starting a
 workflow. And it makes the releases with the same commands as .github/workflows/deploy.yml. Everything else is real: Argo CD,
-the chart, the sample app, release.py, record_release.py, setup.sh. Seven apps, side by side: one for each way a release can go, and one that moves from an old server."""
+the chart, the sample app, release.py, record_release.py, setup.sh. Seven apps, side by side: one for each way a release can go, and one that moves from an old server.
+Next to them the pod that puts the old databases into the new server (move/pod.sh)."""
 import base64
 import collections
 import contextlib
@@ -14,6 +15,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -21,6 +24,9 @@ import threading
 import time
 import urllib.parse
 from pathlib import Path
+
+sys.path.insert(0, "/repo/tests/move")
+from test_fetch import Storage  # noqa: E402  pylint: disable=wrong-import-position,import-error
 
 HOST, REPO = "github.trial.svc", "teamofsilicons/silicon-infrastructure"
 WORK = Path("/tmp/work")
@@ -510,6 +516,59 @@ def alone():
     check("alone", len({v.rsplit("-", 1)[0] for v in versions}) == 1, "no visitor ever saw the broken version")
 
 
+class Shelf(Storage):
+    """A stand-in for S3 that hangs up once in the middle of every file. On port 5432, because the network rules let pods go there inside the cluster."""
+    shelf, broke = {}, set()
+
+    def do_GET(self):  # noqa: N802
+        self.data = self.shelf[self.path.split("?")[0]]
+        self.cuts = [] if self.path in self.broke else [len(self.data) // 2]
+        self.broke.add(self.path)
+        super().do_GET()
+
+    @classmethod
+    def lines(cls, name, data):
+        """Puts a file there. The answer is the two lines for send-files.sh and pod.sh."""
+        cls.shelf[f"/{name}"] = data
+        return f"http://{socket.gethostbyname(socket.gethostname())}:5432/{name}?signature=very-secret\n{hashlib.sha256(data).hexdigest()}\n"
+
+
+def copying():
+    """move/pod.sh: takes a database, fetches that copy over a link like one from far away, puts it into a new one, and opens the door for this computer."""
+    def pod(*command, give=None, fine=True):
+        return run("bash", COPY / "move/pod.sh", *command, give=give or "", fine=fine, limit=700)
+
+    def sql(database, text):
+        return k("-n", "trial", "exec", "-i", "postgres", "--", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt", "-d", database, give=text).strip()
+
+    sql("postgres", "create database far;\ncreate database near;\n")
+    sql("far", "create table people (id bigserial primary key, name text);\ninsert into people (name) select md5(i::text) from generate_series(1, 200000) i;\n")
+    check("copying", "ready" in pod("start", "postgres.trial.svc"), "the pod runs")
+    check("copying", pod("start", "postgres.trial.svc", fine=False).returncode == 2, "it is not made twice")
+    pod("save", "list", give="people /work/old /work/new OTHER_SORTING=yes\n")
+    pod("save", "old", give="postgres://postgres:test-only@postgres.trial.svc/far\n")
+    pod("save", "new", give="postgres://postgres:test-only@postgres.trial.svc/near\n")
+    check("copying", "All 1 databases are taken" in pod("run", "/move/all.sh", "take", "/work/list", "/work/there"), "the old side takes it")
+    tar = subprocess.run(["kubectl", "-n", "move", "exec", "copy", "-c", "postgres", "--", "tar", "-C", "/work/there/people", "-cf", "-", "."], capture_output=True, check=True, timeout=120).stdout
+    done = pod("fetch", "copies/people", give=Shelf.lines("people.tar", tar), fine=False)
+    check("copying", done.returncode == 0 and "the connection broke" in done.stderr, f"the pod fetches {len(tar) // 1000} kB itself, and goes on after a broken connection {'' if done.returncode == 0 else done.stderr[-500:]}")
+    check("copying", "secret" not in done.stdout + done.stderr + k("-n", "move", "logs", "copy", "--all-containers"), "the link is in no log")
+    done = pod("run", "env", "SOME=yes", "/move/all.sh", "put", "/work/list", "/work/copies", fine=False)
+    check("copying", done.returncode == 0 and "All 1 databases are copied and proven" in done.stdout, f"the new side puts it in and proves it {'' if done.returncode == 0 else done.stdout[-900:] + done.stderr[-500:]}")
+    check("copying", sql("near", "select count(*), max(id) from people;") == "200000|200000", "all 200,000 rows are in the new database")
+    door = subprocess.Popen(["bash", str(COPY / "move/pod.sh"), "door"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # pylint: disable=consider-using-with
+    door.stdout.readline()
+    with socket.create_connection(("127.0.0.1", 15432), timeout=20) as line:
+        line.sendall(struct.pack("!ii", 8, 80877103))            # "do you speak TLS?" Postgres answers S or N
+        answer = line.recv(1)
+    door.terminate()
+    check("copying", answer in (b"S", b"N"), f"through the door the new database answers ({answer!r})")
+    outside = pod("run", "timeout", "5", "bash", "-c", f"exec 3<>/dev/tcp/{socket.gethostbyname(socket.gethostname())}/8080", fine=False)
+    check("copying", outside.returncode != 0, "it reaches nothing else in our network")
+    pod("away")
+    check("copying", k("get", "namespace", "move", fine=False).returncode != 0, "nothing is left of it")
+
+
 def moves():
     """The day an app moves, step by step as in FINAL-DEPLOYMENT.md, with by_hand.py and send-files.sh. Then the way back, and starting again."""
     sys.path.insert(0, str(COPY / "deploys"))
@@ -542,12 +601,20 @@ def moves():
 
     release("moves", 1)
 
-    def send(files):
+    def send(files, link=False):
         folder = WORK / f"old-{len(files)}"
         for name, text in files.items():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(text)
-        done = run("bash", "-c", f"tar -C {folder} -cf - . | bash {COPY}/move/send-files.sh moves", fine=False, limit=600)
+        if link:
+            tar = subprocess.run(["tar", "-C", folder, "-cf", "-", "."], capture_output=True, check=True).stdout
+            lines = Shelf.lines("moves.tar", tar)
+            wrong = run("bash", COPY / "move/send-files.sh", "moves", give=lines.split("\n", 1)[0] + "\n" + "0" * 64 + "\n", env={"LINK": "yes"}, fine=False, limit=600)
+            check("moves", wrong.returncode == 1 and "SHA-256 is another one" in wrong.stderr, "other bytes than expected: the pod keeps nothing and goes on waiting")
+            done = run("bash", COPY / "move/send-files.sh", "moves", give=lines, env={"LINK": "yes"}, fine=False, limit=600)
+            check("moves", "secret" not in done.stdout + done.stderr, "the link is not printed")
+        else:
+            done = run("bash", "-c", f"tar -C {folder} -cf - . | bash {COPY}/move/send-files.sh moves", fine=False, limit=600)
         return done.returncode, done.stdout + done.stderr
 
     code, text = send({"first.txt": "2020-01-01 10:00:00+00\nno time at all\n"})
@@ -555,8 +622,8 @@ def moves():
     check("moves", rows("select count(*) from migrations") == "1" and rows("select count(*) from visits") == "0", "migrate has run, and no half of the old data stayed")
     check("moves", not servers(), "nothing else of the app runs")
     press("again")
-    code, text = send({"first.txt": "2020-01-01 10:00:00+00\n2020-01-02 10:00:00+00\n", "more/second.txt": "2020-01-03 10:00:00+00\n"})
-    check("moves", code == 0 and "ITS DATA IS IN PLACE" in text, f"the old files are in the new database {'' if code == 0 else text[-600:]}")
+    code, text = send({"first.txt": "2020-01-01 10:00:00+00\n2020-01-02 10:00:00+00\n", "more/second.txt": "2020-01-03 10:00:00+00\n"}, link=True)
+    check("moves", code == 0 and "ITS DATA IS IN PLACE" in text, f"the pod fetched the old files over a link, and they are in the new database {'' if code == 0 else text[-600:]}")
     check("moves", rows("select count(*) from visits where at < '2021-01-01'") == "3" and not servers(), "all 3 old visits are there, and the app is still off")
     press("start")
     becomes("server and workers run", up)
@@ -580,8 +647,9 @@ def one(scenario):
 def main():
     prepare()
     install()
-    wanted = os.environ.get("ONLY", "").split() or APPS
-    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone, moves) if s.__name__ in wanted]
+    wanted = os.environ.get("ONLY", "").split() or (*APPS, "copying")
+    threading.Thread(target=http.server.ThreadingHTTPServer(("", 5432), Shelf).serve_forever, daemon=True).start()
+    threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone, moves, copying) if s.__name__ in wanted]
     for thread in threads:
         thread.start()
     end = time.monotonic() + 1260

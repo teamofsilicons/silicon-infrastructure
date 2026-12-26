@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Gives an old server's files to the app's own move-data program in the cluster, and waits for its result.
 #
-#   COPYFILE_DISABLE=1 tar -C FOLDER -cf - . | move/send-files.sh APP [KUBECTL_CONTEXT]
+#   COPYFILE_DISABLE=1 tar -C FOLDER -cf - . | move/send-files.sh APP [KUBECTL_CONTEXT]           from this computer
+#   LINK=yes move/send-files.sh APP [KUBECTL_CONTEXT] < TWO_LINES                                 the pod fetches the tar itself (fetch.py)
 #
+# TWO_LINES: a short-lived link to a plain tar in our storage, and the tar's SHA-256. The link stays out of every command and every log. A broken
+# connection goes on at the same byte. After a failure of the way itself, start it again: the pod still waits, and holds nothing half.
 # The app must be paused and have `move_data` in its settings.yaml. Its pod waits until the files have arrived. They go straight into the pod's own
 # disk, as /old, and are gone with the pod: nothing is saved on the way. A SHA-256 on both sides proves that every byte arrived.
 # It ends with 0 only when the app's program did. It needs kubectl and python3.
-set -euo pipefail; app="${1:?which app?}"; context="${2:-}"; t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
-[ ! -t 0 ] || { sed -n 2,9p "$0"; exit 2; }
+set -euo pipefail; here="$(cd "$(dirname "$0")" && pwd)"; app="${1:?which app?}"; context="${2:-}"; t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+[ ! -t 0 ] || { sed -n 2,13p "$0"; exit 2; }
 k() { kubectl ${context:+--context "$context"} -n "$app" "$@"; }
+exec 4<&0 0</dev/null   # the input is only for the pod
 pod() { k get pod -l app.kubernetes.io/component=move-data --sort-by=.metadata.creationTimestamp -o jsonpath="{.items[-1:].$1}" 2>/dev/null || true; }
 echo "$app: waiting for its move-data pod"
 for _ in $(seq 300); do name="$(pod metadata.name)"; [ -n "$(pod 'status.initContainerStatuses[0].state.running.startedAt')" ] && break; name=""; sleep 1; done
@@ -34,8 +38,13 @@ with tarfile.open(fileobj=i, mode="r|") as t:
         t.extract(m, "/old", filter="data"); files += m.isfile()
 while i.read(1 << 20): pass
 print(i.h.hexdigest(), files, i.size)'
-python3 -c "$send" "$t/sent" | k exec -i "$name" -c old-files -- python3 -c "$receive" > "$t/got"
-read -r got files size < "$t/got"
+if [ "${LINK:-}" = yes ]; then   # fetch.py compares the SHA-256 itself
+  k exec -i "$name" -c old-files -- python3 -c "$(cat "$here/fetch.py")" /old <&4 > "$t/got" || { echo "STOPPED: the files did not arrive. The line above says why"; exit 1; }
+  read -r got files size < "$t/got"; echo "$got" > "$t/sent"
+else
+  python3 -c "$send" "$t/sent" <&4 | k exec -i "$name" -c old-files -- python3 -c "$receive" > "$t/got"
+  read -r got files size < "$t/got"
+fi
 [ -n "$got" ] && [ "$got" = "$(cat "$t/sent")" ] || { echo "STOPPED: the files did not arrive whole. Delete the pod $name and see move/README.md"; exit 1; }
 echo "$app: $files files ($size bytes) arrived whole. Its program starts"
 k exec "$name" -c old-files -- touch /old/.complete
