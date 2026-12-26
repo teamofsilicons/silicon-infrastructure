@@ -94,7 +94,8 @@ spec:
 {{- range $open }}
 {{- if or .ports.tcp .ports.udp }}
 ---
-# Public ports besides 8080: callers come straight from the internet.
+# Public ports besides 8080: callers come straight from the internet. Our own pods are named too, because not every network counts pods as
+# "0.0.0.0/0" (Ring: `media` joins the calls of `livekit`).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -106,7 +107,9 @@ spec:
     matchLabels: {{- include "backend.selector" (list $ .component) | nindent 6 }}
   policyTypes: [Ingress]
   ingress:
-    - from: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+    - from:
+        - ipBlock: { cidr: 0.0.0.0/0 }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ $.Values.app }} } }
       ports:
         {{- range .ports.tcp }}
         - { port: {{ . }}, protocol: TCP }

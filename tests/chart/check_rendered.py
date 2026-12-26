@@ -195,6 +195,7 @@ for name, spec, cpu in (("livekit", livekit, "1"), ("media", media, "500m")):
     rule("calls", f"{name}: may run there, reserves all it needs", any(t.get("value") == "calls" for t in spec["tolerations"]) and spec["containers"][0]["resources"]["requests"]["cpu"] == cpu)
     rule("calls", f"{name}: five hours to finish", spec["terminationGracePeriodSeconds"] >= 18005)
 rule("calls", "ports on the server", {(x["hostPort"], x["protocol"]) for x in livekit["containers"][0]["ports"] if "hostPort" in x} == {(7881, "TCP"), (3478, "UDP"), (7882, "UDP"), (7883, "UDP")})
+rule("calls", "our own pods reach them too", {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "calls"}}} in parts[("NetworkPolicy", "calls-livekit-public")]["spec"]["ingress"][0]["from"])
 rule("calls", "only this program has them", "hostPort" not in str(media) + str(calls["calls"]) and "nodeSelector" not in calls["calls"])
 rule("calls", "livekit is healthy when its port is open", livekit["containers"][0]["livenessProbe"]["tcpSocket"] == {"port": 7880} and "httpGet" not in str(livekit))
 rule("calls", "the server ends before the new one starts, without waiting", calls["calls"]["terminationGracePeriodSeconds"] == 35)

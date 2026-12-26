@@ -52,9 +52,10 @@ NAME = re.compile(r"^[a-z]([a-z0-9-]*[a-z0-9])?$")
 HOST = re.compile(r"^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$")
 CPU = re.compile(r"^(\d+m|\d+(\.\d+)?)$")
 MEMORY = re.compile(r"^(\d+)(Ki|Mi|Gi)$")
-# Things that must never be in this repository. Only the kind is shown, never the value.
+# Things that must never be in this repository. Only the kind is shown, never the value. An account number stands alone: 12 digits in the
+# middle of a commit or a fingerprint are no account number (3 of 100 fingerprints have them).
 PRIVATE = [
-    ("an AWS account number", re.compile(r"(?<!\d)(?!0{12})\d{12}(?!\d)")),
+    ("an AWS account number", re.compile(r"(?<![0-9A-Za-z])(?!0{12})\d{12}(?![0-9A-Za-z])")),
     ("an AWS access key", re.compile(r"\b(AKIA|ASIA)[A-Z0-9]{16}\b")),
     ("a private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
     ("an address with a password in it", re.compile(r"://[^/\s:@]*:[^/\s@]+@")),

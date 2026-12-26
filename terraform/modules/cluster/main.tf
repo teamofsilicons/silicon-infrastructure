@@ -285,6 +285,29 @@ resource "aws_vpc_security_group_ingress_rule" "cluster_from_calls" {
   to_port                      = 443
 }
 
+# The programs on the call servers belong to Ring. They talk to Ring's own pods on our normal servers, and to each other.
+resource "aws_vpc_security_group_ingress_rule" "cluster_from_ring" {
+  for_each = {
+    ring-server = { port = 8081, what = "ring-media to the inner port of ring-server" }
+    valkey      = { port = 6379, what = "LiveKit to Valkey" }
+  }
+  security_group_id            = local.cluster_firewall
+  description                  = "Call servers: ${each.value.what}"
+  referenced_security_group_id = aws_security_group.calls.id
+  ip_protocol                  = "tcp"
+  from_port                    = each.value.port
+  to_port                      = each.value.port
+}
+
+resource "aws_vpc_security_group_ingress_rule" "calls_from_calls" {
+  security_group_id            = aws_security_group.calls.id
+  description                  = "Call servers: ring-media to LiveKit on another call server"
+  referenced_security_group_id = aws_security_group.calls.id
+  ip_protocol                  = "tcp"
+  from_port                    = 7880
+  to_port                      = 7880
+}
+
 output "name" {
   value = aws_eks_cluster.this.name
 }

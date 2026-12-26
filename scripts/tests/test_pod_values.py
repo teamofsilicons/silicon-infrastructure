@@ -133,6 +133,9 @@ stop_seconds: 30
         self.bad("also in env", "migrate_secrets: [HOOK_LINK_URL]\n")
         self.bad("neither in env nor in secrets", "optional: [NOBODY_KNOWS]\n")
         self.bad("AWS account number", "# 123456789012\n")
+        kinds = [found for found, pattern in pod_values.PRIVATE if pattern.search("sha256:4be210987654321a0f commit: a123456789012")]
+        self.assertEqual(kinds, [])   # 12 digits by chance inside a fingerprint
+        self.assertTrue(pod_values.PRIVATE[0][1].search("123456789012.dkr.ecr.example.com"))
 
     def test_size_and_scale(self):
         self.bad("is more than memory_limit", pod=POD.replace("memory: 128Mi", "memory: 1Gi"))
