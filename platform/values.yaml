@@ -17,7 +17,7 @@ movePodsAtNight: false
 
 # true: links to shared files under Briefcase's old name lead to today's address (templates/old-file-names.yaml).
 # First the certificate: old_names in terraform/production/1-base.
-oldFileNames: false
+oldFileNames: true
 
 # Switches. Set them in terraform/production/2-cluster (settings.auto.tfvars), not here.
 switches:
