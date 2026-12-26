@@ -3,13 +3,12 @@ Runs only with SST_COPIES=2 ("copies: 2" in the file start). Backends whose depl
 import base64, hashlib, hmac, json, re, secrets, threading, time, uuid
 from collections import Counter
 import httpx
-from st import base, stack
+from st import base, plan, stack
 from st.check import running, test
 from st.net import Http, until
 from st.people import Carbon, Silicon, address, signed
 
 GRACE = 5  # seconds after a kill in which a request may fail. The door notices a dead copy after 1 to 2
-SLOW = 35  # seconds for a clean stop. The cluster waits stop_seconds, 30 for most
 
 
 def shared_list(x, tag):
@@ -366,12 +365,14 @@ def stop(app, part, name):
     """As the cluster does it: no new requests, then the signal to stop. Gives a complaint or None."""
     if part == "server":
         stack.turn_door(without=[name]); time.sleep(1)
-    c, t = stack.get(name), time.time()
-    c.stop(timeout=SLOW + 5); took = time.time() - t; c.reload()
+    p = plan.pod(app)
+    of = next((x for x in p.get("workers") or [] if x["name"] == part), {})
+    c, t, slow = stack.get(name), time.time(), min(100, int(of.get("stop_seconds") or p.get("stop_seconds") or 30))  # nobody here works for longer than that
+    c.stop(timeout=slow + 5); took = time.time() - t; c.reload()
     code = c.attrs["State"]["ExitCode"]
     again(part, name)
     stack.turn_door()
-    return f"{name} did not stop cleanly: {took:.0f} s, exit {code}" if took > SLOW or code not in (0, 143) else None
+    return f"{name} did not stop cleanly: {took:.0f} s, exit {code}" if took > slow + 2 or code not in (0, 143) else None
 
 
 def again(part, name):
