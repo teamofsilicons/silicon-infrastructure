@@ -1,5 +1,7 @@
 env:
   APPS_BIND: 0.0.0.0:8080
-# APPS_RUNNER_*: the package checker stays on its server in another region for now. The way there is terraform/production/4-checker, still off.
-from_store: [APPS_ALLOWED_ORIGINS, APPS_FRIENDLINESS_REVIEWERS, APPS_HISTORICAL_APP_IDS, APPS_IMPORT_ACCOUNTS, APPS_RUNNER_TARGETS, APPS_RUNNER_URL]
+# The package checker stays on its server in another region for now, and nothing here reaches it. So Apps doesn't know it: with its address set, one
+# uploaded Linux package would hold up every other change in Apps for minutes. When terraform/production/4-checker is on, add APPS_RUNNER_TARGETS and
+# APPS_RUNNER_URL to this list. Then /v1/capabilities must say "reachable": true.
+from_store: [APPS_ALLOWED_ORIGINS, APPS_FRIENDLINESS_REVIEWERS, APPS_HISTORICAL_APP_IDS, APPS_IMPORT_ACCOUNTS]
 optional_secrets: [APPS_RUNNER_TOKEN]
