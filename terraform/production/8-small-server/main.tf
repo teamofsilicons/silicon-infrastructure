@@ -49,6 +49,16 @@ variable "disk_gb" {
   default     = 12
 }
 
+variable "may_store" {
+  description = "Secrets that it may write itself, for example [\"app/SETTINGS\"]. Only while an app moves in: afterwards empty again, so it only reads"
+  type        = set(string)
+  default     = []
+  validation {
+    condition     = alltrue([for n in var.may_store : can(regex("^[a-z][a-z0-9_-]*/[A-Z][A-Z0-9_]*$", n))])
+    error_message = "Name each one exactly, like app/NAME, without *."
+  }
+}
+
 provider "aws" {
   region              = local.base.region
   allowed_account_ids = var.account_id == null ? null : [var.account_id]
@@ -69,9 +79,10 @@ data "terraform_remote_state" "base" {
 data "aws_caller_identity" "current" {}
 
 locals {
-  base    = data.terraform_remote_state.base.outputs.for_cluster
-  name    = "${local.base.name}-small-server"
-  secrets = "/silicon/small-server"
+  base       = data.terraform_remote_state.base.outputs.for_cluster
+  name       = "${local.base.name}-small-server"
+  secrets    = "/silicon/small-server"
+  parameters = "arn:aws:ssm:${local.base.region}:${data.aws_caller_identity.current.account_id}:parameter${local.secrets}"
 }
 
 # ---- where the database is ----
@@ -154,12 +165,11 @@ resource "aws_iam_role_policy" "server" {
   role = aws_iam_role.server.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid      = "ItsOwnSecrets"
-      Effect   = "Allow"
-      Action   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
-      Resource = ["arn:aws:ssm:${local.base.region}:${data.aws_caller_identity.current.account_id}:parameter${local.secrets}/*"]
-    }]
+    Statement = concat([
+      { Sid = "ItsOwnSecrets", Effect = "Allow", Action = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"], Resource = ["${local.parameters}/*"] },
+      ], length(var.may_store) == 0 ? [] : [
+      { Sid = "WhileAnAppMovesIn", Effect = "Allow", Action = ["ssm:PutParameter"], Resource = [for n in sort(var.may_store) : "${local.parameters}/${n}"] },
+    ])
   })
 }
 

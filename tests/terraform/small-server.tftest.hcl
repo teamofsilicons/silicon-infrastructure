@@ -76,3 +76,30 @@ run "small_server" {
     error_message = "It keeps its address."
   }
 }
+
+run "while_an_app_moves_in" {
+  command = plan
+  module {
+    source = "../../terraform/production/8-small-server"
+  }
+  variables {
+    may_store = ["one/SETTINGS", "two/SETTINGS"]
+  }
+  assert {
+    condition = [for s in jsondecode(aws_iam_role_policy.server.policy).Statement : s.Resource if s.Action == ["ssm:PutParameter"]] == [
+      ["arn:aws:ssm:ap-south-1:000000000000:parameter/silicon/small-server/one/SETTINGS", "arn:aws:ssm:ap-south-1:000000000000:parameter/silicon/small-server/two/SETTINGS"]
+    ]
+    error_message = "It writes exactly the named secrets."
+  }
+}
+
+run "refuses_to_store_everything" {
+  command = plan
+  module {
+    source = "../../terraform/production/8-small-server"
+  }
+  variables {
+    may_store = ["one/*"]
+  }
+  expect_failures = [var.may_store]
+}
