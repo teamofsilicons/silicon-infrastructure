@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 17:35 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 17:37 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai. Extend may start later (step 14).
@@ -25,7 +25,7 @@ If not, it is stopped and copied together with them, its devices wait, and step 
 
 | Step | What | Who | Time |
 |---|---|---|---|
-| 1 | Do what can't wait | AWS manager, co-CTO | 1 hour |
+| 1 | Do what can't wait | AWS manager, co-CTO, Websites manager | 1 hour |
 | 2 | Finish AWS in Mumbai | AWS manager | 1 to 2 hours |
 | 3 | Everything is in `main`; GitHub builds all images | app managers, co-CTO | 1 hour |
 | 4 | Start the servers, store settings and keys | AWS manager, Websites manager; the CTO starts one command | 1 hour |
@@ -63,7 +63,8 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 |---|---|
 | All 21 apps are in `main`. Not every one of these versions has passed all its tests there yet. Extend is still missing, but the move doesn't wait for it | app managers |
 | 19 of 22 certificates still need their record at Namecheap (step 1). Extend also gets a new one, with its two addresses | co-CTO |
-| Vercel: 13 new projects (ten websites, three documentation sites). The sign-in tables of step 2 need their names | CTO, then Websites manager |
+| Vercel: the 13 new projects exist (26 December). For the sign-in tables of step 2, six of the 13 project names still have to be confirmed. They are in another account, which the Websites manager may not read yet | CTO, then Websites manager |
+| 15 page addresses must be added to their projects at Vercel, each with a certificate and one TXT record (step 1). Without that, visitors would get an error there | co-CTO says yes, then Websites manager |
 | How the copy tool reaches the old databases and the new ones at the same time. Found on 26 December, when we walked through this page on paper | AWS manager, infrastructure manager |
 | One line in Accounts' `deploy/pod.yaml` (`ACCOUNTS_REPORT_RECIPIENTS` is optional), or its release is refused | Accounts manager |
 | The websites' keys must get from our store at AWS to Vercel. The program for it is ready and tested with made-up values, never with the real Vercel. The CTO starts it in step 4, because it hands keys to another company | CTO, AWS manager |
@@ -72,14 +73,15 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 ## Before the pause: nobody notices anything
 
 ### Step 1. Do what can't wait
-**Who:** AWS manager (copies), co-CTO (Namecheap, mail). **Time:** 1 hour of work, spread until the day before the pause.
+**Who:** AWS manager (copies), co-CTO (Namecheap, mail), Websites manager (Vercel). **Time:** 1 hour of work, spread until the day before the pause.
 
 - **Stream:** copy its file with the rooms (`rooms.json`) into the private backup, **before anybody does anything else on that server.** Stream has no regular backup. We have a copy from 26 December, 07:22 IST, but the file has changed since.
 - **Ring:** copy the files of its calls once more **before 27 December, 05:30 IST.** After that the old storage archives them.
 - **Browser:** copy its new recordings from the evening of 27 December on, once a day. The old storage deletes them after two days.
 - **Namecheap:** add the certificate records **before 29 December, 07:44 IST.** Two come later, as soon as AWS names them: Extend's new one and the one for the page.
+- **Vercel:** add 15 page addresses to their projects, with their certificates: Accounts, Ting, the ten new websites and the three documentation sites. Each needs one TXT record at Namecheap. Visitors notice nothing, because the addresses still lead to the old servers.
 - **The day before the pause:** set the waiting time (TTL) to 60 seconds for every address that we change in step 6 or 11. Prepare the lists "closed" and "open" for Namecheap, and one for the `backend.` addresses.
-- **`docs.remind` gets an address of its own before step 11.** Today it follows `backend.remind`, and would lead to the new load balancer, which has nothing for it.
+- **`docs.remind` gets an address of its own before step 11.** Today it follows `backend.remind`, and would lead to the new load balancer, which has nothing for it. Its new place at Vercel is known, so it can move as soon as its site is built.
 - Somebody clicks on the link in AWS's mail about alarms. Without that no alarm arrives.
 
 **Good when:** the copies have the same size and checksum, and AWS shows all certificates as issued.
@@ -124,7 +126,8 @@ In this order, because each part needs the one before:
 - `argocd/install/setup.sh` starts the servers and Argo CD, the program that puts new versions live.
 - A program copies today's settings and keys inside AWS into the new store. Nobody sees a value. It makes the few new ones and compares the names.
 - **The CTO starts one command** that brings the websites' keys from that store to Vercel. Nobody sees them, but they pass through the memory of this Mac for a moment.
-- Then the Websites manager puts the other settings of the websites into Vercel and builds all of them once more from `main`, still hidden. A website keeps the settings it was built with. After that nobody builds an old one again.
+- Then the Websites manager puts the other settings of the websites into Vercel and builds all of them once more from `main`, still hidden. Among them is where each website finds its sign-in table. A website keeps the settings it was built with. After that nobody builds an old one again.
+- **Vercel allows 100 builds a day, and a cancelled build counts too.** So the 13 new projects are connected to GitHub only now, right before their build. **On this day and the day before, as few pushes as possible** to the repos of Accounts, Ting, Browser, Starter and Developers.
 - The three documentation sites need no backend and can move now.
 
 **Good when:** four parts say "Healthy", no name is missing, and every website has a finished build. From now on we also pay for the servers.
@@ -165,7 +168,7 @@ After 2 to 5 minutes a script asks all 23. Only when each one shows the page, we
 6. **Contacts, Organizations, Hook, Ting, and Accounts last.**
 
 Every program is also switched off for a restart of its server. Apps, Browser, Connect and Ting make one last backup after the stop, and we move that one. Stream's file is copied again too.
-**The old addresses may only say "away" (502 or 503) or nothing.** Never "OK": Razorpay would think its message arrived. Never "not found": installed programs would throw away their sign-in.
+**The old addresses may only say "away" (502 or 503) or nothing.** Never "OK": Razorpay would think its message arrived. Never "sign in", "not allowed" or "not found" (401, 403, 404), not even for a second: installed programs would throw away their sign-in, and Extend's devices their pairing.
 **Extend's two addresses stay on its old server** until its real data is in place in Mumbai. With its program stopped, the web server there says 502, and Extend's devices just try again, for days if they must. So that web server keeps running.
 
 **Good when:** no program is connected to any old database, and every old address says "away".
@@ -259,7 +262,7 @@ But Accounts reports signed-out and deleted people to it for only 72 hours, and 
 1. **Data:** ask its old database whether anybody wrote since step 7 (`move/copy-postgres.sh still`). If somebody did, copy it once more into a new, empty database.
 2. **Pairings that ran out during the pause** would end within seconds of the start. Count them on the copy. One line can give all pairings the time of the pause back; the co-CTO decides that. The same goes for step 9, if Extend goes along.
 3. `deploys/by_hand.py release extend`, then `start extend`. No address leads there yet, so ask the load balancer directly, as in step 10. The new database must hold as many paired devices as the old one.
-4. The co-CTO sends the list with **Extend's two addresses.** A device that was paired before must come back online by itself.
+4. The co-CTO sends the list with **Extend's two addresses.** A device that was paired before must come back online by itself, within about a minute and a half once it knows the new address.
 5. Put its new website online and sign in once. Then its page opens for visitors.
 6. If more than 72 hours have passed: Accounts sends its failed reports to Extend once more.
 
