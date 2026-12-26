@@ -271,7 +271,7 @@ The databases take a few minutes, but Briefcase's perhaps 25 (a guess, see step 
    - The seven started apps are good.
 2. **The CTO says yes.** This is the last moment to go back.
 3. **Backends:** send the list with the core's eight addresses (`--only core`), and Stream's own one for UDP (`quic.stream`). Each must answer; Payments still says 503.
-4. **The inner addresses of the core go off** (`only` in `terraform/production/3-names` names the second wave). As long as one is on, no other app can report anything to that app. Then one real message from Accounts must reach another app of the core.
+4. **The inner addresses of the core lead to the public load balancer** (`open` in `terraform/production/3-names` names the core's eight). Until then no other app can report anything to them. Don't delete these names now: our servers would remember "no such address" for up to 15 minutes. Then one real message from Accounts must reach another app of the core.
 5. **Payments starts.** Somebody who was signed in before still gets in, and its log names no value that can't be opened. Otherwise stop it at once. Then compare every day of the pause with Razorpay, and look there: is the webhook on?
 6. **Websites:** put the nine finished builds online at Vercel, Accounts first. Visitors still see "We'll be back soon". We open each website directly at Vercel and sign in once.
 7. **The co-CTO sends the list "open" for the core,** and the visitors come back. If Payments isn't good yet, its page stays closed and the other eight open.
@@ -287,7 +287,7 @@ The databases take a few minutes, but Briefcase's perhaps 25 (a guess, see step 
 1. **Start and try,** five at a time, as in step 10: **Hook, Briefcase, Starter, Ring, Browser, Calc, Connect, Present, Waveform, Write.** If Extend goes along, it comes with them.
 2. **Backends:** the list for these apps. DM, Commit and Remind are in it too and still say 503. `docs.remind` must have its own address before that (step 1).
    If Extend goes along, change **its two addresses last.** Once a device has talked to the new Extend, there is no way back for it. If it doesn't, leave both alone.
-3. **Switch the inner addresses off** completely (`terraform destroy` in `3-names`).
+3. **Add each of these apps to `open`** in `terraform/production/3-names` as soon as its public address has changed. The inner addresses go off completely (`terraform destroy`) in a quiet hour later.
 4. **Websites** online, sign in once on each, then the list "open". An app that isn't good keeps its page, and the others open without it.
 5. **DM and Remind** register their types of messages at Ting. Then start **DM**, then **Commit**, and **Remind** last. Each page opens when its app works.
 6. **At the very end** new websites may publish themselves again.

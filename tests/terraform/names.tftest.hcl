@@ -47,6 +47,46 @@ run "only_some_names" {
   }
 }
 
+run "an_open_app_leads_to_the_public_load_balancer" {
+  command = apply
+  module {
+    source = "../../terraform/production/3-names"
+  }
+  variables {
+    state_bucket = "example-terraform-state"
+    open         = ["accounts"]
+  }
+  override_data {
+    target = data.aws_lb.internal
+    values = { dns_name = "internal.example.com", zone_id = "ZINTERNAL" }
+  }
+  override_data {
+    target = data.aws_lb.public
+    values = { dns_name = "public.example.com", zone_id = "ZPUBLIC" }
+  }
+  assert {
+    condition     = data.aws_lb.public[0].name == "silicon-production"
+    error_message = "The public load balancer has the cluster's name."
+  }
+  assert {
+    condition = (one(aws_route53_record.backend["accounts"].alias).name == "public.example.com" && one(aws_route53_record.backend["accounts"].alias).zone_id == "ZPUBLIC"
+    && one(aws_route53_record.backend["ting"].alias).name == "internal.example.com" && length(aws_route53_zone.backend) == 2)
+    error_message = "Only the open app's name changes, and no name goes away."
+  }
+}
+
+run "refuses_to_open_an_unknown_app" {
+  command = plan
+  module {
+    source = "../../terraform/production/3-names"
+  }
+  variables {
+    state_bucket = "example-terraform-state"
+    open         = ["tingg"]
+  }
+  expect_failures = [var.open]
+}
+
 run "refuses_an_unknown_app" {
   command = plan
   module {

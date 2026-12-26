@@ -6,6 +6,8 @@
 # ../2-cluster, and when that load balancer exists. `terraform destroy` here switches it off again.
 # While a name is on, no app can report anything to that app: our apps refuse private addresses, and try again later. So a name must go
 # as soon as its app is open to people (`only`).
+# Safer in a running move is `open`: the name stays, but leads to the public load balancer. AWS swaps a record in one go. A deleted one says "no such
+# address" for a moment, and our servers would remember that for up to 15 minutes.
 # Price: 50 cents for each name, about 11 dollars for 22, once per month that it exists. AWS takes nothing for a name that is
 # deleted within 12 hours. The internal load balancer itself costs about a dollar a day.
 
@@ -49,6 +51,16 @@ variable "only" {
   }
 }
 
+variable "open" {
+  description = "The apps that are open to people. Their names lead to the public load balancer, so other apps can report to them again"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = length(setsubtract(var.open, keys(local.hosts))) == 0
+    error_message = "Every name must be one of the apps whose address is switched on here."
+  }
+}
+
 provider "aws" {
   region              = local.cluster.region
   allowed_account_ids = var.account_id == null ? null : [var.account_id]
@@ -75,6 +87,11 @@ data "aws_lb" "internal" {
   name = local.cluster.load_balancer
 }
 
+data "aws_lb" "public" {
+  count = length(var.open) > 0 ? 1 : 0
+  name  = trimsuffix(local.cluster.load_balancer, "-internal")
+}
+
 # One small zone per backend, not one for the whole domain: that one would hide all our other names inside the network.
 resource "aws_route53_zone" "backend" {
   for_each = local.hosts
@@ -91,8 +108,8 @@ resource "aws_route53_record" "backend" {
   name     = each.value
   type     = "A"
   alias {
-    name                   = data.aws_lb.internal.dns_name
-    zone_id                = data.aws_lb.internal.zone_id
+    name                   = contains(var.open, each.key) ? data.aws_lb.public[0].dns_name : data.aws_lb.internal.dns_name
+    zone_id                = contains(var.open, each.key) ? data.aws_lb.public[0].zone_id : data.aws_lb.internal.zone_id
     evaluate_target_health = false
   }
 }
