@@ -6,7 +6,7 @@ commit: a12dc02068414500f70e18b88a026fd5696665f9
 host: backend.apps.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/apps
   digest: sha256:a4ebd079f580aefaf6bf97daadad8d46f52b2aef9629a43b3f7c6e390ee4502e
@@ -48,21 +48,6 @@ migrate:
   command:
   - /server
   - migrate
-moveData:
-  commands:
-  - - /move-data
-    - --from
-    - /old
-  settings:
-    TMPDIR: /old
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 512Mi
-    memory_limit: 2Gi
-    tmp: 3328Mi
-  room: 20Gi
 workers: []
 jobs: []
 settings:
