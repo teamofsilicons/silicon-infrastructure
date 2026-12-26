@@ -22,7 +22,7 @@ resource "aws_acm_certificate" "this" {
   domain_name               = each.key
   subject_alternative_names = length(each.value) > 0 ? each.value : null
   validation_method         = "DNS"
-  tags                      = { Name = each.key }
+  tags                      = { Name = replace(each.key, "*", "any") } # AWS allows no star in a tag
 
   lifecycle {
     create_before_destroy = true
