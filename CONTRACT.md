@@ -25,6 +25,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 | `terraform/production/7-helper` | A small server in the old region that reads the old databases, only for the days of the move. Off |
 | `terraform/production/8-small-server` | One small server for older programs outside the cluster. It reaches the shared Postgres |
 | `terraform/production/9-checker` | Apps' package checker, in a network of its own. Only Apps reaches it, on 4312 |
+| `terraform/production/10-beetle` | Beetle's server, in the cluster's network, but without a way into it |
 | `.github/workflows/` | `deploy.yml` and `check.yml`, which every app repo calls; `record-release.yml`; this repository's own checks |
 | `deploys/` | Scripts of the deploy workflow |
 | `move/` | Copying and comparing databases |
