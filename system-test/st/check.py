@@ -1,0 +1,136 @@
+"""The test runner. A test is a function with one argument, the world:
+
+    from st.check import test
+
+    @test("A webhook arrives and is delivered", main=True)
+    def webhook(w):
+        ada = w.carbon("ada")
+        hook = ada.app("hook")
+        ...
+"""
+import concurrent.futures, json, re, threading, time, traceback
+import httpx
+from . import base, net, people, stack, talks
+
+TESTS = []
+
+
+def test(title, main=False, needs=(), last=False):
+    """main: this is the app's most important path. needs: other backends that must run. last: runs after all others (trouble)."""
+    def add(f):
+        f.title, f.main, f.needs, f.last = title, main, needs, last
+        TESTS.append(f)
+        return f
+    return add
+
+
+class World:
+    """People and organizations are made once for a run and shared, because every sign-up costs an email code."""
+
+    def __init__(self):
+        self._c, self._s, self._o, self.lock = {}, {}, {}, threading.RLock()
+
+    def carbon(self, name):
+        with self.lock:
+            if name not in self._c:
+                self._c[name] = people.Carbon(name)
+            return self._c[name]
+
+    def silicon(self, name, custodian="ada"):
+        with self.lock:
+            if name not in self._s:
+                self._s[name] = people.Silicon(name, self.carbon(custodian))
+            return self._s[name]
+
+    def org(self, name="acme", owner="ada"):
+        """{"org_id", "owner" (work account, a Person)}: see tests/organizations.py for how it is made."""
+        with self.lock:
+            if name not in self._o:
+                self._o[name] = base.module("tests", "organizations").make_org(self, name, self.carbon(owner))
+            return self._o[name]
+
+    def app_http(self, app):
+        """Accounts, called with an app's own id and secret."""
+        return net.Http("accounts", basic=(base.app_id(app), base.app_secret(app)))
+
+    def app_token(self, from_app, to_app, scopes):
+        """A proof with which one of our backends calls another (for example to send a ting)."""
+        return self.app_http(from_app).post("/v1/proofs/app-verification", {"receiving_app": base.app_id(to_app), "scopes": list(scopes)}, key=True)["proof_token"]
+
+    copies = staticmethod(stack.copies)
+
+    def direct(self, container, **kw):
+        """One certain copy, without the door: w.direct("sst-ting-2")"""
+        return net.Http(base_url=f"http://{container}:8080", **kw)
+
+
+def may_be_public(name, e):
+    """The log of a run is public. A reason is shown only if something that should work didn't: that helps nobody to get in anywhere."""
+    text = str(e)
+    if name == "access" or isinstance(e, AssertionError) and not isinstance(e, net.Unexpected):
+        return False
+    m = re.search(r" answered (\d+), expected ([\d or]+): ", text)
+    if m:
+        return int(m[1]) >= 400 and all(int(x) < 400 for x in re.findall(r"\d+", m[2]))
+    if ": not within " in text:
+        return not re.search(r"refus|out\b|lose|lost|access|stop|end|clos|revok|remov|forg|strang|other", text.split(": not within ")[0])
+    return isinstance(e, (httpx.HTTPError, KeyError, TypeError, IndexError, NameError, AttributeError))
+
+
+def running():
+    return {a for a in base.APPS if stack.copies(a)}
+
+
+def run(files=None, keep_going=True):
+    known = files or [p.stem for p in sorted((base.ROOT / "tests").glob("*.py"))]
+    up, results, w = running(), [], World()
+    order = []
+    for name in sorted(known, key=lambda n: base.APPS.index(n) if n in base.APPS else 99):
+        before = len(TESTS)
+        if base.module("tests", name) is None:
+            print(f"no tests/{name}.py"); continue
+        order += [(name, t) for t in TESTS[before:]]
+    def one(name, t):
+        missing = [a for a in ([name] if name in base.APPS else []) + list(t.needs) if a not in up]
+        r = {"app": name, "title": t.title, "main": t.main}
+        net.trail.items = []
+        t0 = time.time()
+        if missing:
+            r["result"] = "waits"; r["why"] = "does not run yet: " + ", ".join(missing)
+        else:
+            try:
+                extra = t(w)
+                r["result"] = "ok"
+                if extra:
+                    r["note"] = str(extra)
+            except Exception as e:  # noqa: BLE001 - one broken test must not stop the others
+                r["result"], r["why"] = "FAILS", f"{type(e).__name__}: {e}" if not isinstance(e, net.Unexpected) else str(e)
+                r["where"] = traceback.format_exc().strip().splitlines()[-4:]
+                r["trail"], r["public"] = net.trail.items[-14:], may_be_public(name, e)
+        r["seconds"] = round(time.time() - t0, 1)
+        out = [f"{r['result']:5} {name:14} {t.title} ({r['seconds']} s)" + (f"  [{r['note']}]" if r.get("note") else "")]
+        if r["result"] == "FAILS":
+            out += ["      " + r["why"]] + ["      " + x.strip() for x in r["where"][:-1]] + ["        | " + (x if len(x) < 420 else x[:210] + " ... " + x[-200:]) for x in r["trail"][-5:]]
+        elif r["result"] == "waits":
+            out.append("      " + r["why"])
+        print("\n".join(("PUBLIC " if r.get("public") else "") + x for x in out))
+        return r
+
+    # The apps side by side, the tests of one app one after the other. What disturbs everybody comes at the end, alone.
+    together = [[(n, t) for n, t in order if n == name and name in base.APPS and not t.last] for name in dict.fromkeys(n for n, _ in order)]
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        for group in pool.map(lambda g: [one(*x) for x in g], together):
+            results += group
+    results += [one(n, t) for n, t in order if not t.last and n not in base.APPS]
+    talks.table()  # before the trouble, because a container may get another address when it starts again
+    trouble = [one(n, t) for n, t in order if t.last]
+    results += trouble
+    if trouble:
+        print("\nOnce more after the trouble: each app's most important path")
+        results += [one(n, t) | {"title": "Once more after the trouble: " + t.title} for n, t in order if t.main and not t.last]
+    base.RESULTS.mkdir(exist_ok=True)
+    (base.RESULTS / "test.json").write_text(json.dumps(results, indent=1, ensure_ascii=False))
+    bad = [r for r in results if r["result"] == "FAILS"]
+    stack.save_logs({r["app"] for r in bad if r["public"]})
+    print(f"\n{sum(r['result'] == 'ok' for r in results)} ok, {len(bad)} fail, {sum(r['result'] == 'waits' for r in results)} wait for their backend")
+    return 1 if bad else 0
