@@ -24,6 +24,7 @@ spec:
               requeueAfterSeconds: 60
               files:
                 - path: apps/*/production/release.yaml
+                - { path: apps/sample/production/release.yaml, exclude: true } # its release is made up, for our tests
   template:
     metadata:
       name: "{{ index .path.segments 1 }}"
