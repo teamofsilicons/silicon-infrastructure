@@ -71,6 +71,8 @@ damage "a missing row rule" "drop policy own on secrets_by_owner" "DIFFERENT STR
 damage "row rules that no longer bind the owner" "alter table secrets_by_owner no force row level security" "DIFFERENT STRUCTURE" "alter table secrets_by_owner force row level security"
 damage "a switched off trigger" "alter table orders disable trigger t" "DIFFERENT STRUCTURE" "alter table orders enable trigger t"
 damage "a changed function" "create or replace function touch() returns trigger language plpgsql as \$\$ begin return null; end \$\$" "DIFFERENT STRUCTURE" "create or replace function touch() returns trigger language plpgsql as \$\$ begin return new; end \$\$"
+damage "AND turned into OR in a rule" "alter table orders drop constraint sane, add constraint sane check (cents between 0 and 1000000000 or person > 0 and coalesce('x) AND (y', '') <> '')" "DIFFERENT STRUCTURE" "alter table orders drop constraint sane, add constraint sane check (cents between 0 and 1000000000 and person > 0 and coalesce('x) AND (y', '') <> '')"
+damage "brackets that change what a rule means" "alter table orders drop constraint grouped, add constraint grouped check (cents > -1 and (person > 0 or id > 0))" "DIFFERENT STRUCTURE" "alter table orders drop constraint grouped, add constraint grouped check ((cents > -1 and person > 0) or id > 0)"
 check "after repairing everything they are the same again" 0 "SAME:" compare
 
 fi; if is users; then echo "- users and their rights"; fresh

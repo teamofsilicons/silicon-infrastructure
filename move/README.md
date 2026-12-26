@@ -49,18 +49,19 @@ From the project managers and the AWS manager's list of 26 December. `take` read
 
 | Project | Version | Special |
 |---|---|---|
-| Accounts | 16 | Photos are in the database. Same pause as Organizations |
+| Accounts | 16 | Photos are in the database. Same pause as Organizations. **Always run its `migrate` before the first start:** it saves transaction numbers of the old server (`xid8`), and `migrate` puts that right |
 | Organizations | 16 | Logos up to 2 MB. Same pause as Accounts |
-| Contacts, Present | 16 | Nothing special |
+| Contacts | 16 | Its messages for Ting wait in `outbox`: same pause as Ting |
+| Present | 16 | Nothing special |
 | Interfaces, Payments | 16 | Payments: at most a few hours of pause, then look whether Razorpay switched its webhook off |
 | Write | 16 | Recordings up to 64 MB in one row. Its sorting must be the same |
 | Calc | 16 | Extension `citext`. Its backup timer starts the app again: stop the timer first |
 | Commit | 18, RDS | Two schemas. Rights come from its `migrate` |
-| Hook | 16 | 15 tables with forced row rules: take it as `postgres`. Stop before Ting, start after Ting |
+| Hook | 16 | 16 tables with row rules: take it as `postgres`. Stop before Ting, start after Ting |
 | Extend, Starter | 18, RDS | Starter also has files and one SQLite file, which its own `move-data` takes |
 | Waveform | 18, RDS | Audio up to 25 MB per row. Let running requests finish first (10 minutes) |
 | Remind | 17, RDS | Then `runtime-grants.sql`. A second database for tests, with one schema for each test environment and two owners |
-| DM | 17, RDS | Two schemas, audio in rows. Then `migrate`, then `runtime-grants.sql` |
+| DM | 17, RDS | Two schemas, audio in rows. Two users: `dm` and `dm_accounts_runtime`. Its `migrate` gives the rights again |
 | Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`, three users, the worker may skip row rules |
 
 Every app's encryption keys move unchanged. A comparison can't notice a wrong key: read one encrypted record afterwards.

@@ -15,7 +15,7 @@ Last updated: 2026-12-26. A plan only: nothing here has been started. The steps 
    - get **no real secret**, only the address of their own copied database. Every other key is made up in the right format;
    - reach only each other, the database and their own practice buckets, nothing else;
    - run no workers and no timed jobs. Where the timer is inside the server, the app needs a switch for it first (table below).
-3. Run `migrate` and the app's own `move-data`. Sign in, read old data, save something new, open an old file, open one encrypted record.
+3. Before the server starts: `migrate`, then the app's own `move-data`. Then start it, sign in, read old data, save something new, open an old file, open one encrypted record.
 4. Write down how long everything took. That is the length of the pause.
 
 ### What must be true before a practice copy
@@ -38,8 +38,9 @@ Webhooks between our apps can't be tested in the practice, because apps refuse p
 All last copies come from the same pause, because apps remember how far they have read each other. Organizations, for example, keeps its place in Accounts' list of events.
 
 1. **Stop** all old programs, workers, timers and backup timers. Let long requests finish first (Waveform: 10 minutes). Calc's backup timer would start Calc again, so it stops first.
-2. **Copy and compare** all Postgres databases with `move/all.sh`. It starts only when nobody is connected any more. Meanwhile `move-data` for SQLite and files.
-3. Each app's `migrate`, then its rights file if it has one. Check the rights with the tool.
+2. **Copy and compare** all Postgres databases with `move/all.sh`. It starts only when nobody is connected any more. 
+3. Each app's `migrate`, with `paused: true`: nothing else of the app starts. Check the rights with the tool.
+   Then `move-data` for the apps with SQLite or files. **Always in this order,** and the server starts only when `move-data` has ended with 0: a running server writes at once, and then the comparison fails.
 4. **Change what Accounts keeps for the other apps:** ten webhook addresses and two sign-in return addresses still point to the old places. They are data, so they move along unchanged. The Accounts manager has the list.
 5. **Start the new pods,** first Accounts, then Organizations, Contacts and Ting, then all others, with the real keys. Hook after Ting.
 6. Test through the new load balancer's own address.
@@ -72,6 +73,7 @@ Without the same keys every number is right and people's data still can't be rea
 | DM | `DM_DATA_KEY` |
 | Waveform | `WAVEFORM_ENCRYPTION_KEY`, `WAVEFORM_IDEMPOTENCY_DIGEST_KEY` |
 | Contacts | `CONTACTS_ENCRYPTION_KEY` (only sign-ins depend on it) |
+| Browser | `SB_ENCRYPTION_KEY`, and the same `BROWSER_USE_API_KEY`, because people's browser profiles are in that account |
 | Ring | the key that encrypts saved sign-ins |
 | All others | Their managers have not named any yet. Ask before the practice |
 

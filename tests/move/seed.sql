@@ -12,6 +12,10 @@ create table events (at timestamptz not null, what text) partition by range (at)
 create table events_old partition of events for values from (minvalue) to ('2026-01-01'); create table events_new partition of events for values from ('2026-01-01') to (maxvalue);
 insert into events select timestamptz '2025-12-30' + i * interval '1 hour', 'e' || i from generate_series(1, 100) i;
 create table orders (id bigint generated always as identity primary key, person bigint references people, cents int check (cents >= 0), twice int generated always as (cents * 2) stored);
+-- BETWEEN gives a group inside a group. A restore writes the first two with fewer brackets, which means the same. The third one must stay as it is.
+alter table orders add constraint sane check (cents between 0 and 1000000000 and person > 0 and coalesce('x) AND (y', '') <> ''), add constraint odd check (cents not between -9 and -5 or person > 0 or id > 0),
+  add constraint grouped check ((cents > -1 and person > 0) or id > 0);
+create index some_orders on orders (id) where cents between 5 and 50 and person > 0; create view good_orders as select id from orders where cents between 5 and 50 and person > 0 and id > 0;
 insert into orders (person, cents) select i, i * 3 from generate_series(1, 500) i;
 create table secrets_by_owner (id int primary key, owner text, body text); insert into secrets_by_owner values (1, 'a', 'x'), (2, 'b', 'y');
 alter table secrets_by_owner enable row level security; alter table secrets_by_owner force row level security;

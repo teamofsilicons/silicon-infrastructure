@@ -20,11 +20,26 @@ where c.relkind = 'r' and $(ours n.nspname) and exists (select 1 from pg_attribu
 SQL
 }
 
+# After a restore Postgres writes ((a AND b) AND c) as (a AND b AND c), and the same with OR. That means the same, so the inner brackets go away
+# on both sides. Only AND directly inside AND, or OR inside OR: every other bracket counts. Texts, names and functions stay as they are.
+same_brackets() {
+  perl -0777 -pe 'next if /[\x01\x02]/; my (@text, %inner);
+    my $put = sub { push @text, $_[0]; "\x01$#text\x02" };
+    s/(^--[^\n]*|\$(\w*)\$.*?\$\2\$|\x27[^\x27]*\x27|"[^"]*")/$put->($1)/gmse;
+    my $one = qr/(?:EXISTS )?(?!(?:AND|OR|NOT)\b)\S+/;
+    1 while s{\(([^()]*)\)}{
+      my $in = $1; my $token;
+      my ($kind) = grep { $in =~ m/^$one(?: $_ $one)+$/ } "AND", "OR";
+      if ($kind) { $in = join " $kind ", map { m/^\x01(\d+)\x02$/ && $inner{$1} && $inner{$1}[0] eq $kind ? $inner{$1}[1] : $_ } split / $kind /, $in }
+      $token = $put->("($in)"); $inner{$#text} = [$kind, $in] if $kind; $token }ge;
+    1 while s/\x01(\d+)\x02/$text[$1]/g;'
+}
+
 # Everything that is not rows: tables, columns, types, keys, indexes, triggers, functions, views and row rules, as pg_dump writes them.
 # Who owns something and who may use it is in rights(). Postgres 18 gives every NOT NULL a name, older ones don't, so these names don't count.
 shape() {
   PGOPTIONS='-c default_transaction_read_only=on' pg_dump --schema-only --no-owner --no-privileges ${SNAPSHOT:+--snapshot="$SNAPSHOT"} "$1" |
-    grep -vE '^(SET (statement_timeout|lock_timeout|idle_in_transaction_session_timeout|transaction_timeout|client_encoding|standard_conforming_strings|check_function_bodies|xmloption|client_min_messages|row_security|default_tablespace|default_table_access_method) |SELECT pg_catalog.set_config|.(un)?restrict |-- Dumped )' | perl -0777 -ne 's/^( .*?) CONSTRAINT ("[^"]+"|\w+) NOT NULL/$1 NOT NULL/mg; print join("\n", sort(split(/\n(?=--\n-- Name: )/)))'
+    grep -vE '^(SET (statement_timeout|lock_timeout|idle_in_transaction_session_timeout|transaction_timeout|client_encoding|standard_conforming_strings|check_function_bodies|xmloption|client_min_messages|row_security|default_tablespace|default_table_access_method) |SELECT pg_catalog.set_config|.(un)?restrict |-- Dumped )' | perl -0777 -ne 's/^( .*?) CONSTRAINT ("[^"]+"|\w+) NOT NULL/$1 NOT NULL/mg; print join("\n", sort(split(/\n(?=--\n-- Name: )/)))' | same_brackets
 }
 
 # The last number each counter gave out.
