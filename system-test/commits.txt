@@ -1,7 +1,7 @@
 # What the system test runs: app, commit, state. "ready" = the app's own tests passed for exactly this commit.
 # "helper" = not ready yet. It runs only because the ready ones need somebody to talk to, and its own faults count less.
 accounts       8efd5a3544f549f54401e16f884714b4a8e2a52d  ready
-ting           58200190cd18ef39699e972c474a17ab946de454  helper
+ting           55aa386cb249db073e3c19aab7868966cdc5c990  helper
 organizations  6fe00373bc81d4686751eac21a13196831dc33f7  helper
 contacts       fc8960be7df7944acace0b2572542314bf257e08  ready
 payments       1bc8a2086c7e8fe9f9af5b8f3b349de37bdf42fb  ready
