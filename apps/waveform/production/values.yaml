@@ -6,7 +6,7 @@ commit: 8f28b127a0caab7fcd496a14267c56d2447c9ab3
 host: backend.waveform.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/waveform
   digest: sha256:021abe8a91cde13f36dc892188f09400672ad6f84a6a146718ed7f51f8ced5b4
