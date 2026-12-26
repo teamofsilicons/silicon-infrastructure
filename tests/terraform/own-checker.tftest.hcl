@@ -62,8 +62,8 @@ run "locked_away" {
     condition = (toset([for r in aws_network_acl.this.ingress : "${r.rule_no} ${r.action} ${r.cidr_block} ${r.from_port}-${r.to_port}"])
       == toset(["100 allow 10.30.32.0/19 4312-4312", "101 allow 10.30.64.0/19 4312-4312", "200 deny 10.0.0.0/8 0-0", "300 allow 0.0.0.0/0 32768-60999"])
       && toset([for r in aws_network_acl.this.egress : "${r.rule_no} ${r.action} ${r.cidr_block} ${r.from_port}-${r.to_port}"])
-    == toset(["100 allow 10.30.32.0/19 32768-60999", "101 allow 10.30.64.0/19 32768-60999", "200 deny 10.0.0.0/8 0-0", "300 allow 0.0.0.0/0 443-443"]))
-    error_message = "The second lock: Apps in on 4312, answers, HTTPS out. Into our own network it can start nothing."
+    == toset(["100 allow 10.30.32.0/19 1024-65535", "101 allow 10.30.64.0/19 1024-65535", "200 deny 10.0.0.0/8 0-0", "300 allow 0.0.0.0/0 443-443"]))
+    error_message = "The second lock: Apps in on 4312, answers (pods call from any port since 1024), HTTPS out but not into our own networks."
   }
   assert {
     condition = [for s in jsondecode(aws_iam_role_policy.this.policy).Statement : [s.Effect, s.Action, s.Resource]] == [

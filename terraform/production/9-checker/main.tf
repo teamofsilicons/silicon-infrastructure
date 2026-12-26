@@ -93,8 +93,10 @@ locals {
   name    = "${local.base.name}-checker"
   port    = 4312
   address = cidrhost(var.cidr, 10)
-  # Where answers go: the ports that Linux takes for its own calls.
-  answers = { from = 32768, to = 60999 }
+  # Where answers go. This server calls from the ports that Linux takes for that. Pods call through their server, and that one takes any port from 1024
+  # on (`snatPolicy: Random`). With fewer ports open, some of Apps' calls would get no answer.
+  answers         = { from = 32768, to = 60999 }
+  answers_to_apps = { from = 1024, to = 65535 }
 }
 
 # ---- the cluster's side ----
@@ -192,7 +194,8 @@ resource "aws_route" "to_the_checker" { # the one thing added to the cluster's n
   vpc_peering_connection_id = aws_vpc_peering_connection.cluster.id
 }
 
-# A second lock beside the firewall. It also counts if somebody opens the firewall by mistake.
+# A second lock beside the firewall. The firewall lets it start calls only to 443, and this one lets nothing out to 443 in our own networks: so with both
+# there is no port left on which it could start a call to one of our servers.
 resource "aws_network_acl" "this" {
   vpc_id     = aws_vpc.this.id
   subnet_ids = [aws_subnet.this.id]
@@ -233,8 +236,8 @@ resource "aws_network_acl" "this" {
       action     = "allow"
       protocol   = "tcp"
       cidr_block = egress.value
-      from_port  = local.answers.from
-      to_port    = local.answers.to
+      from_port  = local.answers_to_apps.from
+      to_port    = local.answers_to_apps.to
     }
   }
   egress {
