@@ -15,11 +15,6 @@ def settings(c):
     }
 
 
-def database(c, sql):
-    base.finding("remind", "who owns the database? deploy/pods/README.md says the login remind_migrator, the infrastructure's CONTRACT.md says remind, and its move/new-database.sh takes the user named first. Here remind_migrator was made the owner by hand")
-    sql.execute(f'alter database "{c.key}" owner to "{c.key}_migrator"')
-
-
 def after_migrate(c, sql):
     base.finding("remind", "somebody must run deploy/runtime-grants.sql by hand after the first migrate (docs/deployment.md wants it after every one). Remind's migrate does not set these rights, unlike that of Hook, Commit and DM")
     r, rw = f'"{urlsplit(c.db("remind_runtime")).username}"', "SELECT, INSERT, UPDATE, DELETE"
@@ -40,4 +35,4 @@ def sign_in(person):
     return a.post("/v1/oauth/token", data={"grant_type": "urn:silicon:params:oauth:grant-type:slt", "slt": person.slt("remind")})["access_token"]
 
 
-APP = {"settings": settings, "sign_in": sign_in, "me": "/api/v2/auth/me", "webhook": "/webhook/", "database": database, "after_migrate": after_migrate, "after_start": after_start}
+APP = {"settings": settings, "sign_in": sign_in, "me": "/api/v2/auth/me", "webhook": "/webhook/", "after_migrate": after_migrate, "after_start": after_start}

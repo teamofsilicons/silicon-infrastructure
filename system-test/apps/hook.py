@@ -12,11 +12,6 @@ def settings(c):
     }
 
 
-def database(c, sql):
-    base.finding("hook", "who owns the database? deploy/pods/README.md says the login hook_migrator, the infrastructure's CONTRACT.md says hook, and its move/new-database.sh takes the user named first. Here hook_migrator was made the owner by hand")
-    sql.execute(f'alter database "{c.key}" owner to "{c.key}_migrator"')
-
-
 def after_start(c):
     base.finding("hook", "its ting type is registered by hand, by \"Ting's operator\" (docs/ting-delivery.md). Hook has no command for it")
     accounts = Http("accounts", basic=(c.app_id, c.app_secret))
@@ -31,4 +26,4 @@ def sign_in(person):
     return a.post("/v1/oauth/token", data={"grant_type": "urn:silicon:params:oauth:grant-type:slt", "slt": person.slt("hook")})["access_token"]
 
 
-APP = {"settings": settings, "sign_in": sign_in, "me": "/api/v3/auth/status", "webhook": "/webhook", "database": database, "after_start": after_start}
+APP = {"settings": settings, "sign_in": sign_in, "me": "/api/v3/auth/status", "webhook": "/webhook", "after_start": after_start}

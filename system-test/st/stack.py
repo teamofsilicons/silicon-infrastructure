@@ -168,7 +168,8 @@ def database(app, p):
             if not c.execute("select 1 from pg_roles where rolname=%s", (u,)).fetchone():
                 c.execute(f"create role \"{u}\" login password '{pw}' nosuperuser nobypassrls")
         if not c.execute("select 1 from pg_database where datname=%s", (key,)).fetchone():
-            c.execute(f'create database "{key}" owner "{key}"')
+            owner = f"{key}_migrator" if f"{key}_migrator" in users else key  # owner_of in scripts/pod_values.py
+            c.execute(f'create database "{key}" owner "{owner}"')
     hook = base.definition(app).get("database")
     if hook:
         with pg(key) as c:
