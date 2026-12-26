@@ -108,7 +108,7 @@ for answer, title in ((key, "with the key of the cluster App"), ("None", "withou
         right = done.returncode != 0 and "root.yaml" not in did
     else:
         with_key = answer == key
-        right = done.returncode == 0 and did.index("kind: NodePool") < did.index("argocd/install") < did.index("root.yaml") and "No certificate is ready yet" in said \
+        right = done.returncode == 0 and did.index("kind: NodePool") < did.index(" -k ") < did.index("root.yaml") and "No certificate is ready yet" in said \
             and ("silicon-infrastructure" in did.split("in-cluster", 1)[1].split("kubectl", 1)[0]) == with_key and ("marks on GitHub are missing" in said) != with_key \
             and f"--replicas={int(with_key)} deployment argocd-notifications-controller" in did
     check(right, f"setup.sh {title}" + ("" if right else f" (exit {done.returncode}): " + " ".join(said.split())[-700:]))

@@ -78,7 +78,7 @@ PEERS_HOST: {{ .Values.app }}-peers.{{ .Release.Namespace }}.svc.cluster.local
 {{- end }}
 {{- end }}
 {{- range $name, $value := .Values.settings }}
-{{ $name }}: {{ $value | quote }}
+{{ $name | quote }}: {{ $value | quote }}   {{- /* the name too: YES or ON would become "true" */}}
 {{- end }}
 {{- end }}
 
@@ -219,7 +219,7 @@ spec:
           valueFrom: { fieldRef: { fieldPath: status.hostIP } }
         {{- end }}
         {{- range $name, $value := .settings }}
-        - { name: {{ $name }}, value: {{ $value | replace "$(" "$$(" | quote }} }   # $$( stops Kubernetes from filling something in
+        - { name: {{ $name | quote }}, value: {{ $value | replace "$(" "$$(" | quote }} }   # $$( stops Kubernetes from filling something in
         {{- end }}
         {{- range $name, $stored := .secrets }}
         - name: {{ $name }}

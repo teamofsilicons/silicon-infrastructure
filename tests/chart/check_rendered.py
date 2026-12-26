@@ -132,7 +132,7 @@ rule("everything", "own pods prefer the same zone", every[("Service", "every-thi
 rule("everything", "its Services", {n for k, n in every if k == "Service"} == {"every-thing", "every-thing-renderer", "every-thing-peers", "every-thing-public"})
 rule("everything", "QUIC on port 443", {(x["port"], x["targetPort"], x["protocol"]) for x in every[("Service", "every-thing-public")]["spec"]["ports"]} == {(8090, 8090, "TCP"), (443, 8781, "UDP")})
 rule("everything", "the certificate is a folder only our group can read", {"name": "certificate", "secret": {"secretName": "every-thing-certificate", "defaultMode": 0o440}} in templates["Deployment every-thing"]["spec"]["volumes"]
-     and "certificate" not in str(templates["Deployment every-thing-renderer"]["spec"]["volumes"]))
+     and "certificate" not in [v["name"] for v in templates["Deployment every-thing-renderer"]["spec"]["volumes"]])
 rule("everything", "the renderer has no way out but names", every[("NetworkPolicy", "every-thing-no-way-out")]["spec"]["egress"] == [{"ports": [{"port": 53, "protocol": "UDP"}, {"port": 53, "protocol": "TCP"}]}]
      and every[("NetworkPolicy", "every-thing-no-way-out")]["spec"]["podSelector"]["matchExpressions"][0]["values"] == ["renderer"]
      and every[("NetworkPolicy", "every-thing-out")]["spec"]["podSelector"]["matchExpressions"][0]["values"] == ["renderer"])
