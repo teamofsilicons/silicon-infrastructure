@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/starter
+  digest: sha256:870a8928a50710cba4f6b36a880f05b85714702b43dcccc933f4c0a622364a2c
+commit: a8f1967cca91e8d9630ce9ee79b80fdef5f1bae0
+repo: teamofsilicons/silicon-starter
+released_at: '2026-12-26T13:58:01Z'

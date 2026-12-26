@@ -1,0 +1,95 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: starter
+environment: production
+group: core
+commit: a8f1967cca91e8d9630ce9ee79b80fdef5f1bae0
+host: backend.starter.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/starter
+  digest: sha256:870a8928a50710cba4f6b36a880f05b85714702b43dcccc933f4c0a622364a2c
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    GEMINI_API_KEY: GEMINI_API_KEY
+    STARTER_ACCOUNTS_APP_SECRET: STARTER_ACCOUNTS_APP_SECRET
+    STARTER_ACCOUNTS_WEBHOOK_SECRET: STARTER_ACCOUNTS_WEBHOOK_SECRET
+    STARTER_AUTH_ENCRYPTION_KEY: STARTER_AUTH_ENCRYPTION_KEY
+    STARTER_DATABASE_URL: STARTER_DATABASE_URL
+    STARTER_ACCOUNTS_APP_ID: STARTER_ACCOUNTS_APP_ID
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+moveData:
+  commands:
+  - - /server
+    - move-data
+  settings:
+    STARTER_OLD_AUTH_FILE: /old/auth.enc
+    TMPDIR: /old
+  secrets:
+    STARTER_OLD_DATABASE_URL: STARTER_DATABASE_URL
+    STARTER_OWNER_MIGRATION: STARTER_OWNER_MIGRATION
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 512Mi
+    memory_limit: 2Gi
+    tmp: 64Mi
+  room: 2Gi
+workers: []
+jobs: []
+settings: {}
+buckets:
+- name: files
+  env: STARTER_FILES_BUCKET
+secrets:
+  path: /silicon/production/starter
+  version: '1'
+  shared:
+  - GEMINI_API_KEY
+  - STARTER_ACCOUNTS_APP_SECRET
+  - STARTER_ACCOUNTS_WEBHOOK_SECRET
+  - STARTER_AUTH_ENCRYPTION_KEY
+  - STARTER_DATABASE_URL
+  - STARTER_ACCOUNTS_APP_ID
+  - STARTER_OWNER_MIGRATION
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 120
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
