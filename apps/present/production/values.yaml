@@ -1,0 +1,124 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: present
+environment: production
+group: app
+commit: 16588a8afbe9146586df4f19b755e346d9dc3e3d
+host: backend.present.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/present
+  digest: sha256:3f7f48d38c57b66478fd3751d2960fb0dcf54777bdabd466e0a5e4aad8c35dea
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 2Gi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    CONVERTER_SECRET: CONVERTER_SECRET
+    PRESENT_ACCOUNTS_WEBHOOK_SECRET: PRESENT_ACCOUNTS_WEBHOOK_SECRET
+    PRESENT_APP_SECRET: PRESENT_APP_SECRET
+    PRESENT_DATABASE_URL: PRESENT_DATABASE_URL
+    PRESENT_POSTMARK_TOKEN: PRESENT_POSTMARK_TOKEN
+    PRESENT_MAIL_FROM: PRESENT_MAIL_FROM
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+moveData:
+  commands:
+  - - /server
+    - move-data
+  settings:
+    PRESENT_DATA_DIR: /old
+  secrets: {}
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 256Mi
+    memory_limit: 1Gi
+    tmp: 64Mi
+  room: 5Gi
+workers:
+- name: converter
+  command:
+  - node
+  - --import
+  - tsx
+  - src/server.ts
+  health: true
+  reachable: true
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 250m
+    memory: 512Mi
+    memory_limit: 2Gi
+    tmp: 2Gi
+  scale:
+    min: 1
+    max: 3
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
+  settings: {}
+  secrets:
+    CONVERTER_SECRET: CONVERTER_SECRET
+    PRESENT_MAIL_FROM: PRESENT_MAIL_FROM
+  image:
+    repository: silicon/present-converter
+    digest: sha256:078f81738ab969c9e8390f8075a85a361c021446a63def416169471b3f178fa9
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  PRESENT_CONVERTER_URL: http://present-converter:8080
+buckets:
+- name: files
+  env: PRESENT_FILES_BUCKET
+secrets:
+  path: /silicon/production/present
+  version: '1'
+  shared:
+  - CONVERTER_SECRET
+  - PRESENT_ACCOUNTS_WEBHOOK_SECRET
+  - PRESENT_APP_SECRET
+  - PRESENT_DATABASE_URL
+  - PRESENT_POSTMARK_TOKEN
+  - PRESENT_MAIL_FROM
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 900
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false

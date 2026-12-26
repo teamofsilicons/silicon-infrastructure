@@ -1,0 +1,11 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/present
+  digest: sha256:3f7f48d38c57b66478fd3751d2960fb0dcf54777bdabd466e0a5e4aad8c35dea
+images:
+  converter:
+    repository: silicon/present-converter
+    digest: sha256:078f81738ab969c9e8390f8075a85a361c021446a63def416169471b3f178fa9
+commit: 16588a8afbe9146586df4f19b755e346d9dc3e3d
+repo: teamofsilicons/silicon-present
+released_at: '2026-12-26T14:42:22Z'
