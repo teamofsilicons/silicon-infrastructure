@@ -157,3 +157,18 @@ def contacts(w):
     assert nova.uuid in [p["uuid"] for p in ada.app("calc").get("/v1/people", params={"q": name})["items"]]
     with private():
         assert name not in str(ben.app("calc").get("/v1/people", params={"q": name}))
+
+
+@test("A sheet goes out as an old Excel, an OpenDocument and a PDF file, and the first two come in again", needs=["accounts"])
+def other_files(w):
+    http = w.carbon("ada").app("calc")
+    sheet, _ = new(http)
+    put(http, sheet, "A1", ["7", "35", "=A1+B1"])
+    raw, slow = {"Content-Type": "application/octet-stream"}, {"timeout": 130}
+    for kind, start in (("xls", b"\xd0\xcf\x11\xe0"), ("ods", b"PK"), ("pdf", b"%PDF")):  # LibreOffice does this, shut in with Landlock
+        file = http.request("GET", f"{sheet}/download", params={"format": kind}, expect=200, **slow).content
+        assert file.startswith(start), f"{kind}: {file[:40]}"
+        if kind != "pdf":
+            again = http.request("POST", "/v1/sheets/import", params={"filename": f"seven.{kind}"}, content=file, headers=raw, expect=201, **slow).json()
+            got = values(http, f"/v1/sheets/{again['id']}", "A1:C1")
+            assert got == [[7, 35, 42]], f"{kind} came back as {got}"
