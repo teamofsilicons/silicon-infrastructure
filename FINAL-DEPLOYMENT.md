@@ -1,13 +1,14 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 18:47 IST. For the CTO and the co-CTO.
+Last updated: 2026-12-26, 18:49 IST. For the CTO and the co-CTO.
 
-**The CTO gave the go on the evening of 26 December. The move is running.** The clock times below were made for a morning; tonight only the order counts. Five things are different:
-1. **All 22 apps stop in one go.** The two waves count only for opening.
-2. **No separate rehearsal.** Nobody writes any more, so the copy made now is the real one. If a step fails, we empty the new database and repeat it. The old databases and the sealed copies stay as they are.
-3. **The core doesn't wait for the second wave's `migrate`.** It waits only until all their databases and files are read completely, sealed and proven readable. If one of them then makes trouble in Mumbai, that app stays closed longer, but nothing is lost.
-4. **All `backend.` addresses change together with the core's,** apart from Extend's two. Some of the old ones answer "retired" (410) today; in Mumbai a closed app says 503, and Accounts keeps its messages for it.
-5. **Step 11 still needs its own yes from the CTO,** because Payments then charges cards again and there is no way back.
+**The CTO gave the go on the evening of 26 December. The move is running.** The clock times below were made for a morning; tonight only the order counts. Six things are different:
+1. **All 22 apps stop in one go.** The two waves count only for opening. The others follow in the same night.
+2. **No separate rehearsal.** Nobody writes any more, so the copy made now is the real one. If a step fails, we empty the new database and repeat it.
+3. **We don't go back to the old apps** (CTO). What only prepares that is left out. The old databases, files and sealed copies still stay untouched until everything is proven.
+4. **The core doesn't wait for the second wave's `migrate`.** It waits only until all their databases and files are read completely, sealed and proven readable. If one of them then makes trouble in Mumbai, that app stays closed longer, but nothing is lost.
+5. **All `backend.` addresses change together with the core's,** apart from Extend's two. Some of the old ones answer "retired" (410) today. **Before Accounts starts, each of them must answer 503 inside the cluster (step 9), and before the core opens also outside, never 410.** Then Accounts keeps its messages for the closed apps.
+6. **Step 11 still needs its own yes from the CTO,** because Payments then charges cards again.
 
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
