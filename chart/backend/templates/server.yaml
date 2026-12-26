@@ -94,6 +94,8 @@ metadata:
     service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: HTTP
     service.beta.kubernetes.io/aws-load-balancer-healthcheck-port: "8080"
     service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: /readyz
+    # As long as a copy may need to finish. After AWS's own 300 seconds a running stream would be cut.
+    service.beta.kubernetes.io/aws-load-balancer-target-group-attributes: deregistration_delay.timeout_seconds={{ min 3600 (max $.Values.stop.seconds $.Values.maxRequestSeconds) }}
 spec:
   type: LoadBalancer
   loadBalancerClass: {{ .Values.publicPorts.loadBalancerClass }}

@@ -137,6 +137,7 @@ rule("everything", "a worker's own settings", {"name": "OWN", "value": "x $$(NOT
 rule("everything", "own pods prefer the same zone", every[("Service", "every-thing-renderer")]["spec"]["trafficDistribution"] == "PreferSameZone")
 rule("everything", "its Services", {n for k, n in every if k == "Service"} == {"every-thing", "every-thing-renderer", "every-thing-peers", "every-thing-public"})
 rule("everything", "QUIC on port 443", {(x["port"], x["targetPort"], x["protocol"]) for x in every[("Service", "every-thing-public")]["spec"]["ports"]} == {(8090, 8090, "TCP"), (443, 8781, "UDP")})
+rule("everything", "a running stream isn't cut while its copy stops", every[("Service", "every-thing-public")]["metadata"]["annotations"]["service.beta.kubernetes.io/aws-load-balancer-target-group-attributes"] == "deregistration_delay.timeout_seconds=630")
 rule("everything", "the certificate is a folder only our group can read", {"name": "certificate", "secret": {"secretName": "every-thing-certificate", "defaultMode": 0o440}} in templates["Deployment every-thing"]["spec"]["volumes"]
      and "certificate" not in [v["name"] for v in templates["Deployment every-thing-renderer"]["spec"]["volumes"]])
 rule("everything", "the renderer has no way out but names", every[("NetworkPolicy", "every-thing-no-way-out")]["spec"]["egress"] == [{"ports": [{"port": 53, "protocol": "UDP"}, {"port": 53, "protocol": "TCP"}]}]
