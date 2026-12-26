@@ -42,6 +42,19 @@ r psql -q -d "$A/postgres" -c 'create database wrong_sorting' -c 'create databas
 check "refuses a database that sorts differently" 2 "sorted differently" r env NEW_URL="$A/wrong_sorting" move/copy-postgres.sh put $W/one
 check "refuses another encoding" 2 "different encoding" r env NEW_URL="$A/wrong_letters" move/copy-postgres.sh put $W/one
 
+echo "- making several at once"
+r bash -c 'printf "%s\n" "# a comment" "" "one hub CONNECTIONS=7 one_migrator=OWNER_URL one_api=API_URL" "two hub sorted=own two=URL,TEST_URL" "three hub - three=URL" > "$1/list"' _ "$W"
+many() { r env ADMIN_URL="postgres://rds_main:test-only@$NH/postgres" HOST="$NH" ROOT="$W/many" STORE="bash $W/store" URL_TAIL='' LIST="$W/list" move/new-databases.sh "$W" "$@"; }
+check "makes nothing if one language file is missing" 2 "three/old.language is missing. Nothing was made" many
+check "makes nothing for a name that is not in the list" 2 "four is not exactly once" many one four
+check "makes two of the list" 0 "All 2 databases are there, and empty" many one two
+check "the first user owns it, with its own number of connections" 0 "^one_migrator 7$" r psql -qAt -F ' ' -d "$A/postgres" -c "select rolname, rolconnlimit from pg_roles r join pg_database d on d.datdba = r.oid where datname = 'one'"
+check "without a number: 40" 0 "^40$" r psql -qAt -d "$A/postgres" -c "select rolconnlimit from pg_roles where rolname = 'two'"
+check "sorted like the old one" 0 "^same$" r psql -qAt -d "$A/postgres" -c "select case when count(distinct (datcollate, datctype, datlocprovider)) = 1 then 'same' else 'different' end from pg_database where datname in ('one', 'app')"
+check "one address under two names" 0 "^two two$" r bash -c 'cmp "$1/URL" "$1/TEST_URL" && psql -qAt -F " " -d "$(cat "$1/TEST_URL")" -c "select current_user, current_database()"' _ "$W/many/hub"
+check "does not touch them a second time" 2 "exists already" many one two
+check "the real list is readable" 2 "accounts/old.language is missing. Nothing was made" r env ADMIN_URL=x HOST=x move/new-databases.sh "$W"
+
 echo "- copying"
 r psql -q -d "$O/app" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
 check "refuses while a program is still connected" 2 "other connections" copy app two take

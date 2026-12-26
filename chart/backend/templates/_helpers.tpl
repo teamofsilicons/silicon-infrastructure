@@ -91,6 +91,9 @@ PEERS_HOST: {{ .Values.app }}-peers.{{ .Release.Namespace }}.svc.cluster.local
 {{- if not .Values.practice }}{{ range $part := $own }}{{ range $name, $_ := $part }}
 {{- if hasKey $all $name }}{{ fail (printf "%s comes from files/addresses.yaml, an app can't change it" $name) }}{{ end -}}
 {{- end }}{{ end }}{{ end -}}
+{{- /* A practice copy never gets Ting's real address: nobody real may be notified, not even in the first moment of a pod, when its network rules
+may not be there yet. Two apps that practise together can be told to (practiceTing), and Ting's own copy keeps its address. */}}
+{{- if and .Values.practice (not .Values.practiceTing) (ne .Values.app "ting") }}{{ $_ := set $all "SILICON_TING_BACKEND_URL" "https://ting.invalid" }}{{ end -}}
 {{ toYaml $all }}
 {{- end }}
 

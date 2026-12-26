@@ -11,6 +11,7 @@ locals {
     data-cidrs          = jsonencode(local.base.data_cidrs)
     s3-cidrs            = jsonencode(local.base.s3_cidrs)
     network-cidr        = local.base.network_cidr
+    package-checker     = var.package_checker_address == "" ? "" : "${var.package_checker_address}/32"
     certificates        = jsonencode(values(local.base.ready_certificates))
     certificate-zone    = var.certificate_zone == null ? "" : var.certificate_zone
     certificate-zone-id = join("", aws_route53_zone.certificates[*].zone_id)

@@ -1,7 +1,8 @@
 env:
   APPS_BIND: 0.0.0.0:8080
-from_store: [APPS_ALLOWED_ORIGINS, APPS_FRIENDLINESS_REVIEWERS, APPS_HISTORICAL_APP_IDS, APPS_IMPORT_ACCOUNTS]
-# Left out on purpose: APPS_RUNNER_*. There is no package checker for now, so nobody can upload a Linux package.
+# APPS_RUNNER_*: the package checker stays on its server in another region for now. The way there is terraform/production/4-checker, still off.
+from_store: [APPS_ALLOWED_ORIGINS, APPS_FRIENDLINESS_REVIEWERS, APPS_HISTORICAL_APP_IDS, APPS_IMPORT_ACCOUNTS, APPS_RUNNER_TARGETS, APPS_RUNNER_URL]
+optional_secrets: [APPS_RUNNER_TOKEN]
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
 move_data:                 # `deploys/by_hand.py start` takes this part away too
   commands: [[/move-data, --from, /old]]                           # the program must be in the server's image. Today it is an image of its own

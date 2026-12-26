@@ -10,7 +10,7 @@ import sys
 settings, app = json.loads(sys.argv[1]), json.loads(sys.stdin.read() or "null")
 # REPOSITORY and GITHUB_API are only for the test in tests/argocd, which has a stand-in for GitHub.
 repository = os.environ.get("REPOSITORY", "https://github.com/teamofsilicons/silicon-infrastructure.git")
-NEEDED = ("registry", "region", "bucket-prefix", "bucket-names", "load-balancer-cidrs", "data-cidrs", "s3-cidrs", "network-cidr", "certificates",
+NEEDED = ("registry", "region", "bucket-prefix", "bucket-names", "load-balancer-cidrs", "data-cidrs", "s3-cidrs", "network-cidr", "package-checker", "certificates",
           "certificate-zone", "certificate-zone-id", "log-group", "platform")
 missing = [name for name in NEEDED if not isinstance(settings.get(name), str)]
 if missing:

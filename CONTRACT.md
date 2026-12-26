@@ -19,6 +19,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 | `terraform/production/1-base` | Network, image store, buckets, roles, GitHub sign-in, certificates. Costs nothing or cents when idle |
 | `terraform/production/2-cluster` | Everything with a monthly price: cluster, servers, database, load balancer settings, alarms |
 | `terraform/production/3-names` | Private names inside our network. Off; only for the practice before a move |
+| `terraform/production/4-checker` | Private way to Apps' package checker in another region. Off |
 | `.github/workflows/` | `deploy.yml` and `check.yml`, which every app repo calls; `record-release.yml`; this repository's own checks |
 | `deploys/` | Scripts of the deploy workflow |
 | `move/` | Copying and comparing databases |
@@ -41,7 +42,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 - IAM role for building: `silicon-build-<app>` (GitHub, branch `main` of that app's repo only; the GitHub subject is a setting per app, because new repos have numbers in it). It may push to and describe its own ECR repositories, and read the one secret `/silicon/github/release-app` (JSON: `app_id`, `installation_id`, `private_key`).
 - IAM role `silicon-record-release`: only this repository, branch `main`, only `ecr:DescribeImages` on `silicon/*` and the one secret `/silicon/github/record-key` (the private half of an SSH deploy key that may write to this repository).
 - Two GitHub Apps. The release App (`/silicon/github/release-app`) may only start workflows in this repository. The cluster App (`/silicon/github/cluster-app`) reads this repository for Argo CD and writes commit statuses (`silicon/production`) on the app repos.
-- Database: name and owner `<app>` with `-` as `_`. Extra users from `needs.postgres_users`: a short name becomes `<app>_<user>`; a name with `_` in it is used exactly as written, because Hook's and Briefcase's SQL names its users. No two apps may have the same.
+- Database: its name is `<app>` with `-` as `_`. Its owner is the user that runs `migrate`: `<app>_migrator` if `needs.postgres_users` names one, otherwise a user called `<app>`. All databases and users: `move/databases.txt`. Extra users from `needs.postgres_users`: a short name becomes `<app>_<user>`; a name with `_` in it is used exactly as written, because Hook's and Briefcase's SQL names its users. No two apps may have the same.
 - Address: `host` in pod.yaml, `backend.<app>.teamofsilicons.com`.
 - ClusterSecretStore: `aws`. IngressClass `alb` (public, group `silicon`) and `alb-internal` (group `silicon-internal`). All backends share them.
 - Calls between our own backends use the same address, `https://backend.<app>.teamofsilicons.com`. Normally it leads to the public load balancer, inside our network too: several apps refuse to send webhooks to private

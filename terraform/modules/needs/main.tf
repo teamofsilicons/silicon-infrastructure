@@ -54,7 +54,7 @@ locals {
 
   bucket_names = flatten([for app, n in local.apps : [for f in n.files : "${app}-${f.name}"]])
 
-  # Every name in the database server. The owner has the app's name. Terraform does not make them (move/new-database.sh
+  # Every name in the database server. The database has the app's name, and so has its owner, if there is no migrator. Terraform does not make them (move/new-database.sh
   # does), it only stops when two apps want the same one.
   database_names = flatten([for app, n in local.apps : concat([n.database], n.database_users) if n.postgres])
 

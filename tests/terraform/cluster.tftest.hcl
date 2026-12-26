@@ -73,6 +73,10 @@ run "cluster" {
     error_message = "The chart gets the load balancer's networks as JSON text."
   }
   assert {
+    condition     = output.argocd_settings["package-checker"] == ""
+    error_message = "No way to the package checker, unless somebody sets its address."
+  }
+  assert {
     condition     = length(output.valkey) == 0
     error_message = "Ring asks for Valkey, but nothing is ordered from AWS for it."
   }

@@ -12,6 +12,7 @@ platform:
   dataCidrs: []            # the private networks of Postgres, Valkey and ClickHouse. Empty: every private address. Practice mode needs them
   s3Cidrs: []              # the addresses of S3 in our region, from AWS's prefix list. Only for practice mode
   s3Port: 443
+  packageChecker: ""       # the address of the server that checks Linux packages for Apps, such as 192.0.2.7/32. Empty: no way there
   cpuRequest: 25m          # what every program reserves. It may always use more
   scaleAtCpu: 200m         # more copies only when the average copy uses more than this
   deadServerSeconds: 30    # how long pods stay on a server that doesn't answer, before they start elsewhere
@@ -22,6 +23,7 @@ platform:
 
 installer: argocd          # argocd, or helm for a plain `helm install` (see chart/README.md)
 practice: false            # true: a practice copy that can't reach anything real
+practiceTing: false        # true: a practice copy of Ting runs too, and this one may tell it things
 
 app: ""                    # name in pod.yaml. Also the name of the namespace
 environment: ""            # production (staging may come later)
@@ -83,6 +85,7 @@ privateAccess:             # what the app may reach inside our own network. The 
   postgres: false
   valkey: false
   otherPorts: []           # for example 9440 for ClickHouse
+  packageChecker: false    # only Apps
 
 peers: { tcp: [], udp: [] }   # ports on which the copies of the server reach each other
 certificate: ""            # name on the certificate that the pod gets as files (Stream)

@@ -294,6 +294,19 @@ class Render(Base):
         self.assertEqual(self.values(pod=pod, settings=SETTINGS + "practice: true\n" + other)["settings"]["SILICON_TING_BACKEND_URL"], "https://ting.invalid")
         self.assertNotIn("SILICON_TING_BACKEND_URL", self.values(pod=pod, settings=SETTINGS + other)["settings"])
 
+    def test_ting_in_practice(self):
+        pod = POD + "practice_stand_ins: [SILICON_TING_BACKEND_URL]\n"
+        practice = SETTINGS + "practice: true\n"
+        self.assertEqual(self.values(pod=pod, settings=practice)["settings"]["SILICON_TING_BACKEND_URL"], "https://ting.invalid")   # nobody has to think of it
+        together = self.values(settings=practice + "practice_ting: true\n")
+        self.assertEqual((together["practiceTing"], self.values(settings=practice).get("practiceTing")), (True, None))
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("goes only together with `practice: true`", settings=SETTINGS + "practice_ting: true\n")
+
+    def test_package_checker(self):
+        self.assertFalse(self.values()["privateAccess"]["packageChecker"])
+        self.assertTrue(self.values(pod=POD.replace("other: []", "other: [package-checker]"))["privateAccess"]["packageChecker"])
+
     def test_paused(self):
         running, paused = self.values(), self.values(settings=SETTINGS + "paused: true\n")
         self.assertEqual((running.pop("paused"), paused.pop("paused")), (False, True))
@@ -590,6 +603,38 @@ class Needs(Base):
         self.app(name="space-station", pod=pod("space-station", "[]"))
         folder = self.app(name="ting", pod=pod("ting", "[space_station]"), needs=False)
         self.assertIn("already belongs to the app `space-station`", self.needs("ting", folder / "pod.yaml")[1])
+
+
+class Databases(unittest.TestCase):
+    """move/databases.txt, from which the new server gets its databases, against the needs.yaml files."""
+    here = Path(__file__).resolve().parents[2]
+
+    def test_owner(self):
+        self.assertEqual(pod_values.owner_of("space-station"), "space_station")
+        self.assertEqual(pod_values.owner_of("commit", ["api", "worker"]), "commit")
+        self.assertEqual(pod_values.owner_of("hook", ["migrator", "api"]), "hook_migrator")
+        self.assertEqual(pod_values.owner_of("hook", ["hook_api", "hook_migrator"]), "hook_migrator")
+
+    def test_the_list(self):
+        listed = {}
+        for line in (self.here / "move/databases.txt").read_text().splitlines():
+            if line.strip() and not line.startswith("#"):
+                database, app, _, *users = line.split()
+                listed.setdefault(app, {})[database] = [(user.split("=")[0], user.split("=")[1].split(",")) for user in users]
+        needs = {file.parent.name: yaml.safe_load(file.read_text()) for file in self.here.glob("apps/*/needs.yaml")}
+        self.assertEqual(set(listed), {app for app, need in needs.items() if need["postgres"]} - {"briefcase", "sample"})     # Briefcase has a list of its own, and sample is only for tests
+        for app, databases in listed.items():
+            need, main = needs[app], databases[pod_values.database_of(app)]
+            asked = [pod_values.full_user(app, user) for user in need["postgres_users"]]
+            owner = pod_values.owner_of(app, need["postgres_users"])
+            self.assertEqual(main[0][0], owner, app)
+            made = [user for users in databases.values() for user, _ in users]
+            self.assertEqual(sorted(made), sorted({owner, *asked}), app)
+            stored = sorted(name for users in databases.values() for _, names in users for name in names)
+            known = {*need["secrets"], *need["migrate_secrets"]}
+            self.assertEqual(stored, sorted(name for name in known if name.endswith("DATABASE_URL")), app)
+            if need["migrate_secrets"]:
+                self.assertTrue(set(main[0][1]) <= set(need["migrate_secrets"]), f"{app}: the owner's address is only for migrate")
 
 
 if __name__ == "__main__":

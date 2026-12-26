@@ -1,0 +1,9 @@
+env:
+  SB_RECORDINGS_REGION: ap-south-1
+from_store: [ACCOUNTS_APP_ID, SB_RECORDINGS_COMPRESSOR]    # the second: the function in Mumbai that makes the videos smaller
+optional_secrets: [ACCOUNTS_WEBHOOK_SECRET, TINYFISH_API_KEYS]
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
+move_data:                 # `deploys/by_hand.py start` takes this part away too
+  commands: [[/move-data, --from, /old/old.db]]
+  size: { memory: 256Mi, memory_limit: 1Gi }
+  room: 10Gi

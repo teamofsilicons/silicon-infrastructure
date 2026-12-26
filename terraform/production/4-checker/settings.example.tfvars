@@ -1,0 +1,5 @@
+state_bucket = "example-terraform-state"
+account_id   = "000000000000"
+other_region = "us-east-1"
+other_vpc_id = "vpc-00000000000000000"
+other_cidr   = "192.0.2.0/24"

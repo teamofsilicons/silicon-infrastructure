@@ -1,0 +1,28 @@
+# Every database that the new server needs, for new-databases.sh. A test compares it with apps/*/needs.yaml.
+#
+# database   app            settings          its users, and the names under which their addresses are stored. The first user owns the database.
+#
+# `sorted=own`: there is no old Postgres to take the sorting from. CONNECTIONS: the most for each user; 40 if nothing is said.
+accounts       accounts       CONNECTIONS=120   accounts=ACCOUNTS_DATABASE_URL
+apps           apps           sorted=own        apps=DATABASE_URL
+browser        browser        sorted=own        browser=SB_DATABASE_URL
+calc           calc           -                 calc=CALC_DATABASE_URL
+commit         commit         -                 commit=COMMIT_MIGRATOR_DATABASE_URL commit_api=COMMIT_API_DATABASE_URL commit_worker=COMMIT_WORKER_DATABASE_URL
+connect        connect        sorted=own        connect=DATABASE_URL
+contacts       contacts       -                 contacts=DATABASE_URL
+dm             dm             -                 dm=DM_MIGRATOR_DATABASE_URL dm_accounts_runtime=DM_DATABASE_URL
+extend         extend         -                 extend=EXTEND_DATABASE_URL
+hook           hook           -                 hook_migrator=HOOK_MIGRATOR_DATABASE_URL hook_api=HOOK_DATABASE_URL hook_worker=HOOK_WORKER_DATABASE_URL
+interfaces     interfaces     -                 interfaces=INTERFACES_DATABASE_URL
+organizations  organizations  -                 organizations=ORGANIZATIONS_DATABASE_URL
+payments       payments       -                 payments=PAYMENTS_DATABASE_URL
+present        present        -                 present=PRESENT_DATABASE_URL
+remind         remind         -                 remind_migrator=REMIND_MIGRATOR_DATABASE_URL remind_runtime=REMIND_DATABASE_URL
+remind_test    remind         -                 remind_testing=REMIND_TEST_DATABASE_URL,REMIND_TEST_MIGRATOR_DATABASE_URL
+ring           ring           sorted=own        ring=DATABASE_URL
+starter        starter        -                 starter=STARTER_DATABASE_URL
+stream         stream         sorted=own        stream=DATABASE_URL
+ting           ting           sorted=own        ting=DATABASE_URL
+waveform       waveform       -                 waveform=WAVEFORM_DATABASE_URL
+write          write          -                 write=WRITE_DATABASE_URL
+# Briefcase is missing on purpose. Its users must have exactly their names of today, the owner too, and those stand in a private list: LIST=FILE.

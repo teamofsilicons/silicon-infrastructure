@@ -14,7 +14,7 @@ import yaml
 ROOT, OUT, IMAGE = Path(__file__).resolve().parents[2], Path(sys.argv[1]).resolve(), sys.argv[2]
 SETTINGS = {
     "registry": "registry.example.com", "region": "eu-west-1", "bucket-prefix": "example", "bucket-names": '{"hook":{"files":"old-bucket"}}',
-    "load-balancer-cidrs": '["10.30.0.0/26"]', "data-cidrs": '["10.30.10.0/24"]', "s3-cidrs": '["192.0.2.0/24"]', "network-cidr": "10.30.0.0/16",
+    "load-balancer-cidrs": '["10.30.0.0/26"]', "data-cidrs": '["10.30.10.0/24"]', "s3-cidrs": '["192.0.2.0/24"]', "network-cidr": "10.30.0.0/16", "package-checker": "192.0.2.77/32",
     "certificates": '["arn:aws:acm:eu-west-1:000000000000:certificate/example"]', "certificate-zone": "", "certificate-zone-id": "", "log-group": "/silicon/production/apps"}
 SWITCHES = {
     "normal": {"spot": True, "cpuLimits": {"normal": 4, "spot": 8, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False},

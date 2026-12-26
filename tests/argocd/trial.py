@@ -300,7 +300,7 @@ def install():
     k("wait", "--for=condition=Established", "crd", "nodeclasses.eks.amazonaws.com", "nodepools.karpenter.sh", "--timeout=30s")
     (WORK / "settings.json").write_text(json.dumps({   # what Terraform would say
         "registry": "registry.test:5000", "region": "eu-west-1", "bucket-prefix": "example", "bucket-names": "{}", "load-balancer-cidrs": '["10.42.0.0/16"]',
-        "data-cidrs": '["10.42.0.0/16"]', "s3-cidrs": "[]", "network-cidr": "10.42.0.0/16", "certificates": "[]", "certificate-zone": "", "certificate-zone-id": "", "log-group": "none",
+        "data-cidrs": '["10.42.0.0/16"]', "s3-cidrs": "[]", "network-cidr": "10.42.0.0/16", "package-checker": "", "certificates": "[]", "certificate-zone": "", "certificate-zone-id": "", "log-group": "none",
         "platform": json.dumps({"spot": True, "cpuLimits": {"normal": 4, "spot": 8, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False})}))
     print(run("bash", COPY / "argocd/install/setup.sh", "trial", limit=600, env={
         "SETTINGS": str(WORK / "settings.json"), "REPOSITORY": f"http://{HOST}/{REPO}.git", "GITHUB_API": f"http://{HOST}/api/v3"})[-900:])

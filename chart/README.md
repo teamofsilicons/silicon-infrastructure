@@ -21,6 +21,7 @@ One chart for every backend. It gets three things: the app's `values.yaml` (from
 | `bucketPrefix`, `bucketNames` | For apps with files. `bucketNames` only for buckets that are there already |
 | `dataCidrs` | Always useful, needed for practice copies: the networks of Postgres and Valkey |
 | `s3Cidrs` | For practice copies with files: the addresses of S3 from AWS's prefix list |
+| `packageChecker` | Only for Apps: the address of the server that checks Linux packages, on port 4312. Without it Apps has no way there |
 | `loadBalancers` | `[public]` without it |
 
 ## Addresses of our apps
@@ -35,6 +36,8 @@ One chart for every backend. It gets three things: the app's `values.yaml` (from
   `<app>-practice`.
 - No workers, no timed jobs, no public address, no ports for calls. `migrate` does run.
 - It reaches only names (DNS), the databases, S3, and the load balancer inside our network, where the other practice copies are. Nothing on the internet.
+- **It never gets the address of the real Ting,** but `https://ting.invalid`. So nobody real is notified, not even in the first moment of a pod, before its network rules
+  count. To practise with a practice copy of Ting: `practice_ting: true`.
 - `practice_stand_ins` in `settings.yaml` gives harmless values to the names that `pod.yaml` lists there.
 
 What the network can't tell apart: the databases of real and practice apps are in the same networks. Only the password keeps them separate, so a practice secret must

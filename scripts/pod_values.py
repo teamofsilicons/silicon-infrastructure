@@ -29,7 +29,7 @@ DEFAULT_SIZE = {"cpu": "25m", "memory": "64Mi", "memory_limit": "256Mi", "tmp": 
 DEFAULT_SCALE = {"min": 1, "max": 6, "cpu_percent": 70}
 DEFAULT_WORKER_SCALE = {"min": 1, "max": 1, "cpu_percent": 70}
 # Ports inside our own network for things in `needs.other`.
-OTHER_PORTS = {"clickhouse": [8123, 8443, 9000, 9440], "redis": []}   # redis: the same way as valkey
+OTHER_PORTS = {"clickhouse": [8123, 8443, 9000, 9440], "redis": [], "package-checker": []}   # redis: the same way as valkey. package-checker: a rule of its own
 # The limits for everybody, and the only apps that may go above one of them. A new exception is a decision of the infrastructure.
 LIMITS = {"max_request_mb": 512, "stop_seconds": 660}
 EXCEPTIONS = {("extend", "max_request_mb"): 1024, ("briefcase", "max_request_mb"): 5120}
@@ -369,8 +369,8 @@ def check_pod(data, file="pod.yaml"):
         p.error("needs.postgres_users", "`postgres` must be true for that")
     pod["postgres_users"] = [full_user(pod["name"], user) for user in users]
     for user in pod["postgres_users"]:
-        if user == owner_of(pod["name"]) or pod["postgres_users"].count(user) > 1:
-            p.error("needs.postgres_users", f"`{user}` is there twice. The owner of the database is always called `{owner_of(pod['name'])}`")
+        if user == database_of(pod["name"]) or pod["postgres_users"].count(user) > 1:
+            p.error("needs.postgres_users", f"`{user}` is there twice. The user called like the app is always there, except when you name a migrator")
     pod["buckets"] = []
     for i, bucket in enumerate(items(p, "needs.files", needs.get("files"))):
         where = f"needs.files[{i + 1}]"
@@ -532,14 +532,20 @@ def check_pod(data, file="pod.yaml"):
     return pod, p
 
 
-def owner_of(app):
-    """The owner of an app's database."""
+def database_of(app):
+    """The name of an app's database. A user with this name owns it, if the app names no migrator."""
     return str(app).replace("-", "_")
+
+
+def owner_of(app, users=()):
+    """The owner of an app's database runs `migrate`: only the owner may make tables. `users` is `postgres_users`."""
+    migrator = f"{database_of(app)}_migrator"
+    return migrator if migrator in [full_user(app, str(user)) for user in users or ()] else database_of(app)
 
 
 def full_user(app, user):
     """A short name belongs to the app. A name with _ in it is used as written, because some SQL names its users."""
-    return user if "_" in user else f"{owner_of(app)}_{user}"
+    return user if "_" in user else f"{database_of(app)}_{user}"
 
 
 def worker_secrets(p, where, worker, pod):
@@ -647,14 +653,14 @@ def users_of_all(root, without=None):
         app = file.parent.name
         if app != without:
             data = load(file)
-            for user in [owner_of(app)] + [full_user(app, str(user)) for user in data.get("postgres_users") or []]:
+            for user in [database_of(app)] + [full_user(app, str(user)) for user in data.get("postgres_users") or []]:
                 found.setdefault(user, app)
     return found
 
 
 def doubled_users(p, root, app, users):
     others = users_of_all(root, without=app)
-    for user in [owner_of(app)] + [full_user(app, user) for user in users]:
+    for user in [database_of(app)] + [full_user(app, user) for user in users]:
         if user in others:
             p.error("postgres_users", f"the database user `{user}` already belongs to the app `{others[user]}`. Two apps must not share one")
 
@@ -712,8 +718,10 @@ def build_values(pod, env, folder):
     p = Problems(file)
     raw = load(file)
     data = known(p, "", raw, ["env", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
-                          "cpu_request", "strict_spread", "practice", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data", "own_valkey"])
-    practice = yes_no(p, "practice", data, "practice", False)
+                          "cpu_request", "strict_spread", "practice", "practice_ting", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data", "own_valkey"])
+    practice, practice_ting = yes_no(p, "practice", data, "practice", False), yes_no(p, "practice_ting", data, "practice_ting", False)
+    if practice_ting and not practice:
+        p.error("practice_ting", "goes only together with `practice: true`")
     store = f"/silicon/{'practice' if practice else env}/{app}"
     no_private(p, "", file.read_text(encoding="utf-8"))
 
@@ -783,6 +791,8 @@ def build_values(pod, env, folder):
             p.error("practice_stand_ins", f"`{name}` isn't in the `practice_stand_ins` list of pod.yaml")
         elif practice:
             stand_ins[name] = str(value)
+    if practice and not practice_ting and "SILICON_TING_BACKEND_URL" in pod["stand_ins"]:
+        stand_ins.setdefault("SILICON_TING_BACKEND_URL", "https://ting.invalid")     # the chart does the same for every other app
     for name in pod["stand_ins"] if practice else []:
         if not stand_ins.get(name):
             p.error("practice_stand_ins", f"`{name}` needs a harmless value for the practice copy")
@@ -890,13 +900,15 @@ def build_values(pod, env, folder):
         "practice": practice, "paused": yes_no(p, "paused", data, "paused", False), "image": image, "cpuRequest": str(data.get("cpu_request") or ""),
         "strictSpread": yes_no(p, "strict_spread", data, "strict_spread", False),
         **({"ownValkey": True} if own_valkey else {}),
+        **({"practiceTing": True} if practice_ting else {}),
         "server": server, "migrate": {"command": [] if back else pod["migrate"]}, **({"moveData": move} if move else {}), "workers": workers, "jobs": jobs,
         "settings": dict(sorted(settings.items())), "buckets": [{"name": b["name"], "env": b["env"]} for b in pod["buckets"] if b["env"]],
         "secrets": {"path": store, "version": str(data.get("secrets_version", 1)),
                     "shared": [n for n in pod["stored"] if n not in absent] + sorted([*from_store, *only_now]),
                     "migrate": sorted((set(pod["migrate_secrets"]) - absent) | set(from_store if pod["migrate_secrets"] else []))},
         "privateAccess": {"postgres": pod["postgres"], "valkey": (pod["valkey"] or "redis" in pod["other"]) and not own_valkey,
-                          "otherPorts": sorted({port for name in pod["other"] for port in OTHER_PORTS.get(name, [])})},
+                          "otherPorts": sorted({port for name in pod["other"] for port in OTHER_PORTS.get(name, [])}),
+                          "packageChecker": "package-checker" in pod["other"]},
         "stop": {"seconds": pod["stop_seconds"]}, "maxRequestSeconds": pod["request_seconds"], "signedInPath": pod["signed_in_path"],
         "peers": pod["peers"], "certificate": pod["certificate"], "paths": pod["paths"],
         "publicPorts": {"enabled": yes_no(p, "public_load_balancer", data, "public_load_balancer", False)},

@@ -112,6 +112,16 @@ variable "internal_load_balancer" {
   default     = false
 }
 
+variable "package_checker_address" {
+  description = "The private address of the server that checks Linux packages for Apps, after ../4-checker. Empty: Apps' pods have no way there, and nobody can upload a Linux package"
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.package_checker_address == "" || can(cidrhost("${var.package_checker_address}/32", 0))
+    error_message = "One plain address, without a port."
+  }
+}
+
 variable "load_balancer_ready" {
   description = "Set to true after the first app has started and the cluster has made the load balancer. Adds two alarms about errors, and lists the DNS records of the addresses"
   type        = bool

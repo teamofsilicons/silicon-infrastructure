@@ -60,6 +60,7 @@
         "s3Cidrs": {"type": "array", "items": {"type": "string", "pattern": "^[0-9.]+/[0-9]+$"}},
         "loadBalancers": {"type": "array", "uniqueItems": true, "items": {"enum": ["public", "internal"]}},
         "s3Port": {"$ref": "#/definitions/port"},
+        "packageChecker": {"type": "string", "pattern": "^([0-9.]+/32)?$"},
         "cpuRequest": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)$"},
         "scaleAtCpu": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)$"},
         "deadServerSeconds": {"type": "integer", "minimum": 0, "maximum": 300},
@@ -197,7 +198,7 @@
     "privateAccess": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {"postgres": {"type": "boolean"}, "valkey": {"type": "boolean"}, "otherPorts": {"type": "array", "items": {"$ref": "#/definitions/port"}}}
+      "properties": {"postgres": {"type": "boolean"}, "valkey": {"type": "boolean"}, "otherPorts": {"type": "array", "items": {"$ref": "#/definitions/port"}}, "packageChecker": {"type": "boolean"}}
     },
     "stop": {
       "type": "object",
@@ -209,6 +210,7 @@
     "progressDeadlineSeconds": {"type": "integer", "minimum": 10},
     "ingress": {"type": "object", "additionalProperties": false, "properties": {"annotations": {"type": "object", "additionalProperties": {"type": "string"}}}},
     "practice": {"type": "boolean"},
+    "practiceTing": {"type": "boolean"},
     "cpuRequest": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)?$"},
     "peers": {"$ref": "#/definitions/ports"},
     "certificate": {"type": "string"},

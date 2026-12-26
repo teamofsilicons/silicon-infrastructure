@@ -39,7 +39,7 @@ python3 -m unittest discover -s scripts/tests                           # its ow
 | `secrets_version` | Raise it by one after changing a secret's value. New copies then start with the new value |
 | `public_load_balancer` | true: `needs.tcp` and `needs.udp` get a load balancer of their own (Stream) |
 | `paused` | true: only `migrate` runs, everything else stays at 0 copies. For `move-data` before the server starts. Taking the line away starts everything |
-| `practice`, `practice_stand_ins` | See "Practice copies" in `chart/README.md` |
+| `practice`, `practice_stand_ins`, `practice_ting` | See "Practice copies" in `chart/README.md` |
 
 **Addresses of our own apps** (`SILICON_<APP>_BACKEND_URL`, `SILICON_<APP>_URL`) stand only in `chart/backend/files/addresses.yaml`. Every pod gets the whole list, so
 they have no value in `settings.yaml`. Only a practice copy may use another one, through `practice_stand_ins`.

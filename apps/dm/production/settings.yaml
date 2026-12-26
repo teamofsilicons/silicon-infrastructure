@@ -1,0 +1,6 @@
+env:
+  DM_ENVIRONMENT: production
+from_store: [DM_PROOF_ISSUERS]
+# Without these there are no transcripts and no speech, and no email goes out.
+optional_secrets: [DM_DEEPGRAM_API_KEY, DM_POSTMARK_SERVER_TOKEN]
+paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

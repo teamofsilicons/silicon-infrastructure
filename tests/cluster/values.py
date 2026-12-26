@@ -44,7 +44,7 @@ kept = Path("secrets") / f"{app}.json"
 kept.parent.mkdir(exist_ok=True)
 known = json.loads(kept.read_text()) if kept.exists() else {}
 given = dict(line.split("=", 1) for line in (folder / "given-secrets").read_text().splitlines() if "=" in line and not line.startswith("#")) if (folder / "given-secrets").exists() else {}
-owner, made_up = pod_values.owner_of(app), []
+owner, made_up = pod_values.database_of(app), []
 known.setdefault("passwords", {})
 for user in [owner, *pod["postgres_users"]]:
     known["passwords"].setdefault(user, secrets.token_hex(16))

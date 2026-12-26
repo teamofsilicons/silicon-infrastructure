@@ -58,6 +58,7 @@ spec:
               loadBalancerCidrs: {{ index .metadata.annotations "silicon/load-balancer-cidrs" }}
               dataCidrs: {{ index .metadata.annotations "silicon/data-cidrs" }}
               s3Cidrs: {{ index .metadata.annotations "silicon/s3-cidrs" }}
+              packageChecker: {{ index .metadata.annotations "silicon/package-checker" | quote }}
               bucketNames: {{ index .metadata.annotations "silicon/bucket-names" | fromJson | dig (index .path.segments 1) (dict) | toJson }}
       destination:
         server: https://kubernetes.default.svc

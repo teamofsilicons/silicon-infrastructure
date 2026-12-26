@@ -12,6 +12,7 @@ STOP_FIRST = {"calls", "ring"}   # programs that must never run twice
 
 ADDRESSES = yaml.safe_load(Path("chart/backend/files/addresses.yaml").read_text())
 MOVED = {**ADDRESSES, "SILICON_TING_URL": "https://moved.example.com"}
+NO_TING = {**ADDRESSES, "SILICON_TING_BACKEND_URL": "https://ting.invalid"}   # a practice copy never tells the real Ting anything
 
 
 def rule(case, text, good):
@@ -94,7 +95,7 @@ for case, objects in cases.items():
         settings = [e["configMapRef"]["name"] for e in box["envFrom"]]
         rule(case, f"{name}: its settings exist", all(("ConfigMap", s) in by for s in settings))
         rule(case, f"{name}: gets all addresses first, then its own settings", len(settings) == 2 and "-addresses-" in settings[0] and "-settings-" in settings[1]
-             and by[("ConfigMap", settings[0])]["data"] == (MOVED if case == "sample-moved" else ADDRESSES))
+             and by[("ConfigMap", settings[0])]["data"] == (MOVED if case == "sample-moved" else NO_TING if practice else ADDRESSES))
         if any(o["kind"] == "ExternalSecret" for o in objects):
             for env_name, secret, key in secrets_of(template):
                 found = by.get(("ExternalSecret", secret))
@@ -196,8 +197,16 @@ ways = [o["spec"]["egress"] for o in practice if o["kind"] == "NetworkPolicy" an
 blocks = {(t["ipBlock"]["cidr"], x["port"]) for rules in ways for r in rules for t in r.get("to", []) if "ipBlock" in t for x in r["ports"]}
 rule("practice", "only the databases, the load balancers, S3 and its own rights are in reach", blocks == {("10.0.64.0/20", 5432), ("10.0.64.0/20", 6379), ("10.0.0.0/20", 443), ("203.0.113.0/24", 443), ("169.254.170.23/32", 80)})
 callers = [t for o in practice if o["kind"] == "NetworkPolicy" for r in o["spec"].get("ingress", []) for t in r["from"]]
-rule("practice", "a stand-in for an address wins over the list", next(o for o in practice if o["kind"] == "ConfigMap" and "-settings-" in o["metadata"]["name"])["data"]["SILICON_TING_BACKEND_URL"] == "https://ting.invalid")
+rule("practice", "a stand-in for an address wins over the list", next(o for o in practice if o["kind"] == "ConfigMap" and "-settings-" in o["metadata"]["name"])["data"]["SILICON_STREAM_BACKEND_URL"] == "https://stream.invalid")
 rule("practice", "asked only through the load balancer", [t["ipBlock"]["cidr"] for t in callers if "ipBlock" in t] == ["10.0.0.0/20"] and "namespaceSelector" not in str(practice))
+
+# Apps' package checker: one address, one port, only for the app that asks for it.
+def to_checker(case):
+    return [r["ports"] for o in cases[case] if o["kind"] == "NetworkPolicy" for r in o["spec"].get("egress", []) if "192.0.2.77/32" in str(r.get("to"))]
+
+
+rule("everything", "one port of the package checker is in reach", to_checker("everything") == [[{"port": 4312, "protocol": "TCP"}]])
+rule("practice", "the package checker is not in reach", to_checker("practice") == [])
 
 # Live calls (Ring): two programs on their own servers, never on Spot. One of them has the ports open on the server.
 calls = {o["metadata"]["name"]: t["spec"] for o, t in pods(cases["calls"])}

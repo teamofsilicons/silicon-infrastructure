@@ -10,6 +10,7 @@ two addresses, so it can run anywhere that reaches both. Best: a small pod or se
 |---|---|
 | `copy-postgres.sh` | Copies one database and proves it. Both halves at once, or `take` (old side) and `put` (new side) apart |
 | `new-database.sh` | Makes the empty database and its users, and stores their addresses in Parameter Store without showing them |
+| `new-databases.sh` | The same for all apps, from the list `databases.txt`: which users, who owns the database, how many connections. It stops at the first mistake |
 | `all.sh` | The real thing: checks that every app has stopped, then copies all databases from the same pause |
 | `send-files.sh` | Gives an old server's files to the app's own `move-data` in the cluster, and waits for its result |
 | `compare-postgres.sh` | Compares two databases once more |
@@ -53,7 +54,9 @@ Until step 3 no server, worker or timed job of the app runs.
 ## Users
 - **The old user must see all rows.** On an app's own server that is `postgres`. On RDS it is the main user, if no table has row rules; else a user that may skip
   them. If there is none, restore a snapshot into a throwaway RDS server and make one there. The live server stays as it is.
-- **Keep the old names of the users.** They all start with the app's name, so they don't collide, and row rules and grants fit as they are.
+- **One rule for the owner:** the user that runs `migrate` owns the database, because only the owner may make tables. That is `<app>_migrator`, if the app has one
+  (Hook, Remind), otherwise a user called like the app. `databases.txt` has them all.
+- **The names must be the same as today only for Briefcase,** because its row rules and rights name them, the owner too. `old.rule-users` from `take` lists them.
 - **Rights are left out by default**, because the old ones name users that may not exist. Hook, Commit, DM and Remind give them again with their own `migrate` or grants file.
   Briefcase needs `RIGHTS=keep`: its rights were given by old migrations that don't run again. Rights for tables that are made later then belong to the new owner, and the tool says so.
 - Put passwords into a file (`PGPASSFILE`) and leave them out of the addresses if others can see the running programs on that computer.
@@ -75,7 +78,7 @@ From the project managers and the AWS manager's list of 26 December. `take` read
 | Extend, Starter | 18, RDS | Starter also has files and one SQLite file, which its own `move-data` takes |
 | Waveform | 18, RDS | Audio up to 25 MB per row. Let running requests finish first (10 minutes) |
 | Remind | 17, RDS | Then `runtime-grants.sql`. A second database for tests, with one schema for each test environment and two owners |
-| DM | 17, RDS | Two schemas, audio in rows. Two users: `dm` and `dm_accounts_runtime`. Its `migrate` gives the rights again |
-| Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`. Three users with exactly their old names, made before the copy; only the worker may skip row rules (`SKIPS_ROW_RULES`), the API may not. After its files are copied, run `/briefcase-check-files` from its image once, with the worker's settings |
+| DM | 17, RDS | Two schemas, audio in rows. Two users: `dm` and `dm_accounts_runtime`. Its `migrate` gives the rights again. Proven with its own test data from 17 to 18: 74 tables, 6,637 rows |
+| Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`. Three users with exactly their old names, the owner first, made before the copy. They stand in a private list (`LIST=FILE`); only the worker may skip row rules (`SKIPS_ROW_RULES`), the API may not. After its files are copied, run `/briefcase-check-files` from its image once, with the worker's settings |
 
 Every app's encryption keys move unchanged. A comparison can't notice a wrong key: read one encrypted record afterwards.

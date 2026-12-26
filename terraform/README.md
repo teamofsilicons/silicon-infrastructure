@@ -9,6 +9,7 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/1-base` | Network, image stores, file buckets, one AWS role per app, GitHub's sign-in, certificates, budget alarm | cents |
 | `production/2-cluster` | Kubernetes, Postgres, roles of the helper programs, logs, alarms | every month |
 | `production/3-names` | Off. Names that only work inside our network, for the practice before a move | 50 cents a name |
+| `production/4-checker` | Off. A private way to the server that checks Linux packages for Apps, which stays in its old region for now | 9 cents a GB |
 | `modules/` | The building blocks of the folders above | |
 
 The servers themselves and the load balancers are not here. The cluster makes them, after the settings in `platform/`.
