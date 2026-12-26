@@ -28,3 +28,6 @@ grant usage on schema public to app_worker; grant select, delete on orders to ap
 alter default privileges in schema public grant select on tables to app_api;
 grant select on people to app_migrator; -- the owner in the new database, who needs no such right there
 create table feed (n xid8 default pg_current_xact_id(), what text); insert into feed (what) values ('x');
+-- Together longer than 63 letters: Postgres 18 then makes up a shortened name for the rule NOT NULL.
+create table organization_membership_invitations_waiting (invited_by_organization_member_id bigint not null, "Odd Name" text not null);
+insert into organization_membership_invitations_waiting values (1, 'x');

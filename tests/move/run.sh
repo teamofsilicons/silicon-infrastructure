@@ -33,7 +33,7 @@ is() { [ -z "$part" ] || [ "$part" = "$1" ]; }
 fresh() { drop app; r test -e $W/one/old.content || copy app one take > "$out/take.txt"; make app $W/one/old.language >/dev/null; } # an empty new database
 
 if is copy; then echo "- making the new database"
-check "takes the old database" 0 "^Taken: 10 tables" copy app one take
+check "takes the old database" 0 "^Taken: 11 tables" copy app one take
 check "warns about numbers of the old server" 0 "column public.feed.n" cat "$out/$n.txt"
 check "makes a database and its users without printing a password" 0 "Made: database app, users app_migrator app_api app_worker" make app $W/one/old.language
 check "a stored address works" 0 "app_api" as app/API_URL -c "select current_user"
@@ -46,7 +46,7 @@ echo "- copying"
 r psql -q -d "$O/app" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
 check "refuses while a program is still connected" 2 "other connections" copy app two take
 r psql -q -d "$O/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='app'" >/dev/null; wait "$sleeper" 2>/dev/null || true
-check "puts it into the new one as a normal owner, with hidden rows, and proves it" 0 "^PROVEN THE SAME: 10 tables, 20[0-9]* rows" copy app one put
+check "puts it into the new one as a normal owner, with hidden rows, and proves it" 0 "^PROVEN THE SAME: 11 tables, 20[0-9]* rows" copy app one put
 check "says which rights it left out" 0 "Left out: rights of app_api app_worker" cat "$out/$n.txt"
 check "notices that rights are missing" 1 "MISSING RIGHTS" copy app one rights
 check "nobody wrote since" 0 "Nobody wrote" copy app one still

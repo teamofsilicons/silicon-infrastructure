@@ -41,7 +41,7 @@ The copy shows one frozen moment, so it can be compared although people keep wor
   them. If there is none, restore a snapshot into a throwaway RDS server and make one there. The live server stays as it is.
 - **Keep the old names of the users.** They all start with the app's name, so they don't collide, and row rules and grants fit as they are.
 - **Rights are left out by default**, because the old ones name users that may not exist. Hook, Commit, DM and Remind give them again with their own `migrate` or grants file.
-  Briefcase needs `RIGHTS=keep`: its rights were given by old migrations that don't run again.
+  Briefcase needs `RIGHTS=keep`: its rights were given by old migrations that don't run again. Rights for tables that are made later then belong to the new owner, and the tool says so.
 - Put passwords into a file (`PGPASSFILE`) and leave them out of the addresses if others can see the running programs on that computer.
 
 ## Per project
