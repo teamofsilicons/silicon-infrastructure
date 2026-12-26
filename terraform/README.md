@@ -17,6 +17,7 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/9-checker` | The server that checks Linux packages for Apps, locked away in a network of its own. It takes the place of `4-checker` | about $15 a month |
 | `production/10-beetle` | Beetle's server, made from an image of its old one. Users' AIs run programs on it, so it can't reach our private network | about $62 a month with 200 GB and `m6a.large` |
 | `production/11-uploads` | Where the website for developers puts large files for a day, until Apps has them | cents |
+| `production/12-small-files` | The files of the older programs on the small server. It may read and write them, but not delete | about $2 a month for 87 GB |
 | `backups` | One private bucket for copies that stay. Used twice: `purpose` says what for, and each has its own state | 2.5 cents a GB |
 | `modules/` | The building blocks of the folders above | |
 
