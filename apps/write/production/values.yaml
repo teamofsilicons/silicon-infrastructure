@@ -1,0 +1,123 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: write
+environment: production
+group: app
+commit: db0dec99a7d9b3212f013b06256a6b56c60dc591
+host: backend.write.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/write
+  digest: sha256:43cbaefb3cf9519ff43d99d63dc011223b50c0b17b707371bfc8c73f8ba7edc7
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /write-api
+  - serve
+  size:
+    cpu: 100m
+    memory: 192Mi
+    memory_limit: 1Gi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: stop_first
+  secrets:
+    WRITE_ACCOUNTS_WEBHOOK_SECRET: WRITE_ACCOUNTS_WEBHOOK_SECRET
+    WRITE_APP_SECRET: WRITE_APP_SECRET
+    WRITE_DATABASE_URL: WRITE_DATABASE_URL
+    WRITE_DEEPGRAM_API_KEY: WRITE_DEEPGRAM_API_KEY
+    WRITE_POSTMARK_TOKEN: WRITE_POSTMARK_TOKEN
+    WRITE_TICKET_SECRET: WRITE_TICKET_SECRET
+    WRITE_MAIL_FROM: WRITE_MAIL_FROM
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /write-api
+  - migrate
+moveData:
+  commands:
+  - - /write-api
+    - move-data
+    - --from
+    - /old
+  settings: {}
+  secrets: {}
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 192Mi
+    memory_limit: 1Gi
+    tmp: 16Mi
+  room: 2Gi
+workers:
+- name: converter
+  command:
+  - /converter
+  health: true
+  reachable: true
+  internet: false
+  innerPorts: []
+  size:
+    cpu: 250m
+    memory: 128Mi
+    memory_limit: 4Gi
+    tmp: 1Gi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
+  settings: {}
+  secrets: {}
+  image:
+    repository: silicon/write-converter
+    digest: sha256:cfbe7db1330298a63d1ed59785ed8f4c8abafd6b0361ce3b36275747f365fe01
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  WRITE_CONVERTER_URL: http://write-converter:8080
+  WRITE_ENVIRONMENT: production
+buckets:
+- name: uploads
+  env: WRITE_FILES_BUCKET
+secrets:
+  path: /silicon/production/write
+  version: '1'
+  shared:
+  - WRITE_ACCOUNTS_WEBHOOK_SECRET
+  - WRITE_APP_SECRET
+  - WRITE_DATABASE_URL
+  - WRITE_DEEPGRAM_API_KEY
+  - WRITE_POSTMARK_TOKEN
+  - WRITE_TICKET_SECRET
+  - WRITE_MAIL_FROM
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 300
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
