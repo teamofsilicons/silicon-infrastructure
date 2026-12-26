@@ -77,8 +77,9 @@ resource "aws_db_parameter_group" "this" {
   family = "postgres${var.postgres}"
 
   parameter {
-    name  = "rds.force_ssl" # refuses connections that are not encrypted
-    value = "1"
+    name         = "rds.force_ssl" # refuses connections that are not encrypted
+    value        = "1"
+    apply_method = "pending-reboot" # what AWS reports for it. With another value every plan wants to change it
   }
   parameter {
     name         = "max_connections"

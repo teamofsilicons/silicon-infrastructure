@@ -25,7 +25,7 @@ except ImportError:
 ENVIRONMENTS = ("staging", "production")
 STAGING_HOST = "{app}-backend.staging.teamofsilicons.com"
 HEADER = "# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.\n"
-DEFAULT_SIZE = {"cpu": "100m", "memory": "128Mi", "memory_limit": "256Mi", "tmp": "64Mi"}
+DEFAULT_SIZE = {"cpu": "25m", "memory": "64Mi", "memory_limit": "256Mi", "tmp": "64Mi"}
 DEFAULT_SCALE = {"min": 1, "max": 6, "cpu_percent": 70}
 DEFAULT_WORKER_SCALE = {"min": 1, "max": 1, "cpu_percent": 70}
 # Ports inside our own network for things in `needs.other`.

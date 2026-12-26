@@ -39,7 +39,7 @@ strictSpread: false        # true: two copies never both on Spot servers, even i
 cpuRequest: ""             # only if this app needs another one than platform.cpuRequest
 server:
   command: []
-  size: { cpu: 100m, memory: 128Mi, memory_limit: 256Mi, tmp: 64Mi }
+  size: { cpu: 25m, memory: 64Mi, memory_limit: 256Mi, tmp: 64Mi }
   scale: { min: 1, max: 6, cpu_percent: 70 }
   secrets: {}              # name the program reads: name of the stored secret
   ports: { tcp: [], udp: [] }   # open to the public, besides 8080

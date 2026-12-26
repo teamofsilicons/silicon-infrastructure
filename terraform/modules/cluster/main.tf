@@ -278,7 +278,7 @@ resource "aws_vpc_security_group_egress_rule" "calls" {
 
 resource "aws_vpc_security_group_ingress_rule" "cluster_from_calls" {
   security_group_id            = local.cluster_firewall
-  description                  = "Call servers talk to the cluster's control address"
+  description                  = "Call servers talk to the control address of the cluster"
   referenced_security_group_id = aws_security_group.calls.id
   ip_protocol                  = "tcp"
   from_port                    = 443
