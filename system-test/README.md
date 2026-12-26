@@ -5,7 +5,10 @@ Last updated: 2026-12-26
 Starts all Silicon backends together on one ARM machine of GitHub and proves that they work with each other: every app can send a request, get one and send data to the others it
 really talks to, with one sign-in from Accounts. Backends only: HTTP, WebSocket and SSE, no web pages. All people, data, keys and payments are made up. Space Station is not part of it.
 
-**Run it:** change the number in `start` on the branch `system-test` and push. Once `system-test.yml` is on `main`, the button "Run workflow" works too. `tests: hook write` in `start` runs only those.
+**Run it:** change the number in `start` on the branch `system-test` and push. Once `system-test.yml` is on `main`, the button "Run workflow" works too. `tests: hook write` in `start` runs only those. `tests: none` only builds the images.
+
+**Several copies:** `copies: 2` in `start` runs two of each backend and worker whose `deploy/pod.yaml` allows it. All tests then use both copies, and `tests/copies.py` runs too:
+everybody works at every app, one copy of each is stopped, then one is killed. Interrupted requests are repeated with the same key. At the end everything must be there exactly once.
 
 **What runs:** `commits.txt` names one commit for each app. An image is built once for each commit and then kept. `run.sh` does the same on any machine with Docker and the images.
 

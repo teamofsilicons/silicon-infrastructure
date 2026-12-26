@@ -95,9 +95,9 @@ def shared():
         get("sst-door").start()
         base.save("hosts", wanted)
     if get("sst-postgres") is None:
-        run("sst-postgres", "postgres:18-alpine", "postgres -c max_connections=400 -c shared_buffers=128MB -c fsync=on -c log_min_messages=warning"
+        run("sst-postgres", "postgres:18-alpine", "postgres -c max_connections=1000 -c shared_buffers=128MB -c fsync=on -c log_min_messages=warning"
             " -c ssl=on -c ssl_cert_file=/pgtls/server.crt -c ssl_key_file=/pgtls/server.key",
-            env={"POSTGRES_PASSWORD": base.secret("pg:postgres", "hex"), "PGDATA": "/data/pg"}, volumes={"sst-pg": {"bind": "/data"}, "sst-pgtls": {"bind": "/pgtls", "mode": "ro"}}, memory=1024)
+            env={"POSTGRES_PASSWORD": base.secret("pg:postgres", "hex"), "PGDATA": "/data/pg"}, volumes={"sst-pg": {"bind": "/data"}, "sst-pgtls": {"bind": "/pgtls", "mode": "ro"}}, memory=3072)
     wait("Postgres", lambda: pg().execute("select 1").fetchone())
     wait("the stand-in", lambda: httpx.get("http://sst-standins:9000/_health").status_code == 200)
     wait("S3", lambda: httpx.get("http://sst-s3-front:9091/").status_code == 200, 90)

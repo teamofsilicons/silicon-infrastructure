@@ -9,7 +9,7 @@
         ...
 """
 import concurrent.futures, json, re, threading, time, traceback
-from . import base, net, people, stack, talks
+from . import base, net, people, plan, stack, talks
 
 TESTS = []
 
@@ -79,7 +79,7 @@ def running():
 
 
 def run(files=None, keep_going=True):
-    known = files or [p.stem for p in sorted((base.ROOT / "tests").glob("*.py"))]
+    known = files or [p.stem for p in sorted((base.ROOT / "tests").glob("*.py")) if p.stem != "copies" or plan.copies({}) > 1]
     up, results, w, begin = running(), [], World(), time.time()
     order = []
     for name in sorted(known, key=lambda n: base.APPS.index(n) if n in base.APPS else 99):

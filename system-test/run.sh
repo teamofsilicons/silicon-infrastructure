@@ -10,7 +10,7 @@ fi
 docker network inspect sst >/dev/null 2>&1 || docker network create --internal --subnet 11.77.0.0/16 --gateway 11.77.0.1 --label system-test=1 sst >/dev/null || exit 1
 docker build -q -t sst-runner -f runner/Dockerfile . >/dev/null || exit 1
 docker rm -f sst-runner >/dev/null 2>&1
-docker create --name sst-runner --label system-test=1 --network sst --ip 11.77.0.9 --memory 1g -e SST_COPIES="${SST_COPIES:-1}" \
+docker create --name sst-runner --label system-test=1 --network sst --ip 11.77.0.9 --memory 1g -e SST_COPIES="${SST_COPIES:-$(sed -n 's/^copies: *//p' start)}" \
   -v /var/run/docker.sock:/var/run/docker.sock -v sst-state:/state -v sst-ca:/ca -v sst-door:/door -v sst-pgtls:/pgtls sst-runner "$@" >/dev/null || exit 1
 docker start -a sst-runner; e=$?
 docker cp -q sst-runner:/results/. results/ 2>/dev/null; docker rm -f sst-runner >/dev/null 2>&1
