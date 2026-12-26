@@ -6,7 +6,7 @@ commit: 0d055417c2d6fd10960c3a655a9cbcca3d5011a3
 host: backend.hook.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/hook
   digest: sha256:b6fff7eb09dac086d6c5537ac5dd8d4176d0055e67856717260685b7f8f0e97e
