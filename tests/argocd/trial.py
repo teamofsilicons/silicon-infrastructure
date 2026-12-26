@@ -3,6 +3,7 @@
 workflow. And it makes the releases with the same commands as .github/workflows/deploy.yml. Everything else is real: Argo CD,
 the chart, the sample app, release.py, record_release.py, setup.sh. Seven apps, side by side: one for each way a release can go, and one that moves from an old server."""
 import base64
+import collections
 import contextlib
 import datetime
 import hashlib
@@ -25,6 +26,7 @@ SERVER, COPY, KEY, TOOLS = WORK / f"git/{REPO}.git", WORK / "copy", WORK / "key.
 APPS = ("good", "never", "crash", "errors", "migrate", "alone", "moves")
 BEGAN, LOCK = time.time(), threading.Lock()
 failures, finished = [], []
+asked = collections.Counter()                                    # what the stand-in for GitHub was asked, with its answer
 MOVES = "paused: true\nmove_data:\n  commands: [[/server, move-data, /old/first.txt], [/server, move-data, /old/more/second.txt]]\n"
 
 
@@ -89,6 +91,7 @@ class GitHub(http.server.BaseHTTPRequestHandler):
 
     def answer(self, code, what, kind="application/json"):
         data = what if isinstance(what, bytes) else json.dumps(what).encode()
+        asked[f"{self.command} {self.path.split('?')[0]} -> {code}"] += 1
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
@@ -107,6 +110,7 @@ class GitHub(http.server.BaseHTTPRequestHandler):
 
     def git(self, path, query, data):
         if not self.headers.get("Authorization"):                # Argo CD must sign in with the cluster App's token
+            asked[f"{self.command} {path} -> 401, no sign-in"] += 1
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="git"')
             self.send_header("Content-Length", "0")
@@ -301,11 +305,15 @@ def install():
     # Argo CD must read our repo and make the ApplicationSet by itself. If it doesn't, nothing else can work, so the test ends here and says why.
     begun = time.time()
     while k("-n", "argocd", "get", "applicationset", "backends", fine=False).returncode:
-        if time.time() - begun > 240:
+        if time.time() - begun > 180:
             check("cluster", False, "Argo CD installs what is in argocd/production")
-            print(json.dumps(get("-n", "argocd", "application", "root").get("status"), indent=1)[:5000])
+            why = [f"What Argo CD asked our stand-in for GitHub: {dict(asked)}", "root: " + json.dumps(get("-n", "argocd", "application", "root").get("status"))[:6000],
+                   k("-n", "argocd", "get", "pod,appproject,applicationset", "-o", "wide", fine=False).stdout]
             for part in ("deploy/argocd-repo-server", "statefulset/argocd-application-controller"):
-                print(k("-n", "argocd", "logs", part, "--tail=25", fine=False).stdout[-4000:])
+                lines = k("-n", "argocd", "logs", part, "--tail=400", fine=False).stdout.splitlines()
+                bad = [line for line in lines if re.search(r'"level":"(error|warning|fatal)"|level=(error|warning|fatal)|"root"|/root', line)]
+                why.append(f"--- {part}\n" + "\n".join(line[:700] for line in (bad or lines)[-14:]))
+            print("\n\n".join(why), flush=True)     # flush, because os._exit throws away what isn't printed yet
             os._exit(1)
         time.sleep(3)
     check("cluster", True, f"Argo CD installs what is in argocd/production, after {time.time() - begun:.0f} s")
