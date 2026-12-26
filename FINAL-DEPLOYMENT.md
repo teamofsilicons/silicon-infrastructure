@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 16:15 IST. For the CTO and the co-CTO. **Nothing here has been started.**
+Last updated: 2026-12-26, 15:44 IST. For the CTO and the co-CTO. **Nothing here has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai.
