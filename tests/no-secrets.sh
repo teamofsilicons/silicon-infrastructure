@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Looks for things that must never be in this repo: account numbers, addresses, keys, names of live servers, mail addresses. It prints places, not values.
 #   tests/no-secrets.sh [COMMIT RANGE]     without a range: the files as they are now; with one: everything those commits ever added
-set -uo pipefail; cd "$(dirname "$0")/.."; bad=0
+set -uo pipefail; places=-3; [ -z "${1:-}" ] || places=''; cd "$(dirname "$0")/.."; bad=0
 text() { if [ -n "${1:-}" ]; then git log -p --no-color --format='commit %h' "$1"; else git ls-files -z --cached --others --exclude-standard | xargs -0 grep -InH '' 2>/dev/null; fi; }
 all=$(mktemp); trap 'rm -f "$all"' EXIT; text "${1:-}" | grep -vE '(Cargo|\.terraform)\.lock|no-secrets.sh:|^.?look "|"checksum"|checksum = ' > "$all"
-look() { local hits; hits=$(grep -nE -- "$2" "$all" | grep -vE -- "${3:-^$}" | cut -d: -f1-3 | cut -c1-120 | head -5); [ -z "$hits" ] || { bad=1; echo "FOUND $1:"; echo "$hits" | sed 's/^/  /'; }; }
+look() { local hits; hits=$(grep -nE -- "$2" "$all" | grep -vE -- "${3:-^$}" | cut -d: -f1$places | head -5); [ -z "$hits" ] || { bad=1; echo "FOUND $1:"; echo "$hits" | sed 's/^/  /'; }; }
 look "an AWS account number" '(^|[^0-9A-Za-z.])[0-9]{12}([^0-9A-Za-z]|$)' '123456789012|0{12}|1{12}'
 look "an AWS key" '(AKIA|ASIA)[0-9A-Z]{16}'
 look "a private key or token" 'BEGIN [A-Z ]*PRIVATE KEY-----.{20}|gh[pousr]_[0-9A-Za-z]{30}|github_pat_|sk_live_|rzp_live_|xox[bp]-|eyJhbGciOi[0-9A-Za-z_-]{20}'

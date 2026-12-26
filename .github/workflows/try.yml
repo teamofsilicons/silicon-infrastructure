@@ -1,0 +1,26 @@
+# Runs one command on GitHub with files that are not on main yet. tests/github.sh starts it. No secrets, no way to AWS.
+name: Try
+run-name: "Try: ${{ inputs.name }}"
+on:
+  workflow_dispatch:
+    inputs:
+      name: { description: A short name, type: string, required: true }
+      command: { description: The command, type: string, required: true }
+      arm: { description: On an ARM computer, type: boolean, default: false }
+permissions:
+  contents: read
+concurrency:
+  group: try-${{ inputs.name }}
+  cancel-in-progress: true
+jobs:
+  try:
+    runs-on: ${{ inputs.arm && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run it
+        env:
+          COMMAND: ${{ inputs.command }}
+        run: bash -c "$COMMAND" < /dev/null
