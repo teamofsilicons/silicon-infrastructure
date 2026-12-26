@@ -718,7 +718,7 @@ def build_values(pod, env, folder):
     p = Problems(file)
     raw = load(file)
     data = known(p, "", raw, ["env", "env_unlisted", "optional_secrets", "size", "scale", "workers", "jobs", "secrets_version", "public_load_balancer",
-                          "cpu_request", "strict_spread", "practice", "practice_ting", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data", "own_valkey"])
+                          "cpu_request", "practice", "practice_ting", "practice_stand_ins", "paused", "from_store", "from_store_unlisted", "move_data", "own_valkey"])
     practice, practice_ting = yes_no(p, "practice", data, "practice", False), yes_no(p, "practice_ting", data, "practice_ting", False)
     if practice_ting and not practice:
         p.error("practice_ting", "goes only together with `practice: true`")
@@ -906,7 +906,6 @@ def build_values(pod, env, folder):
         "host": pod["host"] if env == "production" else STAGING_HOST.format(app=app),
         "alsoHosts": sorted(pod["also_hosts"]) if env == "production" else [],
         "practice": practice, "paused": yes_no(p, "paused", data, "paused", False), "image": image, "cpuRequest": str(data.get("cpu_request") or ""),
-        "strictSpread": yes_no(p, "strict_spread", data, "strict_spread", False),
         **({"ownValkey": True} if own_valkey else {}),
         **({"practiceTing": True} if practice_ting else {}),
         "server": server, "migrate": {"command": [] if back else pod["migrate"]}, **({"moveData": move} if move else {}), "workers": workers, "jobs": jobs,
@@ -1026,7 +1025,8 @@ def render_one(root, app, env, only_check):
         return False
     target, text = folder / env / "values.yaml", text_of(values)
     if only_check:
-        if not target.exists() or target.read_text(encoding="utf-8") != text:
+        # `strictSpread: false` is from releases until 26 December 2026. It leaves with the next release of each app (chart/backend/templates/_helpers.tpl)
+        if not target.exists() or target.read_text(encoding="utf-8").replace("strictSpread: false\n", "") != text:
             print(f"{target}: out of date. Run: scripts/pod_values.py render --app {app} --env {env}", file=sys.stderr)
             return False
         print(f"{target}: up to date")

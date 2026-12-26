@@ -216,6 +216,6 @@
     "certificate": {"type": "string"},
     "publicPorts": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}, "loadBalancerClass": {"type": "string"}}},
     "ownValkey": {"type": "boolean"},
-    "strictSpread": {"type": "boolean"}
+    "strictSpread": {"type": "boolean", "description": "Does nothing. Releases recorded before 27 December 2026 still have it, and going back to one of them must work"}
   }
 }
