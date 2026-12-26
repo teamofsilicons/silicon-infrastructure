@@ -1,0 +1,6 @@
+name: ring
+group: app
+host: backend.ring.teamofsilicons.com
+also_hosts: [backend.hook.teamofsilicons.com]
+postgres: false
+secrets: []

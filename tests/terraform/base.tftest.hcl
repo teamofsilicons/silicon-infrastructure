@@ -42,12 +42,16 @@ run "base" {
     error_message = "Two small networks only for load balancers."
   }
   assert {
-    condition     = length(output.for_cluster.ready_certificates) == 22
-    error_message = "Part 2 gets the certificates that AWS has issued."
+    condition     = length(output.for_cluster.ready_certificates) == 22 && join(" ", output.for_cluster.also_hosts["extend"]) == "api.extend.teamofsilicons.com"
+    error_message = "Part 2 gets the certificates that AWS has issued: one per app, also with an older name."
   }
   assert {
     condition     = join(" ", output.for_cluster.valkey_apps) == "extend"
     error_message = "Valkey only for apps that ask for it."
+  }
+  assert {
+    condition     = join(" ", sort([for n in aws_budgets_budget.month.notification : "${n.notification_type}:${n.threshold}:${n.threshold_type}"])) == "ACTUAL:350:ABSOLUTE_VALUE ACTUAL:500:ABSOLUTE_VALUE FORECASTED:500:ABSOLUTE_VALUE" && one(aws_budgets_budget.month.cost_filter[*].name) == "Region"
+    error_message = "Mails at 350 and 500 dollars in our region, and when AWS expects more than 500."
   }
   assert {
     condition     = output.for_cluster.quic_names["stream"] == "quic.stream.teamofsilicons.com"
@@ -160,6 +164,20 @@ run "target_for_a_right_nobody_asks_for_is_refused" {
     aws_resources = { ring = { "lambda:invokefunction" = ["arn:aws:lambda:ap-south-1:000000000000:function:example"] } }
   }
   expect_failures = [output.for_cluster, check.every_right_has_a_target]
+}
+
+run "older_name_of_another_domain_is_refused" {
+  command   = plan
+  state_key = "other-domain"
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    apps_dir        = "./broken/other-domain"
+    aws_resources   = {}
+    github_subjects = { hook = "repo:example/silicon-hook:ref:refs/heads/main" }
+  }
+  expect_failures = [output.for_cluster]
 }
 
 run "star_in_github_subject_is_refused" {

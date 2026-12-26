@@ -9,10 +9,20 @@ variable "bucket_prefix" {
   }
 }
 
-variable "monthly_budget_usd" {
-  description = "For everything tagged project = silicon-pods, before credits. Mails at 50, 80 and 100%, and when AWS expects 100%. Nothing is switched off"
+variable "budget_first_mail_usd" {
+  description = "First mail when everything in our region has cost this much in a month, before credits. Nothing is switched off"
   type        = number
   default     = 350
+}
+
+variable "budget_limit_usd" {
+  description = "Second mail at this cost, and one as soon as AWS expects that the month will cost more"
+  type        = number
+  default     = 500
+  validation {
+    condition     = var.budget_limit_usd > var.budget_first_mail_usd
+    error_message = "Has to be more than budget_first_mail_usd."
+  }
 }
 
 variable "budget_emails" {

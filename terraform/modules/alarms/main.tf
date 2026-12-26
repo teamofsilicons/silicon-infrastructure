@@ -56,9 +56,19 @@ locals {
   alarms = merge(
     {
       database-connections = {
-        why       = "More than 70% of the database's connections are in use. At 100% apps can't connect any more"
+        why       = "More than 60% of the database's connections are in use. At 100% apps can't connect any more"
         namespace = "AWS/RDS", metric = "DatabaseConnections", dimensions = local.database
-        statistic = "Maximum", over = true, threshold = floor(var.max_connections * 0.7), minutes = 5, times = 2, missing = "breaching"
+        statistic = "Maximum", over = true, threshold = floor(var.max_connections * 0.6), minutes = 5, times = 2, missing = "breaching"
+      }
+      database-busy = {
+        why       = "The database's processor has been more than half busy for 30 minutes"
+        namespace = "AWS/RDS", metric = "CPUUtilization", dimensions = local.database
+        statistic = "Average", over = true, threshold = 50, minutes = 5, times = 6, missing = "missing"
+      }
+      database-memory = {
+        why       = "The database has had less than 300 MB of free memory for 15 minutes"
+        namespace = "AWS/RDS", metric = "FreeableMemory", dimensions = local.database
+        statistic = "Average", over = false, threshold = 300 * 1000 * 1000, minutes = 5, times = 3, missing = "missing"
       }
       database-space = {
         why       = "The database has less than 3 GB free, and it did not grow by itself"

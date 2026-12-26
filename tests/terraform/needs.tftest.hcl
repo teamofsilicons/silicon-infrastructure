@@ -66,6 +66,28 @@ run "refuses_same_image" {
   expect_failures = [output.apps]
 }
 
+run "refuses_a_host_of_another_app" {
+  command = plan
+  module {
+    source = "../../terraform/modules/needs"
+  }
+  variables {
+    apps_dir = "./broken/same-host"
+  }
+  expect_failures = [output.apps]
+}
+
+run "refuses_more_names_than_a_certificate_takes" {
+  command = plan
+  module {
+    source = "../../terraform/modules/needs"
+  }
+  variables {
+    apps_dir = "./broken/too-many-hosts"
+  }
+  expect_failures = [output.apps]
+}
+
 run "accepts_the_22_apps" {
   command = plan
   module {

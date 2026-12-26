@@ -1,0 +1,6 @@
+name: hook
+group: app
+host: backend.hook.teamofsilicons.com
+also_hosts: [old1.hook.teamofsilicons.com, old2.hook.teamofsilicons.com, old3.hook.teamofsilicons.com, old4.hook.teamofsilicons.com, old5.hook.teamofsilicons.com, old6.hook.teamofsilicons.com, old7.hook.teamofsilicons.com, old8.hook.teamofsilicons.com, old9.hook.teamofsilicons.com, old10.hook.teamofsilicons.com]
+postgres: false
+secrets: []

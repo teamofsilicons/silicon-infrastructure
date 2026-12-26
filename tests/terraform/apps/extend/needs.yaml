@@ -2,6 +2,7 @@
 name: extend
 group: app
 host: backend.extend.teamofsilicons.com
+also_hosts: [api.extend.teamofsilicons.com]
 postgres: false
 postgres_users: []
 files: []

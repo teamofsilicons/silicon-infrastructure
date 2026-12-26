@@ -27,6 +27,7 @@ override_data {
         watch_role         = "arn:aws:iam::000000000000:role/silicon-production-watch"
         ready_certificates = { "backend.accounts.teamofsilicons.com" = "arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000" }
         hosts              = { accounts = "backend.accounts.teamofsilicons.com", stream = "backend.stream.teamofsilicons.com" }
+        also_hosts         = { accounts = ["api.accounts.teamofsilicons.com"] }
         valkey_apps        = ["ring"]
         quic_names         = { stream = "quic.stream.teamofsilicons.com" }
       }
@@ -104,7 +105,7 @@ run "everything_switched_the_other_way" {
     error_message = "With valkey_on_aws, Ring gets one."
   }
   assert {
-    condition     = [for r in output.dns_records_for_addresses : "${r.host} ${r.value}" if r.host == "backend.accounts"] == ["backend.accounts example.ap-south-1.elb.amazonaws.com"]
+    condition     = [for r in output.dns_records_for_addresses : "${r.host} ${r.value}" if endswith(r.host, ".accounts")] == ["backend.accounts example.ap-south-1.elb.amazonaws.com", "api.accounts example.ap-south-1.elb.amazonaws.com"]
     error_message = "One CNAME per address, to the load balancer."
   }
   assert {

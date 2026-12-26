@@ -2,11 +2,11 @@
 
 output "dns_records" {
   description = "To add by hand at Namecheap, so that AWS gives us the certificates. `host` is what goes into the field Host there. They stay for ever: each renewal needs them"
-  value = [for name, r in module.certificates.records : {
+  value = [for r in module.certificates.records : {
     type  = r.type
     host  = trimsuffix(r.name, ".${var.domain}")
     value = r.value
-    why   = "certificate of ${name}"
+    why   = "certificate of ${r.for_name}"
   }]
 }
 
@@ -56,6 +56,7 @@ output "for_cluster" {
     # Only certificates that AWS has accepted. One that still waits for its DNS record would block the whole load balancer.
     ready_certificates = module.certificates.ready
     hosts              = { for app, n in local.apps : app => n.host }
+    also_hosts         = { for app, n in local.apps : app => n.also_hosts if length(n.also_hosts) > 0 }
     valkey_apps        = [for app, n in local.apps : app if n.valkey]
     # Apps with a direct entrance besides HTTPS.
     quic_names = { for app, n in local.apps : app => n.certificate if n.certificate != "" }

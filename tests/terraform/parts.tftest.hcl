@@ -86,11 +86,28 @@ run "certificates" {
     source = "../../terraform/modules/certificates"
   }
   variables {
-    names = ["backend.hook.teamofsilicons.com"]
+    names = { "backend.hook.teamofsilicons.com" = [], "backend.extend.teamofsilicons.com" = ["api.extend.teamofsilicons.com"] }
     wait  = false
   }
+  override_resource {
+    target = aws_acm_certificate.this["backend.extend.teamofsilicons.com"]
+    values = {
+      domain_validation_options = [
+        { domain_name = "backend.extend.teamofsilicons.com", resource_record_name = "_1.example.teamofsilicons.com.", resource_record_type = "CNAME", resource_record_value = "_2.acm-validations.aws." },
+        { domain_name = "api.extend.teamofsilicons.com", resource_record_name = "_3.example.teamofsilicons.com.", resource_record_type = "CNAME", resource_record_value = "_4.acm-validations.aws." },
+      ]
+    }
+  }
   assert {
-    condition     = output.records["backend.hook.teamofsilicons.com"].name == "_0123.example.teamofsilicons.com"
+    condition     = length(aws_acm_certificate.this) == 2 && join(" ", aws_acm_certificate.this["backend.extend.teamofsilicons.com"].subject_alternative_names) == "api.extend.teamofsilicons.com"
+    error_message = "An older name is on the certificate of its app, not on one of its own."
+  }
+  assert {
+    condition     = join(" ", sort([for r in output.records : "${r.for_name}=${r.name}" if endswith(r.for_name, "extend.teamofsilicons.com")])) == "api.extend.teamofsilicons.com=_3.example.teamofsilicons.com backend.extend.teamofsilicons.com=_1.example.teamofsilicons.com"
+    error_message = "Each name on a certificate needs its own proof."
+  }
+  assert {
+    condition     = alltrue([for r in output.records : !endswith(r.name, ".") && !endswith(r.value, ".")])
     error_message = "Namecheap wants names without the dot at the end."
   }
 }
@@ -171,8 +188,8 @@ run "alarms" {
     load_balancer   = "test"
   }
   assert {
-    condition     = aws_cloudwatch_metric_alarm.this["database-connections"].threshold == 280 && length(aws_cloudwatch_metric_alarm.this) == 8
-    error_message = "Mail at 70% of the connections. Eight alarms: the first ten are free."
+    condition     = aws_cloudwatch_metric_alarm.this["database-connections"].threshold == 240 && length(aws_cloudwatch_metric_alarm.this) == 10
+    error_message = "Mail at 60% of the connections. At most ten alarms in all: these are free."
   }
 }
 

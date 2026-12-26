@@ -25,12 +25,12 @@ You need Terraform 1.11 or newer and a sign-in to our AWS account. Private value
    terraform plan -out=plan      # read it: only "add" is expected the first time
    terraform apply plan
    ```
-3. **By hand at Namecheap:** `terraform output dns_records` lists one CNAME per address. AWS then gives us the certificates, usually within minutes.
+3. **By hand at Namecheap:** `terraform output dns_records` lists one CNAME per address, older names (`also_hosts`) included. AWS then gives us the certificates, usually within minutes.
    Run `terraform apply` again, so that part 2 sees them. The records stay for ever, because each renewal needs them.
 4. **`production/2-cluster`**: the same three commands. The cluster and the database take 10 to 20 minutes.
 5. **By hand at Namecheap:** `terraform output dns_records_for_own_certificates`, for Stream's direct entrance.
 6. **By hand: say yes in the mail from AWS** that each address in `alarm_emails` gets. Without that, no alarm arrives.
-7. **By hand, about a day later:** in the Billing console under "Cost allocation tags", switch on `project`. Before that the budget counts nothing.
+7. **Only if you want to see costs per tag:** switch on `project` in the Billing console under "Cost allocation tags". The budget works without it.
 8. **By hand: the secrets.** Each one is a SecureString in Parameter Store: `/silicon/production/<app>/<NAME>`, for practice `/silicon/practice/<app>/<NAME>`.
    `move/new-database.sh` stores the database ones by itself. Terraform never makes, reads or sees a secret.
 9. **Servers and Argo CD:** `argocd/install/setup.sh KUBECTL_CONTEXT`. It takes what it needs from the output `argocd_settings`. Run it again whenever
@@ -57,19 +57,21 @@ Buckets, the cluster and the database refuse to be deleted by Terraform. An app 
   in `aws_resources`. While that is missing, the app gets everything else, Terraform warns, and `terraform output missing_rights` lists it.
 - **Valkey** (Ring) runs as a normal pod. `valkey_on_aws = true` would make a server of AWS's own for it, which costs extra.
 - **The migrate job's secrets:** the app's AWS role is refused reading them, because server and job share that role.
-- **The budget** counts before credits. After credits everything costs 0 today, and the alarm would never ring.
+- **The budget** counts everything in our region: mails at $350 and $500, and when AWS expects more than $500. It counts before credits. After credits everything costs 0 today, and the alarm would never ring.
 - **Staging later:** copy `production/` to `staging/`, change the names and the network (`10.31.0.0/16`). Nothing in production moves.
 
-## Certificates: one per address
+## Certificates: one per app
 
 | Limit of AWS | Number | 22 apps now | 50 later |
 |---|---|---|---|
-| Names on one certificate | 10, up to 100 on request | 1 | 1 |
+| Names on one certificate | 10, up to 100 on request | 1, and older names | the same |
 | Certificates on one load balancer | 1 + 25, more on request | fits | ask for 50 before the 27th |
 | Rules on one load balancer | 100, more on request | 22 | 50 |
 | Target groups on one load balancer | 100, fixed | 22 | 50 |
 
 With one certificate for all, each new app would replace the certificate of all others, and a missing DNS record would hold up everybody.
+Older names of an app (`also_hosts`, at most 9) are on the app's own certificate. AWS can't add a name to a certificate, so a new name later means a new certificate:
+add them before the app moves.
 Sources: [certificates](https://docs.aws.amazon.com/acm/latest/userguide/acm-limits.html), [load balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html)
 
 ## Why EKS Auto Mode

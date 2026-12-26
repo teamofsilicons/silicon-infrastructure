@@ -1,4 +1,4 @@
-# HTTPS certificates. One per address, so that a new app never touches the certificate of another one.
+# HTTPS certificates. One per app, with its older names on the same one, so that a new app never touches the certificate of another one.
 # DNS is at Namecheap, so this module only says which records a person has to add there.
 
 terraform {
@@ -8,8 +8,8 @@ terraform {
 }
 
 variable "names" {
-  description = "Host names, or one with a star such as *.staging.example.com"
-  type        = set(string)
+  description = "Host name (or one with a star such as *.staging.example.com) => more names on the same certificate, at most 9"
+  type        = map(list(string))
 }
 
 variable "wait" {
@@ -18,10 +18,11 @@ variable "wait" {
 }
 
 resource "aws_acm_certificate" "this" {
-  for_each          = var.names
-  domain_name       = each.key
-  validation_method = "DNS"
-  tags              = { Name = each.key }
+  for_each                  = var.names
+  domain_name               = each.key
+  subject_alternative_names = length(each.value) > 0 ? each.value : null
+  validation_method         = "DNS"
+  tags                      = { Name = each.key }
 
   lifecycle {
     create_before_destroy = true
@@ -29,7 +30,7 @@ resource "aws_acm_certificate" "this" {
 }
 
 resource "aws_acm_certificate_validation" "this" {
-  for_each        = var.wait ? var.names : []
+  for_each        = var.wait ? var.names : {}
   certificate_arn = aws_acm_certificate.this[each.key].arn
   timeouts {
     create = "15m"
@@ -46,12 +47,15 @@ output "ready" {
 }
 
 output "records" {
-  description = "DNS records that prove to AWS that the names are ours. They stay for ever: AWS uses them for each renewal"
-  value = {
-    for name, c in aws_acm_certificate.this : name => {
-      type  = one(c.domain_validation_options[*].resource_record_type)
-      name  = trimsuffix(one(c.domain_validation_options[*].resource_record_name), ".")
-      value = trimsuffix(one(c.domain_validation_options[*].resource_record_value), ".")
-    }
-  }
+  description = "DNS records that prove to AWS that the names are ours, one for each name. They stay for ever: AWS uses them for each renewal"
+  value = flatten([
+    for c in aws_acm_certificate.this : [
+      for proof in c.domain_validation_options : {
+        for_name = proof.domain_name
+        type     = proof.resource_record_type
+        name     = trimsuffix(proof.resource_record_name, ".")
+        value    = trimsuffix(proof.resource_record_value, ".")
+      }
+    ]
+  ])
 }

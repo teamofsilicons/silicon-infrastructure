@@ -61,9 +61,9 @@ output "dns_records_for_own_certificates" {
 }
 
 output "dns_records_for_addresses" {
-  description = "Only with load_balancer_ready. The last step of an app's move: from then on its address at Namecheap leads to the new setup"
+  description = "Only with load_balancer_ready. The last step of an app's move: from then on its addresses at Namecheap lead to the new setup"
   value = !var.load_balancer_ready ? [] : [
-    for app, host in local.base.hosts : { type = "CNAME", host = trimsuffix(host, ".${local.base.domain}"), value = module.alarms.load_balancer_address }
+    for host in concat(values(local.base.hosts), flatten(values(local.base.also_hosts))) : { type = "CNAME", host = trimsuffix(host, ".${local.base.domain}"), value = module.alarms.load_balancer_address }
   ]
 }
 

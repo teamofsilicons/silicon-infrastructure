@@ -1,0 +1,6 @@
+name: hook
+group: app
+host: backend.hook.teamofsilicons.com
+also_hosts: [hook.example.org]
+postgres: false
+secrets: []

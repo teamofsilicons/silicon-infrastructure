@@ -16,13 +16,15 @@ locals {
   files = { for f in fileset(var.apps_dir, "*/needs.yaml") : dirname(f) => yamldecode(file("${var.apps_dir}/${f}")) }
   raw   = { for folder, n in local.files : folder => n if !contains(var.skip, folder) }
 
-  known_keys = ["name", "group", "host", "postgres", "postgres_users", "files", "aws", "valkey", "other", "tcp", "udp", "certificate", "calls_server", "secrets", "migrate_secrets", "images"]
+  known_keys = ["name", "group", "host", "also_hosts", "postgres", "postgres_users", "files", "aws", "valkey", "other", "tcp", "udp", "certificate", "calls_server", "secrets", "migrate_secrets", "images"]
 
   # The same shape for every app, whatever its file leaves out.
   apps = {
     for folder, n in local.raw : folder => {
       group = try(n.group, "app")
       host  = try(n.host, "")
+      # Older names of the same backend that installed programs still use. They share the certificate of `host`.
+      also_hosts = sort(try(n.also_hosts[*], []))
       files = [
         for f in try(coalesce(n.files, []), []) : {
           name    = f.name
@@ -46,6 +48,8 @@ locals {
     }
   }
 
+  hosts = flatten([for app, n in local.apps : concat([n.host], n.also_hosts)])
+
   repositories = flatten([for app, n in local.apps : concat(["silicon/${app}"], [for i in n.images : "silicon/${app}-${i}"])])
 
   bucket_names = flatten([for app, n in local.apps : [for f in n.files : "${app}-${f.name}"]])
@@ -62,6 +66,9 @@ locals {
     [for folder, n in local.raw : "${folder}: this name is taken by a part of the cluster" if contains(local.reserved, folder) || startswith(folder, "kube-") || endswith(folder, "-practice") || endswith(folder, "-watch")],
     flatten([for folder, n in local.raw : [for k in setsubtract(keys(n), local.known_keys) : "${folder}: unknown line `${k}`"]]),
     [for app, n in local.apps : "${app}: `host` is missing or not a plain host name" if !can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", n.host))],
+    flatten([for app, n in local.apps : [for h in n.also_hosts : "${app}: `${h}` in `also_hosts` is not a plain host name" if !can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", h))]]),
+    [for app, n in local.apps : "${app}: at most 9 names in `also_hosts`, because AWS puts 10 on one certificate" if length(n.also_hosts) > 9],
+    [for h in distinct(local.hosts) : "the host ${h} is asked for twice" if length([for x in local.hosts : x if x == h]) > 1],
     # "a" with bucket "b-c" and "a-b" with bucket "c" would get the same name.
     [for name in distinct(local.bucket_names) : "two apps would get the same bucket `${name}`" if length([for b in local.bucket_names : b if b == name]) > 1],
     [for app, n in local.apps : "${app}: asks for a right over files (s3), but has no bucket" if length(n.files) == 0 && anytrue([for a in n.aws : startswith(a, "s3:")])],

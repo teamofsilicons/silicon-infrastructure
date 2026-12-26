@@ -46,7 +46,9 @@ locals {
     flatten([for app, buckets in var.existing_buckets : [
       for name in keys(buckets) : "existing_buckets names ${app}/${name}, which is not in its needs.yaml" if !contains(try(local.apps[app].files[*].name, []), name)
     ]]),
-    [for app, n in local.apps : "${app}: the host ${n.host} is not below ${var.domain}" if !endswith(n.host, ".${var.domain}")],
+    flatten([for app, n in local.apps : [
+      for h in concat([n.host], n.also_hosts) : "${app}: the host ${h} is not below ${var.domain}" if !endswith(h, ".${var.domain}")
+    ]]),
   )
 }
 
@@ -169,7 +171,7 @@ check "every_app_can_be_built" {
 
 module "certificates" {
   source = "../../modules/certificates"
-  names  = toset([for n in local.apps : n.host])
+  names  = { for n in local.apps : n.host => n.also_hosts }
   wait   = var.wait_for_certificates
 }
 
@@ -182,17 +184,17 @@ check "certificates_per_load_balancer" {
 
 # ---- money ----
 
-# Everything with the tag project = silicon-pods. AWS only sees the tag after somebody switched it on once (README).
+# Everything in our region. Services without a region, such as Route 53, are not in it (cents).
 resource "aws_budgets_budget" "month" {
   name         = "${local.name}-month"
   budget_type  = "COST"
   time_unit    = "MONTHLY"
-  limit_amount = tostring(var.monthly_budget_usd)
+  limit_amount = tostring(var.budget_limit_usd)
   limit_unit   = "USD"
 
   cost_filter {
-    name   = "TagKeyValue"
-    values = ["user:project$silicon-pods"]
+    name   = "Region"
+    values = [var.region]
   }
 
   # Without this, AWS counts what is left after credits. That is 0 today, so the alarm would never ring.
@@ -203,16 +205,15 @@ resource "aws_budgets_budget" "month" {
 
   dynamic "notification" {
     for_each = [
-      { type = "ACTUAL", percent = 50 },
-      { type = "ACTUAL", percent = 80 },
-      { type = "ACTUAL", percent = 100 },
-      { type = "FORECASTED", percent = 100 },
+      { type = "ACTUAL", usd = var.budget_first_mail_usd },
+      { type = "ACTUAL", usd = var.budget_limit_usd },
+      { type = "FORECASTED", usd = var.budget_limit_usd },
     ]
     content {
       comparison_operator        = "GREATER_THAN"
       notification_type          = notification.value.type
-      threshold                  = notification.value.percent
-      threshold_type             = "PERCENTAGE"
+      threshold                  = notification.value.usd
+      threshold_type             = "ABSOLUTE_VALUE"
       subscriber_email_addresses = var.budget_emails
     }
   }
