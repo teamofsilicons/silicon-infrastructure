@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/calc
+  digest: sha256:2f40422d82eb477bd655376660dbecd7e8c4f7c8db6d0a3dcf7f3e47a2ce1657
+commit: 334dbe3021a075773604635acf426dff46cc32e9
+repo: teamofsilicons/silicon-calc
+released_at: '2026-12-26T14:56:21Z'

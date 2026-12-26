@@ -1,0 +1,83 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: calc
+environment: production
+group: app
+commit: 334dbe3021a075773604635acf426dff46cc32e9
+host: backend.calc.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/calc
+  digest: sha256:2f40422d82eb477bd655376660dbecd7e8c4f7c8db6d0a3dcf7f3e47a2ce1657
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 250m
+    memory: 512Mi
+    memory_limit: 3Gi
+    tmp: 3Gi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    CALC_APP_SECRET: CALC_APP_SECRET
+    CALC_DATABASE_URL: CALC_DATABASE_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+moveData:
+  commands:
+  - - /server
+    - move-data
+    - /old
+  settings: {}
+  secrets: {}
+  beforeMigrate: false
+  size:
+    cpu: 250m
+    memory: 256Mi
+    memory_limit: 1Gi
+    tmp: 3Gi
+  room: 2Gi
+workers: []
+jobs: []
+settings: {}
+buckets:
+- name: files
+  env: CALC_FILES_BUCKET
+secrets:
+  path: /silicon/production/calc
+  version: '1'
+  shared:
+  - CALC_APP_SECRET
+  - CALC_DATABASE_URL
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 180
+maxRequestSeconds: 170
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
