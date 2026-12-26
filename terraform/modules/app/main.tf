@@ -270,7 +270,7 @@ resource "aws_s3_bucket_cors_configuration" "this" {
     allowed_origins = var.browser_origins
     allowed_methods = ["GET", "HEAD", "PUT", "POST"]
     allowed_headers = ["*"]
-    expose_headers  = ["ETag"]
+    expose_headers  = ["ETag", "Content-Disposition", "Content-Length", "Content-Range"]
     max_age_seconds = 3600
   }
 }

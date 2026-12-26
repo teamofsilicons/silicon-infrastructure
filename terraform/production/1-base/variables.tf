@@ -91,7 +91,9 @@ variable "aws_resources" {
 variable "browser_origins" {
   description = "App => websites that upload and download directly. Left out: the app's own website"
   type        = map(list(string))
-  default     = {}
+  # Briefcase is used from other pages too: DM sends large files straight to its bucket, and after a redirect a browser names no website at all ("null").
+  # The bucket stays private. What lets somebody in is the signed link, which is valid for a short time, not the page's address. It is the same today.
+  default = { briefcase = ["*"] }
 }
 
 variable "practice" {
