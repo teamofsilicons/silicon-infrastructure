@@ -35,3 +35,23 @@ jobs:
         run: |
           read -ra tests <<< "$TESTS"
           tests/cluster/ci.sh "${tests[@]}"
+  # Real backends, as they are on their branch next/pods now.
+  project:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [accounts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the cluster and test
+        env:
+          APP: ${{ matrix.app }}
+          PARTS: s3 valkey
+        run: tests/cluster/ci.sh project "$APP"

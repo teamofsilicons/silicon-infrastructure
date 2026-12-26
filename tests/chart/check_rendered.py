@@ -77,7 +77,8 @@ for case, objects in cases.items():
         rule(case, f"{name}: has the name of its release", len(labels["silicon/release"]) == 17)
         rule(case, f"{name}: marked as practice or not", (labels.get("silicon/practice") == "true") == practice)
         rule(case, f"{name}: leaves a dead server after 30 seconds", [t["tolerationSeconds"] for t in spec["tolerations"] if t["effect"] == "NoExecute"] == [30, 30])
-        rule(case, f"{name}: reserves little, no limit on the processor", box["resources"]["requests"]["cpu"] == "25m" and "cpu" not in box["resources"]["limits"])
+        needs_all = case in ("calls", "real-ring") and spec.get("nodeSelector")
+        rule(case, f"{name}: reserves little, no limit on the processor", (box["resources"]["requests"]["cpu"] == "25m" or needs_all) and "cpu" not in box["resources"]["limits"])
         settings = [e["configMapRef"]["name"] for e in box["envFrom"]]
         rule(case, f"{name}: its settings exist", all(("ConfigMap", s) in by for s in settings))
         if any(o["kind"] == "ExternalSecret" for o in objects):
@@ -161,13 +162,26 @@ rule("practice", "only the databases, the load balancers, S3 and its own rights 
 callers = [t for o in practice if o["kind"] == "NetworkPolicy" for r in o["spec"].get("ingress", []) for t in r["from"]]
 rule("practice", "asked only through the load balancer", [t["ipBlock"]["cidr"] for t in callers if "ipBlock" in t] == ["10.0.0.0/20"] and "namespaceSelector" not in str(practice))
 
-# Live calls: on their own servers, never on Spot, with the ports open on the server.
-livekit = next(t["spec"] for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls-livekit")
-rule("calls", "own servers", livekit["nodeSelector"] == {"silicon/group": "calls"} and "NotIn" in str(livekit["affinity"]) and "spot" in str(livekit["affinity"]))
-rule("calls", "ports on the server", {(x["hostPort"], x["protocol"]) for x in livekit["containers"][0]["ports"]} == {(7881, "TCP"), (3478, "UDP"), (7882, "UDP"), (7883, "UDP")})
-rule("calls", "five hours to finish, and the server stops first", livekit["terminationGracePeriodSeconds"] == 18005
-     and next(t["spec"] for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls")["terminationGracePeriodSeconds"] == 35)
-rule("calls", "only this program", all("hostPort" not in str(t) and "nodeSelector" not in str(t) for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls"))
+# Live calls (Ring): two programs on their own servers, never on Spot. One of them has the ports open on the server.
+calls = {o["metadata"]["name"]: t["spec"] for o, t in pods(cases["calls"])}
+livekit, media = calls["calls-livekit"], calls["calls-media"]
+parts = {(o["kind"], o["metadata"]["name"]): o for o in cases["calls"]}
+for name, spec, cpu in (("livekit", livekit, "1"), ("media", media, "500m")):
+    rule("calls", f"{name}: own servers, never on Spot", spec["nodeSelector"] == {"silicon/group": "calls"} and "NotIn" in str(spec["affinity"]) and "spot" in str(spec["affinity"]))
+    rule("calls", f"{name}: may run there, reserves all it needs", any(t.get("value") == "calls" for t in spec["tolerations"]) and spec["containers"][0]["resources"]["requests"]["cpu"] == cpu)
+    rule("calls", f"{name}: five hours to finish", spec["terminationGracePeriodSeconds"] >= 18005)
+rule("calls", "ports on the server", {(x["hostPort"], x["protocol"]) for x in livekit["containers"][0]["ports"] if "hostPort" in x} == {(7881, "TCP"), (3478, "UDP"), (7882, "UDP"), (7883, "UDP")})
+rule("calls", "only this program has them", "hostPort" not in str(media) + str(calls["calls"]) and "nodeSelector" not in calls["calls"])
+rule("calls", "livekit is healthy when its port is open", livekit["containers"][0]["livenessProbe"]["tcpSocket"] == {"port": 7880} and "httpGet" not in str(livekit))
+rule("calls", "the server ends before the new one starts, without waiting", calls["calls"]["terminationGracePeriodSeconds"] == 35)
+rule("calls", "inner ports", [x["port"] for x in parts[("Service", "calls")]["spec"]["ports"]] == [8080, 8081] and [x["port"] for x in parts[("Service", "calls-livekit")]["spec"]["ports"]] == [7880]
+     and ("Service", "calls-media") not in parts)
+rule("calls", "/rtc goes to livekit, the rest to the server", [(x["path"], x["backend"]["service"]["name"]) for x in parts[("Ingress", "calls")]["spec"]["rules"][0]["http"]["paths"]] == [("/rtc", "calls-livekit"), ("/", "calls")])
+rule("calls", "the load balancer asks livekit at /", parts[("Service", "calls-livekit")]["metadata"]["annotations"]["alb.ingress.kubernetes.io/healthcheck-path"] == "/")
+own = {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "calls"}}}
+rule("calls", "8081: only our own pods", parts[("NetworkPolicy", "calls-server-inner")]["spec"]["ingress"] == [{"from": [own], "ports": [{"port": 8081, "protocol": "TCP"}]}])
+rule("calls", "7880: our own pods and the load balancer", parts[("NetworkPolicy", "calls-livekit-inner")]["spec"]["ingress"] == [
+     {"from": [own], "ports": [{"port": 7880, "protocol": "TCP"}]}, {"from": [{"ipBlock": {"cidr": "10.0.0.0/20"}}], "ports": [{"port": 7880, "protocol": "TCP"}]}])
 
 print("\n".join(failed) if failed else f"ok   {passed} rules in {len(cases)} cases")
 sys.exit(1 if failed else 0)

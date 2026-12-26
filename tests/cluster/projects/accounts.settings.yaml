@@ -1,0 +1,11 @@
+# Test values, enough to start Accounts in the trial cluster. add.sh fills in the addresses of our other backends.
+env:
+  ACCOUNTS_ENVIRONMENT: test
+  ACCOUNTS_PUBLIC_URL: https://accounts.teamofsilicons.com
+  ACCOUNTS_DOCS_URL: https://docs.teamofsilicons.com
+  ACCOUNTS_COOKIE_SECURE: "true"
+  ACCOUNTS_DELIVERY: local
+  ACCOUNTS_POSTMARK_FROM: nobody
+  ACCOUNTS_REPORT_RECIPIENTS: nobody
+  ACCOUNTS_JWT_KEY_ID: trial
+  ACCOUNTS_ENCRYPTION_CURRENT_VERSION: "1"

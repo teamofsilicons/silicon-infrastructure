@@ -41,6 +41,7 @@ server:
   scale: { min: 1, max: 6, cpu_percent: 70 }
   secrets: {}              # name the program reads: name of the stored secret
   ports: { tcp: [], udp: [] }   # open to the public, besides 8080
+  innerPorts: []           # more ports, only for this app's own pods
   update: start_first      # stop_first: the old copy ends before the new one starts, for a program that must never run twice
   callsServer: false       # runs on the separate servers for live calls, with these ports open on the server itself
 
@@ -49,7 +50,8 @@ migrate:
   maxMinutes: 15
   retries: 2
 
-workers: []                # name, command, size, scale, health, reachable, internet, update, stopSeconds, settings (its own), secrets, ports, callsServer, image (only if it has its own)
+workers: []                # name, command, size, scale, health (true, false, or port: is the first inner port open?), reachable, innerPorts, internet, update, stopSeconds, settings (its own), secrets, ports, callsServer, image (only if it has its own)
+paths: []                  # path, worker, port: this path of the app's address goes to that worker
 jobs: []                   # name, command, schedule, max_minutes, size, suspend
 
 settings: {}               # settings that are not secret, name: value

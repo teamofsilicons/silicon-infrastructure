@@ -9,6 +9,9 @@ spec:
   selector: {{- include "backend.selector" (list $ "server") | nindent 4 }}
   ports:
     - { name: http, port: 8080, targetPort: http, protocol: TCP }
+    {{- range .Values.server.innerPorts }}
+    - { name: inner-{{ . }}, port: {{ . }}, targetPort: {{ . }}, protocol: TCP }   # only for this app's own pods
+    {{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -17,7 +20,7 @@ metadata:
   labels: {{- include "backend.labels" (list $ "server") | nindent 4 }}
   annotations: {{- include "backend.order" (list $ "0" "") | nindent 4 }}
 spec: {{- include "backend.deploymentSpec" (dict "root" $ "component" "server" "command" .Values.server.command "image" .Values.image
-    "size" .Values.server.size "secrets" .Values.server.secrets "http" true "ports" .Values.server.ports
+    "size" .Values.server.size "secrets" .Values.server.secrets "http" true "innerPorts" .Values.server.innerPorts "ports" .Values.server.ports
     "callsServer" .Values.server.callsServer "certificate" .Values.certificate
     "wait" (ternary 0 .Values.stop.waitSeconds (eq .Values.server.update "stop_first")) "stop" .Values.stop.seconds
     "scale" .Values.server.scale "update" .Values.server.update) | nindent 2 }}
@@ -62,6 +65,11 @@ spec:
     - host: {{ $.Values.host }}
       http:
         paths:
+          {{- range ternary list $.Values.paths $.Values.practice }}
+          - path: {{ .path }}
+            pathType: Prefix
+            backend: { service: { name: {{ $.Values.app }}-{{ .worker }}, port: { number: {{ .port }} } } }
+          {{- end }}
           - path: /
             pathType: Prefix
             backend: { service: { name: {{ $.Values.app }}, port: { name: http } } }

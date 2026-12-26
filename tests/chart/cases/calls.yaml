@@ -6,8 +6,11 @@ host: backend.calls.example.com
 commit: "4444444444444444444444444444444444444444"
 image: { repository: silicon/calls, digest: "sha256:4444444444444444444444444444444444444444444444444444444444444444" }
 platform: { region: ap-south-1, registry: registry.example.com, loadBalancerCidrs: ["10.0.0.0/20"] }
-server: { command: ["/server", "serve"], update: stop_first, scale: { min: 1, max: 1, cpu_percent: 70 } }
+server: { command: ["/server", "serve"], innerPorts: [8081], update: stop_first, scale: { min: 1, max: 1, cpu_percent: 70 } }
 workers:
-  - { name: livekit, command: ["/livekit-server"], health: false, reachable: false, internet: true, secrets: {}, callsServer: true, stopSeconds: 18000,
+  - { name: livekit, command: ["/livekit-server"], health: port, innerPorts: [7880], reachable: false, internet: true, secrets: {}, callsServer: true, stopSeconds: 18000,
       ports: { tcp: [7881], udp: [3478, 7882, 7883] }, image: { repository: silicon/calls-livekit, digest: "sha256:5555555555555555555555555555555555555555555555555555555555555555" },
       size: { cpu: "1", memory: 512Mi, memory_limit: 2Gi, tmp: 64Mi }, scale: { min: 1, max: 2, cpu_percent: 70 } }
+  - { name: media, command: ["/media"], health: true, reachable: false, internet: true, secrets: {}, callsServer: true, stopSeconds: 18000, ports: { tcp: [], udp: [] },
+      size: { cpu: 500m, memory: 256Mi, memory_limit: 2Gi, tmp: 4Gi }, scale: { min: 1, max: 4, cpu_percent: 60 } }
+paths: [{ path: /rtc, worker: livekit, port: 7880 }]

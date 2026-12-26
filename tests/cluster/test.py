@@ -3,6 +3,7 @@
 
   tests/cluster/test.py build                 the images of the sample app
   tests/cluster/test.py GROUP [GROUP...]      first, network, update, broken, two, drain, killed, more, practice
+  tests/cluster/test.py project APP FOLDER    a real backend: its image from FOLDER, with the values in tests/cluster/projects/
 """
 import json
 import os
@@ -94,11 +95,11 @@ def settled(copies, limit=90):
 class Load:
     """Constant requests through the load balancer, from outside the cluster."""
 
-    def __init__(self, seconds, rate=100, path=""):
+    def __init__(self, seconds, rate=100, path="", host=HOST):
         address = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", f"{C}-server").stdout.strip()
-        script = LOAD.replace("RATE", str(rate)).replace("SECONDS", str(seconds)).replace("PATH", json.dumps(path)).replace("HOST", HOST)
+        script = LOAD.replace("RATE", str(rate)).replace("SECONDS", str(seconds)).replace("PATH", json.dumps(path)).replace("HOST", host)
         self.end, self.log = time.time() + seconds, open(OUT / "load.txt", "w+")
-        self.program = subprocess.Popen(["docker", "run", "--rm", "-i", "--name", f"{C}-load", "--network", f"{C}-net", "--add-host", f"{HOST}:{address}",
+        self.program = subprocess.Popen(["docker", "run", "--rm", "-i", "--name", f"{C}-load", "--network", f"{C}-net", "--add-host", f"{host}:{address}",
                                          "grafana/k6:latest", "run", "--quiet", "-"], stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT, text=True)
         self.program.stdin.write(script)
         self.program.stdin.close()
@@ -181,7 +182,7 @@ def first():
     proved("the timed job runs", True)
 
 
-def ask(path):
+def ask(path, HOST=HOST):
     address = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", f"{C}-server").stdout.strip()
     code = f"import urllib.request,ssl;print(urllib.request.urlopen('https://{HOST}{path}',context=ssl._create_unverified_context(),timeout=10).read().decode())"
     return sh("docker", "run", "--rm", "--network", f"{C}-net", "--add-host", f"{HOST}:{address}", f"{C}-tools", "python", "-c", code).stdout
@@ -395,9 +396,44 @@ def practice():
     proved("a practice copy has no way to anything real", good, **numbers)
 
 
+def project(app, folder):
+    """A real backend: starts it as the real thing and as a practice copy, and updates it under constant requests."""
+    folder, values = Path(folder).resolve(), ROOT / "tests/cluster/projects"
+    start = time.time()
+    dockerfile = next(f for f in ("Dockerfile", "deploy/Dockerfile", "backend/Dockerfile") if (folder / f).exists())
+    for version in ("1", "2"):
+        sh("docker", "build", "-q", "--provenance=false", "--label", f"release={version}", "-f", folder / dockerfile, "-t", f"{C}-{app}:{version}", folder, limit=1500)
+    size = int(sh("docker", "image", "inspect", "-f", "{{.Size}}", f"{C}-{app}:1").stdout) // 1_000_000
+    proved(f"{app}: the image is built", True, seconds=round(time.time() - start), size_mb=size)
+    given = [x for kind, name in (("--settings", f"{app}.settings.yaml"), ("--secrets", f"{app}.secrets")) if (values / name).exists() for x in (kind, values / name)]
+    host = json.loads(sh("docker", "run", "--rm", "-v", f"{folder}/deploy:/d:ro", f"{C}-tools", "python", "-c",
+                         "import json, yaml; print(json.dumps(yaml.safe_load(open('/d/pod.yaml'))['host']))").stdout)
+
+    def put(version, *options):
+        began = time.time()
+        sh("tests/cluster/add.sh", *given, "--timeout", "240", *options, app, f"{C}-{app}:{version}", folder / "deploy/pod.yaml", limit=300)
+        return round(time.time() - began)
+    seconds = put(1, "--practice")
+    kinds = sorted(o["kind"] + " " + o["metadata"]["name"] for kind in ("deployment", "job", "ingress") for o in get("-n", app, kind)["items"])
+    keys = {d["remoteRef"]["key"] for o in get("-n", app, "externalsecret")["items"] for d in o["spec"]["data"]}
+    proved(f"{app}: runs as a practice copy", all(k.startswith(f"/silicon/practice/{app}/") for k in keys), seconds=seconds, has=kinds, secrets=len(keys))
+    kube("delete", "namespace", app, limit=90)
+    seconds = put(1)
+    proved(f"{app}: runs, and answers through the load balancer", ask("/healthz", host) is not None and ask("/readyz", host) is not None, seconds=seconds)
+    load = Load(75, rate=50, path="/readyz", host=host)
+    seconds = put(2)
+    answer = load.finish()
+    proved(f"{app}: an update loses no request", answer["lost"] == 0 and load.in_time, update_seconds=seconds, **answer)
+    used = kube("top", "pods", "-n", app, "--no-headers", check=False).split()
+    proved(f"{app}: processor and memory at rest", True, used=used[1:3])
+
+
 def main():
     wanted = sys.argv[1:]
     groups = {f.__name__: f for f in (build, first, network, update, broken, two, drain, killed, more, practice)}
+    if wanted[:1] == ["project"] and len(wanted) == 3:
+        app, folder = wanted[1:]
+        groups, wanted = {app: lambda: project(app, folder)}, [app]
     if not wanted or any(g not in groups for g in wanted):
         sys.exit(__doc__)
     OUT.mkdir(parents=True, exist_ok=True)

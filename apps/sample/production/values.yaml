@@ -30,6 +30,7 @@ server:
     tcp: []
     udp: []
   callsServer: false
+  innerPorts: []
 migrate:
   command:
   - /server
@@ -42,6 +43,7 @@ workers:
   health: true
   reachable: false
   internet: true
+  innerPorts: []
   size:
     cpu: 20m
     memory: 32Mi
@@ -67,6 +69,7 @@ workers:
   health: true
   reachable: true
   internet: false
+  innerPorts: []
   size:
     cpu: 20m
     memory: 32Mi
@@ -123,5 +126,6 @@ peers:
   tcp: []
   udp: []
 certificate: ''
+paths: []
 publicPorts:
   enabled: false

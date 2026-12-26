@@ -64,7 +64,9 @@ def user_for(name):
 
 stored = known.setdefault("stored", {})
 for name in sorted({*values["secrets"]["shared"], *values["secrets"]["migrate"]}):
-    if name in given:
+    if name in given and "{key}" in given[name]:
+        stored.setdefault(name, given[name].replace("{key}", secrets.token_urlsafe(32)))
+    elif name in given:
         stored[name] = given[name]
     elif name.endswith("DATABASE_URL") or name.endswith("POSTGRES_URL"):
         user = user_for(name)

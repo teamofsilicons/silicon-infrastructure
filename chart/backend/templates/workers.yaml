@@ -8,28 +8,43 @@ metadata:
   name: {{ $name }}
   labels: {{- include "backend.labels" (list $ $worker.name) | nindent 4 }}
   annotations: {{- include "backend.order" (list $ "0" "") | nindent 4 }}
+{{- $called := or $worker.reachable $worker.innerPorts | not | not }}{{ $isPort := eq (toString $worker.health) "port" }}
 {{- /* Only a worker that others call must wait before it stops. */}}
 spec: {{- include "backend.deploymentSpec" (dict "root" $ "component" $worker.name "command" $worker.command "image" ($worker.image | default $.Values.image)
-    "size" $worker.size "settings" $worker.settings "secrets" $worker.secrets "http" $worker.health
+    "size" $worker.size "settings" $worker.settings "secrets" $worker.secrets "http" (and $worker.health (not $isPort))
+    "innerPorts" $worker.innerPorts "healthPort" (ternary (first ($worker.innerPorts | default (list 0))) 0 $isPort)
     "ports" $worker.ports "callsServer" $worker.callsServer
-    "wait" (ternary $.Values.stop.waitSeconds 0 (and $worker.reachable (ne $update "stop_first"))) "stop" ($worker.stopSeconds | default $.Values.stop.seconds)
+    "wait" (ternary $.Values.stop.waitSeconds 0 (and $called (ne $update "stop_first"))) "stop" ($worker.stopSeconds | default $.Values.stop.seconds)
     "scale" $worker.scale "update" $update) | nindent 2 }}
 ---
 {{ include "backend.scaling" (dict "root" $ "component" $worker.name "name" $name "scale" $worker.scale "size" $worker.size) }}
-{{- if $worker.reachable }}
+{{- $paths := list }}{{ range $.Values.paths }}{{ if eq .worker $worker.name }}{{ $paths = append $paths .path }}{{ end }}{{ end }}
+{{- if $called }}
 ---
-# For this app's own pods only: http://{{ $name }}:8080
+# For this app's own pods only: http://{{ $name }}:PORT{{ if $paths }}. The load balancer sends {{ join ", " $paths }} here too{{ end }}
 apiVersion: v1
 kind: Service
 metadata:
   name: {{ $name }}
   labels: {{- include "backend.labels" (list $ $worker.name) | nindent 4 }}
-  annotations: {{- include "backend.order" (list $ "0" "") | nindent 4 }}
+  annotations:
+    {{- include "backend.order" (list $ "0" "") | nindent 4 }}
+    {{- if $paths }}
+    # These win over the ones of the Ingress, for this worker only. AWS allows an hour at most for the delay.
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    alb.ingress.kubernetes.io/healthcheck-port: traffic-port
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds={{ min 3600 ($worker.stopSeconds | default $.Values.stop.seconds) }}
+    {{- end }}
 spec:
   type: ClusterIP
   trafficDistribution: PreferSameZone   # traffic between zones costs money
   selector: {{- include "backend.selector" (list $ $worker.name) | nindent 4 }}
   ports:
+    {{- if $worker.reachable }}
     - { name: http, port: 8080, targetPort: 8080, protocol: TCP }
+    {{- end }}
+    {{- range $worker.innerPorts }}
+    - { name: inner-{{ . }}, port: {{ . }}, targetPort: {{ . }}, protocol: TCP }
+    {{- end }}
 {{- end }}
 {{- end }}

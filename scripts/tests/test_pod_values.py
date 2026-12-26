@@ -193,8 +193,22 @@ stop_seconds: 30
     def test_calls_and_peers(self):
         self.good("peers: { tcp: [8090], udp: [8781] }\n")
         self.bad("List them in needs.tcp and needs.udp", "calls_server: true\n")
-        self.bad("only one program", "calls_server: true\n" + WORKER + ", calls_server: true }\n", POD.replace("  other: []\n", "  other: []\n  udp: [7882]\n"))
+        udp = POD.replace("  other: []\n", "  other: []\n  udp: [7882]\n  tcp: [7881]\n")
+        self.bad("special and server run on the servers for calls. Exactly one", "calls_server: true\n" + WORKER + ", calls_server: true }\n", udp)
+        self.good("calls_server: true\n" + WORKER + ", calls_server: true, public_ports: true }\n", udp)
+        self.bad("Exactly one", "calls_server: true\npublic_ports: true\n" + WORKER + ", calls_server: true, public_ports: true }\n", udp)
+        self.bad("needs `calls_server: true` for that", WORKER + ", public_ports: true }\n", udp)
         self.bad("neither in env nor in secrets", "practice_stand_ins: [NOTHING]\n")
+
+    def test_inner_ports_and_paths(self):
+        worker = WORKER + ", inner_ports: [7880], health: port }\n"
+        self.good("inner_ports: [8081]\npaths: [{ path: /rtc, worker: special, port: 7880 }]\n" + worker)
+        self.bad("not 8080", "inner_ports: [8080]\n")
+        self.bad("so list one there", WORKER + ", health: port }\n")
+        self.bad("there is no worker `other`", "paths: [{ path: /rtc, worker: other, port: 7880 }]\n" + worker)
+        self.bad("must be in the `inner_ports`", "paths: [{ path: /rtc, worker: special, port: 7881 }]\n" + worker)
+        self.bad("look like /rtc", "paths: [{ path: rtc, worker: special, port: 7880 }]\n" + worker)
+        self.bad("everybody could reach them", "inner_ports: [7881]\n", POD.replace("  other: []\n", "  other: []\n  tcp: [7881]\n"))
 
     def test_limits(self):
         self.good("stop_seconds: 660\nmax_request_seconds: 660\nmax_request_mb: 512\n")

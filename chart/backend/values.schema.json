@@ -92,6 +92,7 @@
         "secrets": {"$ref": "#/definitions/secretMap"},
         "ports": {"$ref": "#/definitions/ports"},
         "update": {"enum": ["start_first", "stop_first"]},
+        "innerPorts": {"type": "array", "items": {"$ref": "#/definitions/port"}},
         "callsServer": {"type": "boolean"}
       }
     },
@@ -115,7 +116,8 @@
           "command": {"$ref": "#/definitions/command"},
           "size": {"$ref": "#/definitions/size"},
           "scale": {"$ref": "#/definitions/scale"},
-          "health": {"type": "boolean"},
+          "health": {"enum": [true, false, "port"]},
+          "innerPorts": {"type": "array", "items": {"$ref": "#/definitions/port"}},
           "reachable": {"type": "boolean"},
           "internet": {"type": "boolean"},
           "secrets": {"$ref": "#/definitions/secretMap"},
@@ -126,6 +128,15 @@
           "stopSeconds": {"type": "integer", "minimum": 5, "maximum": 18000},
           "settings": {"type": "object", "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$"}, "additionalProperties": {"type": "string"}}
         }
+      }
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "worker", "port"],
+        "properties": {"path": {"type": "string", "pattern": "^(/[A-Za-z0-9_-]+)+$"}, "worker": {"$ref": "#/definitions/name"}, "port": {"$ref": "#/definitions/port"}}
       }
     },
     "jobs": {

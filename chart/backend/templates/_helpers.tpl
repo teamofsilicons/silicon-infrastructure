@@ -144,14 +144,14 @@ topologySpreadConstraints:
 {{/*
 The inside of a pod, the same for the server, workers, migrate and jobs. Called with a dict:
   root, component, command, image, size, settings (only for this program), secrets (name read: stored name), secretsFrom (the Kubernetes Secret, if not the shared one),
-  http (answers on port 8080), ports (tcp, udp), callsServer, certificate, wait (seconds before SIGTERM), stop (seconds after it), restart,
+  http (answers on port 8080), innerPorts, healthPort (is this port open? instead of http), ports (tcp, udp), callsServer, certificate, wait (seconds before SIGTERM), stop (seconds after it), restart,
   scale and update (only programs that run all the time)
 */}}
 {{- define "backend.pod" -}}
 {{- $ := .root -}}
 {{- $secret := .secretsFrom | default (include "backend.secretsName" $) -}}
 {{- $ports := .ports | default (dict "tcp" list "udp" list) -}}
-{{- $hostPorts := and .callsServer (not $.Values.practice) -}}
+{{- $hostPorts := and .callsServer (not $.Values.practice) | default false -}}
 metadata:
   labels:
     {{- include "backend.labels" (list $ .component) | nindent 4 }}
@@ -208,10 +208,13 @@ spec:
         - name: {{ $name }}
           valueFrom: { secretKeyRef: { name: {{ $secret }}, key: {{ $stored }} } }
         {{- end }}
-      {{- if or .http $ports.tcp $ports.udp }}
+      {{- if or .http .innerPorts $ports.tcp $ports.udp }}
       ports:
         {{- if .http }}
         - { name: http, containerPort: 8080, protocol: TCP }
+        {{- end }}
+        {{- range .innerPorts }}
+        - { name: inner-{{ . }}, containerPort: {{ . }}, protocol: TCP }
         {{- end }}
         {{- range $protocol, $numbers := dict "TCP" $ports.tcp "UDP" $ports.udp }}
         {{- range $numbers }}
@@ -235,6 +238,21 @@ spec:
         periodSeconds: 5
         timeoutSeconds: 3
         failureThreshold: 2
+      {{- else if .healthPort }}
+      startupProbe:                # up to 60 seconds to start
+        tcpSocket: { port: {{ .healthPort }} }
+        periodSeconds: 1
+        failureThreshold: 60
+      livenessProbe:               # its port is closed: restart
+        tcpSocket: { port: {{ .healthPort }} }
+        periodSeconds: 10
+        timeoutSeconds: 5
+        failureThreshold: 3
+      readinessProbe:
+        tcpSocket: { port: {{ .healthPort }} }
+        periodSeconds: 5
+        timeoutSeconds: 3
+        failureThreshold: 2
       {{- end }}
       {{- if .wait }}
       lifecycle:
@@ -242,7 +260,8 @@ spec:
       {{- end }}
       resources:                   # no limit on the processor: a copy may use what nobody else needs
         requests:
-          cpu: {{ $.Values.cpuRequest | default $.Values.platform.cpuRequest | quote }}
+          {{- /* A call suffers when the processor is short, so programs on the servers for calls reserve all they need. */}}
+          cpu: {{ ternary .size.cpu ($.Values.cpuRequest | default $.Values.platform.cpuRequest) $hostPorts | quote }}
           memory: {{ .size.memory | quote }}
           ephemeral-storage: {{ .size.tmp | quote }}
         limits:

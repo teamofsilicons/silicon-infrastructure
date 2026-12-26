@@ -57,6 +57,39 @@ spec:
         - { port: {{ . }}, protocol: UDP }
         {{- end }}
     {{- end }}
+{{- $inner := list (dict "component" "server" "ports" .Values.server.innerPorts) }}
+{{- range ternary list .Values.workers .Values.practice }}{{ $inner = append $inner (dict "component" .name "ports" .innerPorts) }}{{ end }}
+{{- range $program := $inner }}
+{{- if .ports }}
+---
+# Inner ports: only this app's own pods{{ if ne .component "server" }}, and the load balancer where a path of our address goes to this worker{{ end }}.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.app }}-{{ .component }}-inner
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "backend.selector" (list $ .component) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ $.Values.app }} } } }]
+      ports:
+        {{- range .ports }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+    {{- range $.Values.paths }}
+    {{- if eq .worker $program.component }}
+    - from:                        # {{ .path }}
+        {{- range $.Values.platform.loadBalancerCidrs }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports: [{ port: {{ .port }}, protocol: TCP }]
+    {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}
 {{- if not .Values.practice }}
 {{- range $open }}
 {{- if or .ports.tcp .ports.udp }}

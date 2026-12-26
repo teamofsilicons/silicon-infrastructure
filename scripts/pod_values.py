@@ -252,6 +252,21 @@ def one_copy(p, where, update, scale):
         p.error(where, f"with `update: stop_first` two copies must never run at the same time, so max must be 1, not {scale['max']}")
 
 
+def check_path(p, where, data, pod, seen):
+    """A path of the app's address that a worker answers instead of the server."""
+    data = known(p, where, data, ["path", "worker", "port"], required=["path", "worker", "port"])
+    path, name, port = data.get("path"), data.get("worker"), data.get("port")
+    if path and (not re.match(r"^(/[A-Za-z0-9_-]+)+$", str(path)) or path in seen):
+        p.error(where, f"path `{path}` must be there once and look like /rtc")
+    seen.add(path)
+    worker = next((w for w in pod["workers"] if w["name"] == name), None)
+    if name and not worker:
+        p.error(where, f"there is no worker `{name}`")
+    elif worker and port and port not in worker["inner_ports"]:
+        p.error(where, f"port {port} must be in the `inner_ports` of the worker `{name}`")
+    return {"path": path, "worker": name, "port": port}
+
+
 CRON = [("minute", 0, 59, ""), ("hour", 0, 23, ""), ("day", 1, 31, ""),
         ("month", 1, 12, "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC"), ("weekday", 0, 7, "SUN MON TUE WED THU FRI SAT")]
 
@@ -276,9 +291,9 @@ def check_schedule(p, where, value):
 
 POD_KEYS = ["name", "group", "host", "serve", "migrate", "port", "needs", "env", "secrets", "migrate_secrets", "calls", "size", "scale",
             "live_connections", "workers", "jobs", "optional", "data_today", "max_request_mb", "max_request_seconds", "stop_seconds",
-            "peers", "calls_server", "practice_stand_ins", "update"]
+            "peers", "calls_server", "practice_stand_ins", "update", "inner_ports", "public_ports", "paths"]
 WORKER_KEYS = ["name", "command", "size", "scale", "health", "dockerfile", "reachable", "secrets", "internet", "calls_server", "env",
-               "update", "stop_seconds"]
+               "update", "stop_seconds", "inner_ports", "public_ports"]
 
 
 def check_pod(data, file="pod.yaml"):
@@ -369,6 +384,7 @@ def check_pod(data, file="pod.yaml"):
     pod["update"], defaults = check_update(p, "update", data, DEFAULT_SCALE, pod["calls_server"], pod["stop_seconds"])
     pod["scale"] = check_scale(p, "scale", data.get("scale"), defaults)
     one_copy(p, "scale", pod["update"], pod["scale"])
+    pod["inner_ports"] = ports(p, "inner_ports", data.get("inner_ports"))
 
     # workers and jobs
     used = set()
@@ -401,7 +417,9 @@ def check_pod(data, file="pod.yaml"):
             "size": check_size(p, f"{where}: size", worker.get("size"), DEFAULT_SIZE),
             "scale": check_scale(p, f"{where}: scale", worker.get("scale"), defaults),
             "update": update, "stop_seconds": stop_seconds,
-            "health": yes_no(p, where, worker, "health", False),
+            "health": "port" if worker.get("health") == "port" else yes_no(p, where, worker, "health", False),
+            "inner_ports": ports(p, f"{where}: inner_ports", worker.get("inner_ports")),
+            "public_ports": yes_no(p, where, worker, "public_ports", False),
             "reachable": yes_no(p, where, worker, "reachable", False),
             "internet": yes_no(p, where, worker, "internet", True),
             "calls_server": calls,
@@ -410,13 +428,15 @@ def check_pod(data, file="pod.yaml"):
             "secrets": worker_secrets(p, where, worker, pod),
         }
         one_copy(p, f"{where}: scale", update, result["scale"])
+        if result["health"] == "port" and not result["inner_ports"]:
+            p.error(where, "`health: port` checks whether the first of `inner_ports` is open, so list one there")
         for name in result["env"]:
             if name in result["secrets"]:
                 p.error(where, f"`{name}` is in its env and in its secrets. It can only be in one of them")
         if "dockerfile" in worker and (not isinstance(worker["dockerfile"], str) or not worker["dockerfile"]
                                        or worker["dockerfile"].startswith("/") or ".." in worker["dockerfile"].split("/")):
             p.error(where, "`dockerfile` must be a path from the project's root folder, for example renderer/Dockerfile")
-        if result["reachable"] and not result["health"]:
+        if result["reachable"] and result["health"] is not True:
             p.warn(where, "it is reachable but has `health: false`, so a copy gets requests before it is ready, and some fail during an update")
         pod["workers"].append(result)
 
@@ -435,11 +455,20 @@ def check_pod(data, file="pod.yaml"):
                             "schedule": job.get("schedule"), "max_minutes": job.get("max_minutes"), "size": pod["size"], "suspend": False})
 
     calls = [w["name"] for w in pod["workers"] if w["calls_server"]] + (["server"] if pod["calls_server"] else [])
-    if len(calls) > 1:
-        p.error("calls_server", "only one program of an app can have the ports for live calls")
-    elif calls and not pod["tcp"] + pod["udp"]:
+    public = [w["name"] for w in pod["workers"] if w["public_ports"]] + (["server"] if yes_no(p, "public_ports", data, "public_ports", False) else [])
+    if calls and not pod["tcp"] + pod["udp"]:
         p.error("calls_server", "is only for programs with ports of their own. List them in needs.tcp and needs.udp")
-    pod["ports_of"] = calls[0] if len(calls) == 1 else "server"
+    if len(calls) > 1 and len(public) != 1:
+        p.error("calls_server", f"{' and '.join(calls)} run on the servers for calls. Exactly one of them needs `public_ports: true` and gets needs.tcp and needs.udp")
+    for name in public:
+        if name not in calls:
+            p.error("public_ports", f"`{name}` needs `calls_server: true` for that")
+    pod["ports_of"] = (public or calls or ["server"])[0]
+    for name, inner in [("server", pod["inner_ports"])] + [(w["name"], w["inner_ports"]) for w in pod["workers"]]:
+        if pod["ports_of"] == name and set(inner) & set(pod["tcp"]):
+            p.error("inner_ports", f"{sorted(set(inner) & set(pod['tcp']))} of `{name}` are also in needs.tcp, so everybody could reach them")
+    seen = set()
+    pod["paths"] = [check_path(p, f"paths[{i + 1}]", path, pod, seen) for i, path in enumerate(items(p, "paths", data.get("paths")))]
 
     # the rest
     pod["optional"] = names(p, "optional", data.get("optional"))
@@ -737,6 +766,7 @@ def build_values(pod, env, folder):
     for worker in pod["workers"]:
         change = changes.get(worker["name"], {})
         result = {key: worker[key] for key in ("name", "command", "health", "reachable", "internet")}
+        result["innerPorts"] = worker["inner_ports"]
         result["size"] = check_size(p, f"workers.{worker['name']}.size", change.get("size"), worker["size"], True)
         result["scale"] = check_scale(p, f"workers.{worker['name']}.scale", change.get("scale"), worker["scale"])
         one_copy(p, f"workers.{worker['name']}.scale", worker["update"], result["scale"])
@@ -750,7 +780,7 @@ def build_values(pod, env, folder):
         result["ports"] = ports_of(pod, worker["name"])
         result["callsServer"] = worker["calls_server"]
         workers.append(result)
-    server.update(ports=ports_of(pod, "server"), callsServer=pod["calls_server"])
+    server.update(ports=ports_of(pod, "server"), callsServer=pod["calls_server"], innerPorts=pod["inner_ports"])
     if data.get("cpu_request") is not None and not CPU.match(str(data["cpu_request"])):
         p.error("cpu_request", f"`{data['cpu_request']}`: write it like 100m (a tenth of a processor) or 1")
     jobs, changes = [], overrides("jobs", pod["jobs"], ["size", "schedule", "suspend"])
@@ -773,7 +803,7 @@ def build_values(pod, env, folder):
         "privateAccess": {"postgres": pod["postgres"], "valkey": pod["valkey"] or "redis" in pod["other"],
                           "otherPorts": sorted({port for name in pod["other"] for port in OTHER_PORTS.get(name, [])})},
         "stop": {"seconds": pod["stop_seconds"]}, "maxRequestSeconds": pod["request_seconds"],
-        "peers": pod["peers"], "certificate": pod["certificate"],
+        "peers": pod["peers"], "certificate": pod["certificate"], "paths": pod["paths"],
         "publicPorts": {"enabled": yes_no(p, "public_load_balancer", data, "public_load_balancer", False)},
     }
     p.errors += r.errors

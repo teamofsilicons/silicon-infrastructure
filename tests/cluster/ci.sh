@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 # One round on a fresh computer (GitHub): starts the cluster, builds the images beside it, and tests.
-#   tests/cluster/ci.sh GROUP...      groups of tests/cluster/test.py
+#   tests/cluster/ci.sh GROUP...             groups of tests/cluster/test.py
+#   tests/cluster/ci.sh project APP [REF]    a real backend, from its public repository
 set -uo pipefail; cd "$(dirname "$0")/../.."; out=.test-output/chart; mkdir -p "$out"
-tests/cluster/test.py build > "$out/build.txt" 2>&1 & building=$!
+if [ "$1" = project ]; then
+  app="$2"; folder="$out/$app"; rm -rf "$folder"
+  repo="$(python3 -c 'import json, sys; print(json.load(open("deploys/known-apps.json"))[sys.argv[1]])' "$app")"
+  { git init -q "$folder" && git -C "$folder" fetch -q --depth 1 "https://github.com/$repo" "${3:-next/pods}" && git -C "$folder" checkout -q FETCH_HEAD \
+    && git -C "$folder" log --oneline -1; } > "$out/build.txt" 2>&1 & building=$!
+  set -- project "$app" "$folder"
+else
+  tests/cluster/test.py build > "$out/build.txt" 2>&1 & building=$!
+fi
 PARTS="${PARTS-s3}" tests/cluster/up.sh > "$out/up.txt" 2>&1; up=$?; cat "$out/up.txt"
 wait "$building"; built=$?; cat "$out/build.txt"
 [ "$up" = 0 ] || { docker logs --tail 15 silicon-infra-chart-server >> "$out/up.txt" 2>&1; tail -15 "$out/up.txt"; .github/scripts/note.sh "the cluster" "$out/up.txt"; }
-[ "$built" = 0 ] || .github/scripts/note.sh "the sample image" "$out/build.txt"
+[ "$built" = 0 ] || .github/scripts/note.sh "the image or the code" "$out/build.txt"
 [ "$up$built" = 00 ] && tests/cluster/test.py "$@"
