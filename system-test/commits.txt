@@ -1,18 +1,18 @@
 # What the system test runs: app, commit, state. "ready" = the app's own tests passed for exactly this commit.
 # "helper" = not ready yet. It runs only because the ready ones need somebody to talk to, and its own faults count less.
-accounts       a2185c07ff7e39e3d1309940fd13e01bdb7f4ba8  ready
+accounts       8efd5a3544f549f54401e16f884714b4a8e2a52d  ready
 ting           58200190cd18ef39699e972c474a17ab946de454  helper
 organizations  6fe00373bc81d4686751eac21a13196831dc33f7  helper
-contacts       5cda13679ef0680983912bf08d5e54c8e58af1fa  ready
-payments       955045855f58af0642075229db5d8a8019e27c66  ready
+contacts       fc8960be7df7944acace0b2572542314bf257e08  ready
+payments       1bc8a2086c7e8fe9f9af5b8f3b349de37bdf42fb  ready
 interfaces     433591731ca8f833b943c371a0b1602d042b4660  ready
 briefcase      ea954959a84a62d14ad1f07fa2be081e6cb0cefa  helper
-starter        e87f61ed50527cd4baabfdb0a749ba142722fdc6  ready
-stream         00a51e766cadfa0d401572121eb8b5d287748d5f  ready
-hook           80533002af17638ca28a37008be893c8040352c2  ready
-remind         c50300f1a8808ef64ade7cec85c027d0230e0e6c  ready
-commit         48e73ba11d667c6ca441cc14d94261ce4b8a3f12  ready
+starter        c15d781066c6c0bb0bc8282f38c897adaa120706  ready
+stream         b42af2191f3a9edd05dc178573e5114fe8f71b25  ready
+hook           5069c6192d2144f3d4411d384fe5aaa5c5418701  ready
+remind         2dddd73d01b0b94af3662c406974125feafdb8d1  ready
+commit         347ceef03d37c603f257662d6e02e0a3fdb97322  ready
 write          9f7735e32a449805acb374aef550c0cf0bf59e30  ready
-waveform       315d3fe093e87fefbfd78e1956ead8a62f3a37fd  ready
-present        c3d63b27a792bf7390a76bd286673fb0941e658f  helper
-connect        b259ee4154f1a12d9265859ce0fd1dcd90c74598  ready
+waveform       c117ac40c3c02d45d7ed724815e2a841dd99cbc1  ready
+present        c3d63b27a792bf7390a76bd286673fb0941e658f  ready
+connect        75b17abf67880a6274033d69d31df1f041164c38  ready
