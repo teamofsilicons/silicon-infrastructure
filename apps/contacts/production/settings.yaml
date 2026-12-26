@@ -2,4 +2,3 @@
 env: {}
 from_store: [CONTACTS_APP_ID, TING_APP_ID]
 size: { memory: 64Mi }
-paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away

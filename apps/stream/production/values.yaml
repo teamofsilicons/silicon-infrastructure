@@ -6,7 +6,7 @@ commit: bcf6670d776f75c5fee2d8d68d779202c09c86d7
 host: backend.stream.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/stream
   digest: sha256:ba137b38553239d952315123725f8521a703190727c1c5b2234ea5af1794cc92
@@ -41,21 +41,6 @@ migrate:
   command:
   - /server
   - migrate
-moveData:
-  commands:
-  - - /server
-    - move-data
-    - --from
-    - /old/rooms.json
-  settings: {}
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 128Mi
-    memory_limit: 512Mi
-    tmp: 64Mi
-  room: 2Gi
 workers: []
 jobs: []
 settings:

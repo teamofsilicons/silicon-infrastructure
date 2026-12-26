@@ -6,7 +6,7 @@ commit: 4facbd6bb45b0df46e60385beb7df4cdf67f8897
 host: backend.interfaces.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/interfaces
   digest: sha256:1c1d38e5f36701165e747f1e5994c8ae0118fb932098a0d8330b3f8051b74de1
@@ -45,21 +45,6 @@ migrate:
   command:
   - /server
   - migrate
-moveData:
-  commands:
-  - - /server
-    - move-data
-    - --from
-    - /old
-  settings: {}
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 64Mi
-    memory_limit: 256Mi
-    tmp: 64Mi
-  room: 2Gi
 workers: []
 jobs: []
 settings: {}

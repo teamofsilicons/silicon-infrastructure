@@ -6,7 +6,7 @@ commit: a589182d75eb58bfa39fdc0f837c47b1b02efc87
 host: backend.ting.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/ting
   digest: sha256:446b3316d1e13d44348fc4fd6fa2dcc303f4e2b184b6b74aac8b38ecbe012bc3
@@ -42,20 +42,6 @@ migrate:
   command:
   - /server
   - migrate
-moveData:
-  commands:
-  - - /move-data
-    - --from
-    - /old/ting.sqlite
-  settings: {}
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 256Mi
-    memory_limit: 1Gi
-    tmp: 8Mi
-  room: 2Gi
 workers: []
 jobs: []
 settings: {}

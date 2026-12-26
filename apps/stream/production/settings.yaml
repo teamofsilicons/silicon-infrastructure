@@ -7,6 +7,3 @@ env:
 from_store: [STREAM_MAX_CONNECTIONS]
 public_load_balancer: true
 scale: { min: 1, max: 1 }     # one copy until we have seen that the UDP load balancer keeps open connections of a copy that is stopping
-paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
-move_data:                 # `deploys/by_hand.py start` takes this part away too
-  commands: [[/server, move-data, --from, /old/rooms.json]]

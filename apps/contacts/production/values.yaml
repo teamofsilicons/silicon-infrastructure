@@ -6,7 +6,7 @@ commit: 25790199cae1860e7b2b576812402ad6110893dc
 host: backend.contacts.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/contacts
   digest: sha256:a2642b906a49f3b8576a63a10d5a09355a379c5b3b734694039d9613ff018db3
