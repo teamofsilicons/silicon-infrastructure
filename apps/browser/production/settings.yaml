@@ -3,7 +3,3 @@ env:
   SB_RECORDINGS_COMPRESSOR: silicon-production-browser-recordings     # makes the videos smaller: terraform/production/5-functions
 from_store: [ACCOUNTS_APP_ID]
 optional_secrets: [ACCOUNTS_WEBHOOK_SECRET, TINYFISH_API_KEYS]
-paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
-move_data:                 # `deploys/by_hand.py start` takes this part away too
-  commands: [[/move-data, --from, /old/old.db]]
-  size: { memory: 256Mi, memory_limit: 1Gi }

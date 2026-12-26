@@ -6,7 +6,7 @@ commit: 3176f759389876229119b4433ddafe48c602454d
 host: backend.browser.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/browser
   digest: sha256:bc0e23629c680ad147855732ec3a532ad968b1c2a64a5fb3933d62406453aad3
@@ -43,20 +43,6 @@ migrate:
   command:
   - /server
   - migrate
-moveData:
-  commands:
-  - - /move-data
-    - --from
-    - /old/old.db
-  settings: {}
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 100m
-    memory: 256Mi
-    memory_limit: 1Gi
-    tmp: 1Mi
-  room: 2Gi
 workers: []
 jobs: []
 settings:
