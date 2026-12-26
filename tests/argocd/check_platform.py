@@ -73,7 +73,9 @@ check(pools(now) == {"normal": "4", "spot": "8", "calls": "4"} and pools(other) 
 check(public(now) == {True} and public(other) == {False}, "switch publicAddresses reaches both kinds of servers")
 check(classes(now) == ["alb"] and classes(other) == ["alb", "alb-internal"], "switch internalLoadBalancer makes the second load balancer")
 check(app["loadBalancers"] == ["public"] and other_app["loadBalancers"] == ["public", "internal"], "and the backends use it")
-check([h["name"] for h in helpers] == ["external-secrets", "metrics-server"] and [h["name"] for h in more][2:] == ["cert-manager"], "switch certificates adds cert-manager")
+check([h["helper"] for h in helpers] == ["external-secrets", "metrics-server"] and [h["helper"] for h in more][2:] == ["cert-manager"], "switch certificates adds cert-manager")
+# In a matrix the first list wins, and a cluster brings these fields itself. The same name in ours would give every helper the cluster's name.
+check(not {"name", "nameNormalized", "server", "project", "metadata"} & {field for h in more for field in h}, "no field of the helpers has the name of a cluster's field")
 page = other["Ingress", "back-soon"]
 answer = json.loads(page["metadata"]["annotations"]["alb.ingress.kubernetes.io/actions.back-soon"])
 check(("Ingress", "back-soon") not in now and answer == {"type": "fixed-response", "fixedResponseConfig": {

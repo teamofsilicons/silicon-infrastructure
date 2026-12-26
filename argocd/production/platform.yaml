@@ -53,9 +53,10 @@ spec:
           - clusters:
               selector: { matchLabels: { silicon/environment: production } }
           - list:
+              # Not `name`: the cluster above has a `name` too, and in a matrix the first list wins. So `helper`.
               elementsYaml: |
                 # Copies the secrets from AWS into the cluster. On a normal server, because without it no new app can start.
-                - name: external-secrets
+                - helper: external-secrets
                   repo: https://charts.external-secrets.io
                   version: 3.0.0
                   values: |
@@ -70,14 +71,14 @@ spec:
                     nodeSelector: { karpenter.sh/capacity-type: on-demand }
                     resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
                 # How much every pod uses. The autoscaler needs it, and EKS doesn't bring it.
-                - name: metrics-server
+                - helper: metrics-server
                   repo: https://kubernetes-sigs.github.io/metrics-server
                   version: 3.14.0
                   values: |
                     resources: { requests: { cpu: 10m, memory: 40Mi }, limits: { memory: 128Mi } }
                 {{- if (index .metadata.annotations "silicon/platform" | fromJson).certificates }}
                 # Fetches and renews certificates for programs that need their own.
-                - name: cert-manager
+                - helper: cert-manager
                   repo: https://charts.jetstack.io
                   version: v1.22.0
                   values: |
@@ -90,15 +91,15 @@ spec:
                     cainjector: { resources: *small }
                 {{- end }}
   template:
-    metadata: { name: "{{ .name }}" }
+    metadata: { name: "{{ .helper }}" }
     spec:
       project: default
       source:
         repoURL: "{{ .repo }}"
-        chart: "{{ .name }}"
+        chart: "{{ .helper }}"
         targetRevision: "{{ .version }}"
         helm:
-          releaseName: "{{ .name }}"
+          releaseName: "{{ .helper }}"
           values: "{{ .values }}"
       destination: { server: https://kubernetes.default.svc, namespace: platform }
       syncPolicy:
