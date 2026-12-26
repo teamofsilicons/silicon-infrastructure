@@ -107,7 +107,7 @@ variable "internal_load_balancer" {
 }
 
 variable "load_balancer_ready" {
-  description = "Set to true after the first app has started and the cluster has made the load balancer. Adds two alarms about errors"
+  description = "Set to true after the first app has started and the cluster has made the load balancer. Adds two alarms about errors, and lists the DNS records of the addresses"
   type        = bool
   default     = false
 }

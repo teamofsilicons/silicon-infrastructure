@@ -69,16 +69,16 @@ run "cluster" {
     error_message = "One CNAME at Namecheap, once."
   }
   assert {
-    condition     = yamldecode(output.argocd_cluster_secret).metadata.annotations["silicon/load-balancer-cidrs"] == "[\"10.30.0.0/26\",\"10.30.0.64/26\"]" && yamldecode(output.argocd_cluster_secret).metadata.labels["silicon/environment"] == "production"
-    error_message = "Argo CD gets the load balancer's networks as JSON text."
+    condition     = output.argocd_settings["load-balancer-cidrs"] == "[\"10.30.0.0/26\",\"10.30.0.64/26\"]"
+    error_message = "The chart gets the load balancer's networks as JSON text."
   }
   assert {
     condition     = output.argocd_settings["registry"] == "000000000000.dkr.ecr.ap-south-1.amazonaws.com"
     error_message = "Address of the image store."
   }
   assert {
-    condition     = output.for_names.called_hosts["accounts"] == "backend.accounts.teamofsilicons.com" && length(output.for_names.called_hosts) == 1
-    error_message = "Only backends that others call get a name inside our network."
+    condition     = join(" ", output.for_names.called) == "accounts" && output.for_names.hosts["stream"] == "backend.stream.teamofsilicons.com"
+    error_message = "The names folder learns who is called and all addresses."
   }
 }
 
@@ -94,6 +94,10 @@ run "everything_switched_the_other_way" {
     internal_load_balancer = true
     load_balancer_ready    = true
     database_two_zones     = true
+  }
+  assert {
+    condition     = [for r in output.dns_records_for_addresses : "${r.host} ${r.value}" if r.host == "backend.accounts"] == ["backend.accounts example.ap-south-1.elb.amazonaws.com"]
+    error_message = "One CNAME per address, to the load balancer."
   }
   assert {
     condition     = length(aws_route53_zone.certificates) == 0 && !contains(keys(aws_iam_role.helper), "cert-manager")

@@ -132,6 +132,10 @@ resource "aws_cloudwatch_metric_alarm" "this" {
   ok_actions          = [aws_sns_topic.this.arn]
 }
 
+output "load_balancer_address" {
+  value = one(data.aws_lb.public[*].dns_name)
+}
+
 output "topic_arn" {
   value = aws_sns_topic.this.arn
 }

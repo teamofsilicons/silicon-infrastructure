@@ -30,6 +30,12 @@ variable "state_region" {
   default = "ap-south-1"
 }
 
+variable "backends" {
+  description = "Backends that others call, for example [\"accounts\", \"ting\"]. Left out: those that a needs.yaml lists under `calls`"
+  type        = set(string)
+  default     = null
+}
+
 variable "account_id" {
   description = "Our AWS account number. When set, Terraform refuses to run in any other account"
   type        = string
@@ -55,6 +61,8 @@ data "terraform_remote_state" "cluster" {
 
 locals {
   cluster = data.terraform_remote_state.cluster.outputs.for_names
+  called  = var.backends == null ? toset(local.cluster.called) : var.backends
+  names   = { for app in local.called : app => local.cluster.hosts[app] } # a wrong app name stops here
 }
 
 data "aws_lb" "internal" {
@@ -63,7 +71,7 @@ data "aws_lb" "internal" {
 
 # One small zone per backend, not one for the whole domain: that one would hide all our other names inside the network.
 resource "aws_route53_zone" "backend" {
-  for_each = local.cluster.called_hosts
+  for_each = local.names
   name     = each.value
   comment  = "Inside our network only: ${each.key} through the internal load balancer"
   vpc {
@@ -72,7 +80,7 @@ resource "aws_route53_zone" "backend" {
 }
 
 resource "aws_route53_record" "backend" {
-  for_each = local.cluster.called_hosts
+  for_each = local.names
   zone_id  = aws_route53_zone.backend[each.key].zone_id
   name     = each.value
   type     = "A"
@@ -84,5 +92,5 @@ resource "aws_route53_record" "backend" {
 }
 
 output "names" {
-  value = local.cluster.called_hosts
+  value = local.names
 }

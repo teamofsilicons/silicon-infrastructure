@@ -33,8 +33,10 @@ You need Terraform 1.11 or newer and a sign-in to our AWS account. Private value
 7. **By hand, about a day later:** in the Billing console under "Cost allocation tags", switch on `project`. Before that the budget counts nothing.
 8. **By hand: the secrets.** Each one is a SecureString in Parameter Store: `/silicon/production/<app>/<NAME>`, for practice `/silicon/practice/<app>/<NAME>`.
    `move/new-database.sh` stores the database ones by itself. Terraform never makes, reads or sees a secret.
-9. **Argo CD** gets what it must know in one step: `terraform output -raw argocd_cluster_secret | kubectl apply -f -`.
-10. When the first app runs and the load balancer exists: set `load_balancer_ready = true` in `2-cluster`. That adds two alarms about errors.
+9. **Servers and Argo CD:** `argocd/install/setup.sh KUBECTL_CONTEXT`. It takes what it needs from the output `argocd_settings`. Run it again whenever
+   that output changes, for example after a new certificate.
+10. When the first app runs and the load balancer exists: set `load_balancer_ready = true` in `2-cluster` and apply again. That adds two alarms about errors.
+    `terraform output dns_records_for_addresses` then lists the CNAME of each address. **Changing it at Namecheap is the last step of an app's move**, one app at a time.
 
 **A new app:** its `needs.yaml` and its line in `github_subjects`, then steps 2 and 3, then 4 and 9. **Before you say yes, look for "destroy" or "replace" in the plan.**
 Buckets, the cluster and the database refuse to be deleted by Terraform. An app whose `needs.yaml` disappears therefore stops the plan if it had files.
@@ -83,7 +85,7 @@ the network and the apps. Sources: [Auto Mode](https://docs.aws.amazon.com/eks/l
 [release notes](https://docs.aws.amazon.com/eks/latest/userguide/auto-change.html), [node groups](https://docs.aws.amazon.com/eks/latest/userguide/managed-node-groups.html)
 
 **Live calls of up to 5 hours fit.** The pool gives a server 6 hours to end, only removes empty ones and has room for a second. AWS allows 21 days for
-life plus ending together; we use 14 days and 6 hours ([source](https://docs.aws.amazon.com/eks/latest/userguide/create-node-pool.html)).
+life plus ending together, which is 504 hours; we use 490 and 6 ([source](https://docs.aws.amazon.com/eks/latest/userguide/create-node-pool.html)).
 
 **AWS also runs Argo CD for you.** We don't use it: it takes $0.03 an hour plus $0.0015 per app and hour, needs AWS Identity Center for sign-ins, and stops every update
 after 120 seconds, while our database changes may take 15 minutes. It would remove one part and add another.
@@ -93,9 +95,8 @@ after 120 seconds, while our database changes may take 15 minutes. It would remo
 
 1. **Landlock**, which locks in the converters of Calc, Write and Present. Bottlerocket, the system on the servers, has it switched on in its public source, but AWS
    doesn't say which build Auto Mode uses. Test it first. If it is missing: run the converter in a pod of its own without secrets and internet.
-2. That the load balancer finds a certificate by the address alone. If not, the list is ready in the output `argocd_settings` (`certificates`).
-3. UDP through Auto Mode's own load balancer.
-4. That 60 programs fit on one server.
+2. UDP through Auto Mode's own load balancer.
+3. That 60 programs fit on one server.
 
 ## Checking changes
 

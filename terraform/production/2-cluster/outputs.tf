@@ -1,4 +1,4 @@
-# ---- for the person who sets up Argo CD ----
+# ---- for argocd/install/setup.sh ----
 
 locals {
   # Plain texts or lists as JSON. The chart and platform/ get them from Argo CD, so none of this is in Git.
@@ -27,32 +27,13 @@ locals {
 }
 
 output "argocd_settings" {
-  description = "What the chart and platform/ need to know"
+  description = "What the chart and platform/ need to know. argocd/install/setup.sh puts it into the cluster"
   value       = local.argocd
 
   precondition {
     condition     = var.public_addresses || local.base.has_nat
     error_message = "Servers without public addresses can't reach the internet: there is no NAT gateway in 1-base."
   }
-}
-
-output "argocd_cluster_secret" {
-  description = "The same as one file for Kubernetes: terraform output -raw argocd_cluster_secret | kubectl apply -f -"
-  value = yamlencode({
-    apiVersion = "v1"
-    kind       = "Secret"
-    metadata = {
-      name        = "in-cluster"
-      namespace   = "argocd"
-      labels      = { "argocd.argoproj.io/secret-type" = "cluster", "silicon/environment" = "production" }
-      annotations = { for name, value in local.argocd : "silicon/${name}" => value }
-    }
-    stringData = {
-      name   = "in-cluster"
-      server = "https://kubernetes.default.svc"
-      config = jsonencode({ tlsClientConfig = { insecure = false } })
-    }
-  })
 }
 
 # ---- for people ----
@@ -79,6 +60,13 @@ output "dns_records_for_own_certificates" {
   )
 }
 
+output "dns_records_for_addresses" {
+  description = "Only with load_balancer_ready. The last step of an app's move: from then on its address at Namecheap leads to the new setup"
+  value = !var.load_balancer_ready ? [] : [
+    for app, host in local.base.hosts : { type = "CNAME", host = trimsuffix(host, ".${local.base.domain}"), value = module.alarms.load_balancer_address }
+  ]
+}
+
 # ---- for ../3-names ----
 
 output "for_names" {
@@ -86,6 +74,7 @@ output "for_names" {
     region        = local.base.region
     vpc_id        = local.base.vpc_id
     load_balancer = "${local.base.name}-internal"
-    called_hosts  = { for app in local.base.called_apps : app => local.base.hosts[app] if contains(keys(local.base.hosts), app) }
+    hosts         = local.base.hosts
+    called        = local.base.called_apps
   }
 }

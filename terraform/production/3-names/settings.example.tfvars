@@ -2,3 +2,4 @@
 
 account_id   = "000000000000"
 state_bucket = "example-terraform-state"
+backends     = ["accounts", "ting"]
