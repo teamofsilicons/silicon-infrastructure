@@ -10,7 +10,8 @@ def settings(c):
         "SILICON_BROWSER_BACKEND_URL": c.url("browser"), "SILICON_BROWSER_URL": c.site("browser"), "SILICON_ACCOUNTS_BACKEND_URL": c.url("accounts"),
         "ACCOUNTS_APP_ID": c.app_id, "ACCOUNTS_APP_SECRET": c.app_secret, "ACCOUNTS_WEBHOOK_SECRET": c.webhook_secret(),
         "BROWSER_USE_API_KEY": "made-up", "TINYFISH_API_KEYS": "made-up-1,made-up-2",
-        "SB_RECORDINGS_COMPRESSOR": "sst-browser-compressor", "SB_RECORDINGS_REGION": c.region,  # one copy: SB_STOP_SECONDS stays at its 25
+        "SB_RECORDINGS_COMPRESSOR": "sst-browser-compressor", "SB_RECORDINGS_REGION": c.region,
+        "SB_STOP_SECONDS": "170",  # as pod.yaml asks for when several copies are allowed
         # SB_RECORDINGS_BUCKET comes from needs.files in deploy/pod.yaml.
     }
 

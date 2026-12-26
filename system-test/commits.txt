@@ -7,7 +7,7 @@ organizations  02b8800a4d7c586fd807762c6fa5e7da40ac7a44  ready
 contacts       25790199cae1860e7b2b576812402ad6110893dc  ready
 payments       132fa98822edafd63669c8baef2262524615439b  ready
 interfaces     4facbd6bb45b0df46e60385beb7df4cdf67f8897  ready
-briefcase      45b5d999364d54d9f5a27938a5979f1509283db1  ready
+briefcase      0c22d5b5243076e990f1ae3dc9f90994fe95adf3  ready
 starter        a8f1967cca91e8d9630ce9ee79b80fdef5f1bae0  ready
 stream         bcf6670d776f75c5fee2d8d68d779202c09c86d7  ready
 hook           0d055417c2d6fd10960c3a655a9cbcca3d5011a3  ready
@@ -18,7 +18,7 @@ write          db0dec99a7d9b3212f013b06256a6b56c60dc591  ready
 waveform       e87a3ce005678f3bb1e746e3b202993460172a12  ready
 calc           c98f1e4c32035a7038045a9b5b08ccfe23578862  ready
 present        32f208923f10d79991142447363d59fb44163f0b  ready
-browser        5134885ba73fc0b4cd131a0c2e90d2ef83aaec98  ready
+browser        3176f759389876229119b4433ddafe48c602454d  ready
 connect        0cea827c04bdb5b5fc052eee2746c7699066b3b6  ready
 extend         6a32f835586086878d2e539b768c8b75d31461de  ready
 ring           a98e56d297092552cea1adcf1685702374caff77  ready
