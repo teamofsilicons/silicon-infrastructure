@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/briefcase
+  digest: sha256:f02b36e3af1aaf52f42c69b063e71d8043d964e040957311a5ba882179ea8332
+commit: 0c22d5b5243076e990f1ae3dc9f90994fe95adf3
+repo: teamofsilicons/silicon-briefcase
+released_at: '2026-12-26T14:34:26Z'

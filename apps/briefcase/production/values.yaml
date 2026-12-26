@@ -1,0 +1,139 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: briefcase
+environment: production
+group: app
+commit: 0c22d5b5243076e990f1ae3dc9f90994fe95adf3
+host: backend.briefcase.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/briefcase
+  digest: sha256:f02b36e3af1aaf52f42c69b063e71d8043d964e040957311a5ba882179ea8332
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /briefcase-api
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 300Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    BRIEFCASE_ACCOUNTS_WEBHOOK_SECRET: BRIEFCASE_ACCOUNTS_WEBHOOK_SECRET
+    BRIEFCASE_APP_SECRET: BRIEFCASE_APP_SECRET
+    BRIEFCASE_DATABASE_URL: BRIEFCASE_DATABASE_URL
+    BRIEFCASE_GEMINI_API_KEY: BRIEFCASE_GEMINI_API_KEY
+    BRIEFCASE_S3_FORMER_BUCKET: BRIEFCASE_S3_FORMER_BUCKET
+    BRIEFCASE_PROOF_ISSUERS: BRIEFCASE_PROOF_ISSUERS
+    BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS: BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS
+    BRIEFCASE_GEMINI_EMBEDDING_MODEL: BRIEFCASE_GEMINI_EMBEDDING_MODEL
+    BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS: BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /briefcase-migrate
+moveData:
+  commands:
+  - - /briefcase-check-files
+  settings: {}
+  secrets:
+    BRIEFCASE_WORKER_DATABASE_URL: BRIEFCASE_WORKER_DATABASE_URL
+    BRIEFCASE_POSTMARK_SERVER_TOKEN: BRIEFCASE_POSTMARK_SERVER_TOKEN
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 256Mi
+    memory_limit: 512Mi
+    tmp: 300Mi
+  room: 2Gi
+workers:
+- name: worker
+  command:
+  - /briefcase-worker
+  health: true
+  reachable: false
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 50m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 3
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
+  settings: {}
+  secrets:
+    BRIEFCASE_GEMINI_API_KEY: BRIEFCASE_GEMINI_API_KEY
+    BRIEFCASE_POSTMARK_SERVER_TOKEN: BRIEFCASE_POSTMARK_SERVER_TOKEN
+    BRIEFCASE_WORKER_DATABASE_URL: BRIEFCASE_WORKER_DATABASE_URL
+    BRIEFCASE_S3_FORMER_BUCKET: BRIEFCASE_S3_FORMER_BUCKET
+    BRIEFCASE_PROOF_ISSUERS: BRIEFCASE_PROOF_ISSUERS
+    BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS: BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS
+    BRIEFCASE_GEMINI_EMBEDDING_MODEL: BRIEFCASE_GEMINI_EMBEDDING_MODEL
+    BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS: BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  BRIEFCASE_ENVIRONMENT: production
+  BRIEFCASE_RENDER_FUNCTION: silicon-production-briefcase-render
+  BRIEFCASE_S3_KEY_PREFIX: accounts
+  BRIEFCASE_S3_REGION: ap-south-1
+buckets:
+- name: files
+  env: BRIEFCASE_S3_BUCKET
+secrets:
+  path: /silicon/production/briefcase
+  version: '1'
+  shared:
+  - BRIEFCASE_ACCOUNTS_WEBHOOK_SECRET
+  - BRIEFCASE_APP_SECRET
+  - BRIEFCASE_DATABASE_URL
+  - BRIEFCASE_GEMINI_API_KEY
+  - BRIEFCASE_POSTMARK_SERVER_TOKEN
+  - BRIEFCASE_WORKER_DATABASE_URL
+  - BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS
+  - BRIEFCASE_GEMINI_EMBEDDING_MODEL
+  - BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS
+  - BRIEFCASE_PROOF_ISSUERS
+  - BRIEFCASE_S3_FORMER_BUCKET
+  migrate:
+  - BRIEFCASE_GEMINI_EMBEDDING_DIMENSIONS
+  - BRIEFCASE_GEMINI_EMBEDDING_MODEL
+  - BRIEFCASE_MIGRATOR_DATABASE_URL
+  - BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS
+  - BRIEFCASE_PROOF_ISSUERS
+  - BRIEFCASE_S3_FORMER_BUCKET
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 900
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
