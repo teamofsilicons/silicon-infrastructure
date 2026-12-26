@@ -1,0 +1,100 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: waveform
+environment: production
+group: app
+commit: 8f28b127a0caab7fcd496a14267c56d2447c9ab3
+host: backend.waveform.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/waveform
+  digest: sha256:021abe8a91cde13f36dc892188f09400672ad6f84a6a146718ed7f51f8ced5b4
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 1Gi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    WAVEFORM_ACCOUNTS_WEBHOOK_SECRET: WAVEFORM_ACCOUNTS_WEBHOOK_SECRET
+    WAVEFORM_APP_SECRET: WAVEFORM_APP_SECRET
+    WAVEFORM_DATABASE_URL: WAVEFORM_DATABASE_URL
+    WAVEFORM_DEEPGRAM_API_KEY: WAVEFORM_DEEPGRAM_API_KEY
+    WAVEFORM_ELEVENLABS_API_KEY: WAVEFORM_ELEVENLABS_API_KEY
+    WAVEFORM_ENCRYPTION_KEY: WAVEFORM_ENCRYPTION_KEY
+    WAVEFORM_GEMINI_API_KEY: WAVEFORM_GEMINI_API_KEY
+    WAVEFORM_IDEMPOTENCY_DIGEST_KEY: WAVEFORM_IDEMPOTENCY_DIGEST_KEY
+    WAVEFORM_OPENAI_API_KEY: WAVEFORM_OPENAI_API_KEY
+    WAVEFORM_APP_ID: WAVEFORM_APP_ID
+    WAVEFORM_MAX_IN_FLIGHT: WAVEFORM_MAX_IN_FLIGHT
+    WAVEFORM_DEEPGRAM_MAX_CONCURRENCY: WAVEFORM_DEEPGRAM_MAX_CONCURRENCY
+    WAVEFORM_ELEVENLABS_MAX_CONCURRENCY: WAVEFORM_ELEVENLABS_MAX_CONCURRENCY
+    WAVEFORM_GEMINI_MAX_CONCURRENCY: WAVEFORM_GEMINI_MAX_CONCURRENCY
+    WAVEFORM_OPENAI_MAX_CONCURRENCY: WAVEFORM_OPENAI_MAX_CONCURRENCY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings: {}
+buckets: []
+secrets:
+  path: /silicon/production/waveform
+  version: '1'
+  shared:
+  - WAVEFORM_ACCOUNTS_WEBHOOK_SECRET
+  - WAVEFORM_APP_SECRET
+  - WAVEFORM_DATABASE_URL
+  - WAVEFORM_DEEPGRAM_API_KEY
+  - WAVEFORM_ELEVENLABS_API_KEY
+  - WAVEFORM_ENCRYPTION_KEY
+  - WAVEFORM_GEMINI_API_KEY
+  - WAVEFORM_IDEMPOTENCY_DIGEST_KEY
+  - WAVEFORM_OPENAI_API_KEY
+  - WAVEFORM_APP_ID
+  - WAVEFORM_DEEPGRAM_MAX_CONCURRENCY
+  - WAVEFORM_ELEVENLABS_MAX_CONCURRENCY
+  - WAVEFORM_GEMINI_MAX_CONCURRENCY
+  - WAVEFORM_MAX_IN_FLIGHT
+  - WAVEFORM_OPENAI_MAX_CONCURRENCY
+  migrate:
+  - WAVEFORM_APP_ID
+  - WAVEFORM_DATABASE_URL
+  - WAVEFORM_DEEPGRAM_MAX_CONCURRENCY
+  - WAVEFORM_ELEVENLABS_MAX_CONCURRENCY
+  - WAVEFORM_GEMINI_MAX_CONCURRENCY
+  - WAVEFORM_MAX_IN_FLIGHT
+  - WAVEFORM_OPENAI_MAX_CONCURRENCY
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 600
+maxRequestSeconds: 605
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
