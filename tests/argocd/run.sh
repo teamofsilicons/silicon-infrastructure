@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Releases in a real small cluster: k3s, Argo CD as argocd/install sets it up, the chart, the sample app, and the real scripts
-# release.py and record_release.py. Only GitHub and AWS are stand-ins (trial.py). About 12 minutes. It needs Docker only.
+# release.py and record_release.py. Only GitHub and AWS are stand-ins (trial.py). About 18 minutes. It needs Docker only. Last results: RESULTS.md.
 # ONLY="good moves" runs only these parts, to look for a mistake.
 #   tests/github.sh releases tests/argocd/run.sh          or          tests/remote.sh -- tests/argocd/run.sh
 # Output: .test-output/argocd/. It takes away everything it made.
