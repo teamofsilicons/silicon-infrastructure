@@ -18,10 +18,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: From Postgres 16 and from 17 to 17, side by side
+      - name: From Postgres 16 and from 17 to 17, four parts each, side by side
         run: |
           docker pull -q postgres:16 & docker pull -q postgres:17 & wait
-          OLD_VERSION=16 tests/move/run.sh > 16.txt 2>&1 < /dev/null & a=$!
-          OLD_VERSION=17 tests/move/run.sh > 17.txt 2>&1 < /dev/null & b=$!
-          bad=0; wait $a || bad=1; wait $b || bad=1
-          cat 16.txt; echo; cat 17.txt; exit $bad
+          for v in 16 17; do for part in copy damage users live; do
+            ( OLD_VERSION=$v tests/move/run.sh $part > $v.$part.txt 2>&1 < /dev/null; echo $? > $v.$part.exit ) &
+          done; done; wait
+          cat 16.*.txt 17.*.txt; ! grep -qv '^0$' *.exit

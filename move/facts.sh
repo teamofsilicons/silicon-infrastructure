@@ -43,10 +43,10 @@ with things as (
   select 'schema' kind, nspname::text name, nspowner owner, coalesce(nspacl, acldefault('n', nspowner)) acl from pg_namespace where $(ours nspname)
   union all select 'table', c.oid::regclass::text, relowner, coalesce(relacl, acldefault('r', relowner)) from pg_class c join pg_namespace n on n.oid = relnamespace where relkind in ('r','p','v','m') and $(ours nspname)
   union all select 'counter', c.oid::regclass::text, relowner, coalesce(relacl, acldefault('s', relowner)) from pg_class c join pg_namespace n on n.oid = relnamespace where relkind = 'S' and $(ours nspname)
-  union all select 'column', attrelid::regclass || '.' || attname, relowner, attacl from pg_attribute join pg_class c on c.oid = attrelid join pg_namespace n on n.oid = relnamespace where attacl is not null and $(ours nspname)
+  union all select 'column', attrelid::regclass::text || '.' || attname::text, relowner, attacl from pg_attribute join pg_class c on c.oid = attrelid join pg_namespace n on n.oid = relnamespace where attacl is not null and $(ours nspname)
   union all select 'function', p.oid::regprocedure::text, proowner, coalesce(proacl, acldefault('f', proowner)) from pg_proc p join pg_namespace n on n.oid = pronamespace where $(ours nspname)
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
-  union all select 'later ' || defaclobjtype, coalesce(nspname, 'everywhere'), defaclrole, defaclacl from pg_default_acl left join pg_namespace n on n.oid = defaclnamespace)
+  union all select 'later ' || defaclobjtype::text, coalesce(nspname, 'everywhere'), defaclrole, defaclacl from pg_default_acl left join pg_namespace n on n.oid = defaclnamespace)
 select kind, name, case when grantee = 0 then 'everybody' else pg_get_userbyid(grantee) end, privilege_type, is_grantable from things, aclexplode(acl)
 where grantee <> owner and not (kind = 'function' and grantee = 0) and not (kind = 'schema' and name = 'public' and grantee = 0);
 SQL
