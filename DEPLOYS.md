@@ -116,7 +116,8 @@ newer database: a release may only add things. Remove a column only in a later r
 **pod.yaml needs a new right** (a bucket, a secret, an address). Recording stops and names what is missing. A person approves it in `apps/<app>/needs.yaml`, runs
 Terraform, and starts the failed run again.
 
-**Somebody changed something in the cluster by hand.** Argo CD puts it back within seconds. Change the files here instead.
+**Somebody changed something in the cluster by hand.** What our files say, Argo CD puts back within seconds. Something that was only added, such as one more
+setting, it doesn't notice, and it stays. Change the files here instead.
 
 **GitHub's limits.** The workflows use their own short-lived tokens, each with its own limit, so they don't share the limit of a person's account. When GitHub answers "too many
 requests" while a run waits, it asks again later; that never brings an old version back.

@@ -65,7 +65,7 @@ spec:
       revisionHistoryLimit: 5
       syncPolicy:
         automated:
-          selfHeal: true # a change made by hand in the cluster is put right
+          selfHeal: true # what our files say is put back when somebody changes it by hand in the cluster. Something only added stays
           prune: true # what a release no longer has is taken away, but only after everything else worked
         syncOptions:
           - CreateNamespace=true

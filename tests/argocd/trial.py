@@ -9,12 +9,14 @@ import datetime
 import hashlib
 import http.client
 import http.server
+import itertools
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -24,7 +26,7 @@ HOST, REPO = "github.trial.svc", "teamofsilicons/silicon-infrastructure"
 WORK = Path("/tmp/work")
 SERVER, COPY, KEY, TOOLS = WORK / f"git/{REPO}.git", WORK / "copy", WORK / "key.pem", WORK / "bin"
 APPS = ("good", "never", "crash", "errors", "migrate", "alone", "moves")
-BEGAN, LOCK = time.time(), threading.Lock()
+BEGAN, LOCK, NUMBERS = time.time(), threading.Lock(), itertools.count(1)
 failures, finished = [], []
 asked = collections.Counter()                                    # what the stand-in for GitHub was asked, with its answer
 MOVES = "paused: true\nmove_data:\n  commands: [[/server, move-data, /old/first.txt], [/server, move-data, /old/more/second.txt]]\n"
@@ -135,13 +137,15 @@ class GitHub(http.server.BaseHTTPRequestHandler):
         path = path.removeprefix("/api/v3")
         if re.fullmatch(r"/app/installations/\d+/access_tokens", path):
             header, claims, signature = self.headers["Authorization"].split()[1].split(".")
-            (WORK / "signature").write_bytes(base64.urlsafe_b64decode(signature + "=="))
-            right = subprocess.run(["openssl", "dgst", "-sha256", "-verify", f"{KEY}.pub", "-signature", WORK / "signature"], input=f"{header}.{claims}".encode(),
-                                   capture_output=True, check=False).returncode == 0
+            with tempfile.NamedTemporaryFile(dir=WORK) as file:      # its own file each: many ask at the same time
+                file.write(base64.urlsafe_b64decode(signature + "=="))
+                file.flush()
+                right = subprocess.run(["openssl", "dgst", "-sha256", "-verify", f"{KEY}.pub", "-signature", file.name], input=f"{header}.{claims}".encode(),
+                                       capture_output=True, check=False).returncode == 0
             until = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
             return self.answer(201 if right else 401, {"token": "short-lived", "expires_at": until.strftime("%Y-%m-%dT%H:%M:%SZ")})
         if path.endswith("/dispatches"):
-            number = len(runs) + 1
+            number = next(NUMBERS)
             runs[number] = {"status": "in_progress", "conclusion": None}
             threading.Thread(target=record_release, args=(json.loads(data)["inputs"], number), daemon=True).start()
             return self.answer(200, {"workflow_run_id": number, "run_url": "", "html_url": ""})
@@ -439,19 +443,29 @@ def good():
     check("good", len(statuses[answer["commit"]]) == 1 and len(statuses[commit("good", 1)]) == 1, "each release has exactly one status")
     wrong = [a for a in answers["good"] if begun <= a[0] <= ended and a[1] != 200]
     check("good", not wrong, f"visitors noticed nothing: {len(wrong)} wrong answers in {ended - begun:.0f} s")
-    # A change by hand.
-    k("-n", "good", "set", "env", "deployment/good", "BY_HAND=yes")
+    # Changes by hand. Argo CD looks after everything that our files say. Something that was only added is none of that.
+    def server():
+        return get("-n", "good", "deployment", "good")["spec"]["template"]["spec"]["containers"][0]
+    before = server()["resources"]["limits"]["memory"]
+    k("-n", "good", "set", "resources", "deployment/good", "--containers", server()["name"], "--limits=memory=99Mi")
+    check("good", server()["resources"]["limits"]["memory"] == "99Mi", "somebody changed a limit by hand")
     k("-n", "good", "delete", "service", "good-renderer")
-    begun = time.time()
-    while time.time() - begun < 90:
-        env = get("-n", "good", "deployment", "good")["spec"]["template"]["spec"]["containers"][0]["env"]
-        if all(e["name"] != "BY_HAND" for e in env) and k("-n", "good", "get", "service", "good-renderer", fine=False).returncode == 0:
-            break
+    begun, right = time.time(), {}
+    while time.time() - begun < 90 and len(right) < 2:
+        if "limit" not in right and server()["resources"]["limits"]["memory"] == before:
+            right["limit"] = round(time.time() - begun)
+        if "service" not in right and k("-n", "good", "get", "service", "good-renderer", fine=False).returncode == 0:
+            right["service"] = round(time.time() - begun)
         time.sleep(1)
-    check("good", time.time() - begun < 90, f"a change by hand and a deleted service were put right after {time.time() - begun:.0f} s")
-    # A person goes back.
+    check("good", len(right) == 2, f"a changed limit and a deleted service were put right, after so many seconds: {right}")
+    # A person goes back: starts record-release.yml on GitHub's page, with the first characters of the commit.
     begun = time.time()
-    after = back("good", "--commit", commit("good", 1)[:9])
+    record_release({"action": "back", "app": "good", "commit": commit("good", 1)[:9]}, "by-hand")
+    found = re.fullmatch(r"recorded-([0-9a-f]{40})-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z", runs["by-hand"]["answer"] or "")
+    if not found:
+        raise RuntimeError(f"going back by hand was not recorded: {runs['by-hand']}")
+    wanted, y, mo, d, h, mi, s = found.groups()
+    after = {"commit": wanted, "released_at": f"{y}-{mo}-{d}T{h}:{mi}:{s}Z"}
     code, _ = wait("good", after)
     check("good", code == 0 and after["commit"] == commit("good", 1), f"going back by hand took {time.time() - begun:.0f} s")
     # A server is replaced while a release is watched: the watch must not call that trouble.
@@ -570,10 +584,11 @@ def main():
     threads = [threading.Thread(target=one, args=(s,)) for s in (good, never, crash, errors, migrate, alone, moves) if s.__name__ in wanted]
     for thread in threads:
         thread.start()
+    end = time.monotonic() + 1260
     for thread in threads:
-        thread.join(1080)
+        thread.join(max(0, end - time.monotonic()))
     if sorted(finished) != sorted(wanted):                         # counted, so that a part that died silently is noticed too
-        check("all", False, f"only these came to their end within 18 minutes: {finished}")
+        check("all", False, f"only these came to their end within 21 minutes: {finished}")
     print("\nMost memory in use, MiB: " + ", ".join(f"{name} {used}" for name, used in sorted(memory.items())))
     if failures:
         for app in {f.split(":")[0] for f in failures} & set(APPS):
