@@ -1,0 +1,31 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app waveform --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: waveform
+group: app
+host: backend.waveform.teamofsilicons.com
+postgres: true
+postgres_users: []
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- WAVEFORM_ACCOUNTS_WEBHOOK_SECRET
+- WAVEFORM_ACCOUNTS_WEBHOOK_SECRET_PREVIOUS
+- WAVEFORM_APP_SECRET
+- WAVEFORM_DATABASE_URL
+- WAVEFORM_DEEPGRAM_API_KEY
+- WAVEFORM_ELEVENLABS_API_KEY
+- WAVEFORM_ENCRYPTION_KEY
+- WAVEFORM_GEMINI_API_KEY
+- WAVEFORM_IDEMPOTENCY_DIGEST_KEY
+- WAVEFORM_OPENAI_API_KEY
+- WAVEFORM_POSTMARK_TOKEN
+migrate_secrets:
+- WAVEFORM_DATABASE_URL
+images: []

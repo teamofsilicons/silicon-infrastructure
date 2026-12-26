@@ -1,0 +1,30 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app remind --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: remind
+group: app
+host: backend.remind.teamofsilicons.com
+postgres: true
+postgres_users:
+- remind_migrator
+- remind_runtime
+- remind_testing
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- REMIND_ACCOUNTS_WEBHOOK_SECRET
+- REMIND_APP_SECRET
+- REMIND_DATABASE_URL
+- REMIND_ENCRYPTION_KEYRING
+- REMIND_POSTMARK_SERVER_TOKEN
+- REMIND_TEST_DATABASE_URL
+migrate_secrets:
+- REMIND_MIGRATOR_DATABASE_URL
+- REMIND_TEST_MIGRATOR_DATABASE_URL
+images: []

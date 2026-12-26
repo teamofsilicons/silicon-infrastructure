@@ -1,0 +1,113 @@
+# Part 2 against a pretend AWS, with made-up results of part 1.
+
+mock_provider "aws" {
+  source = "./mocks"
+}
+
+override_data {
+  target = data.terraform_remote_state.base
+  values = {
+    outputs = {
+      for_cluster = {
+        name               = "silicon-production"
+        region             = "ap-south-1"
+        domain             = "teamofsilicons.com"
+        vpc_id             = "vpc-00000000000000000"
+        network_cidr       = "10.30.0.0/16"
+        server_subnet_ids  = ["subnet-00000000000000001", "subnet-00000000000000002"]
+        data_subnet_ids    = ["subnet-00000000000000003", "subnet-00000000000000004"]
+        door_cidrs         = ["10.30.0.0/26", "10.30.0.64/26"]
+        data_cidrs         = ["10.30.10.0/24", "10.30.11.0/24"]
+        s3_cidrs           = ["198.51.100.0/24"]
+        bucket_prefix      = "example"
+        existing_buckets   = { briefcase = { files = "example-bucket-of-today" } }
+        roles              = { accounts = "arn:aws:iam::000000000000:role/silicon-production-accounts", stream = "arn:aws:iam::000000000000:role/silicon-production-stream" }
+        practice_roles     = { accounts = "arn:aws:iam::000000000000:role/silicon-practice-accounts", stream = "arn:aws:iam::000000000000:role/silicon-practice-stream" }
+        watch_role         = "arn:aws:iam::000000000000:role/silicon-production-watch"
+        ready_certificates = { "backend.accounts.teamofsilicons.com" = "arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000" }
+        hosts              = { accounts = "backend.accounts.teamofsilicons.com", stream = "backend.stream.teamofsilicons.com" }
+        valkey_apps        = []
+        called_apps        = ["accounts"]
+        quic_names         = { stream = "quic.stream.teamofsilicons.com" }
+      }
+    }
+  }
+}
+
+variables {
+  state_bucket   = "example-terraform-state"
+  admins         = ["arn:aws:iam::000000000000:role/example-admin"]
+  admin_networks = ["203.0.113.7/32"]
+  alarm_emails   = ["alarms@example.com"]
+}
+
+run "cluster" {
+  command = apply
+  module {
+    source = "../../terraform/production/2-cluster"
+  }
+
+  assert {
+    condition     = { for k, a in aws_eks_pod_identity_association.this : k => a.role_arn }["accounts/accounts"] == "arn:aws:iam::000000000000:role/silicon-production-accounts"
+    error_message = "An app's pods get the app's role."
+  }
+  assert {
+    condition     = alltrue([for k, a in aws_eks_pod_identity_association.this : endswith(a.role_arn, "role/silicon-practice-accounts") if endswith(k, "/accounts-practice")])
+    error_message = "A practice copy gets the practice role and no other."
+  }
+  assert {
+    condition     = length(aws_eks_pod_identity_association.this) == 2 * 4 + 2
+    error_message = "Per app: itself, the watching job, and practice in two namespaces. Then two helper programs."
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.helper["external-secrets"].policy, "/silicon/github") && !strcontains(aws_iam_role_policy.helper["external-secrets"].policy, "parameter/silicon/*")
+    error_message = "The cluster must not read the keys of our GitHub Apps."
+  }
+  assert {
+    condition     = length(aws_route53_zone.certificates) == 0 && length(output.dns_records_for_own_certificates) == 0
+    error_message = "The certificate helper is off by default."
+  }
+  assert {
+    condition     = yamldecode(output.argocd_cluster_secret).metadata.annotations["silicon/load-balancer-cidrs"] == "[\"10.30.0.0/26\",\"10.30.0.64/26\"]" && yamldecode(output.argocd_cluster_secret).metadata.labels["silicon/environment"] == "production"
+    error_message = "Argo CD gets the load balancer's networks as JSON text."
+  }
+  assert {
+    condition     = output.argocd_settings["registry"] == "000000000000.dkr.ecr.ap-south-1.amazonaws.com"
+    error_message = "Address of the image store."
+  }
+  assert {
+    condition     = output.for_names.called_hosts["accounts"] == "backend.accounts.teamofsilicons.com" && length(output.for_names.called_hosts) == 1
+    error_message = "Only backends that others call get a name inside our network."
+  }
+}
+
+run "with_own_certificates" {
+  command   = apply
+  state_key = "certificates"
+  module {
+    source = "../../terraform/production/2-cluster"
+  }
+  variables {
+    certificate_zone = "certs.teamofsilicons.com"
+  }
+  assert {
+    condition     = [for r in output.dns_records_for_own_certificates : "${r.host} ${r.value}" if r.type == "CNAME"] == ["_acme-challenge.quic.stream quic-stream-teamofsilicons-com.certs.teamofsilicons.com"]
+    error_message = "One CNAME at Namecheap, once."
+  }
+  assert {
+    condition     = contains(keys(aws_iam_role.helper), "cert-manager")
+    error_message = "The certificate helper gets a role."
+  }
+}
+
+run "whole_internet_is_refused" {
+  command   = plan
+  state_key = "internet"
+  module {
+    source = "../../terraform/production/2-cluster"
+  }
+  variables {
+    admin_networks = ["0.0.0.0/0"]
+  }
+  expect_failures = [var.admin_networks]
+}

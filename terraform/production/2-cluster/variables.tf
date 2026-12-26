@@ -1,0 +1,104 @@
+# ---- must be set in settings.auto.tfvars ----
+
+variable "state_bucket" {
+  description = "The bucket from ../../state.tfvars"
+  type        = string
+}
+
+variable "admins" {
+  description = "AWS roles or users (ARN) that may do everything in the cluster. For a role from a single sign-in, take the role, not the session"
+  type        = list(string)
+  validation {
+    condition     = length(var.admins) > 0 && alltrue([for a in var.admins : can(regex("^arn:[a-z-]+:iam::[0-9]{12}:(role|user)/", a))])
+    error_message = "At least one, each as arn:aws:iam::ACCOUNT:role/NAME or user/NAME."
+  }
+}
+
+variable "alarm_emails" {
+  type = set(string)
+}
+
+# ---- have a good default ----
+
+variable "admin_networks" {
+  description = "From where people reach the cluster's control address, for example [\"203.0.113.7/32\"]. They still have to sign in. Empty: nobody from outside, then Argo CD can only be set up from inside"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = !contains(var.admin_networks, "0.0.0.0/0")
+    error_message = "Not the whole internet. Name your own network, for example 203.0.113.7/32."
+  }
+}
+
+variable "kubernetes_version" {
+  description = "AWS supports 1.37 until 1 December 2027 at the normal price. Updates go one step at a time and never back"
+  type        = string
+  default     = "1.37"
+}
+
+variable "postgres_version" {
+  type    = string
+  default = "18"
+}
+
+variable "database_class" {
+  type    = string
+  default = "db.t4g.medium"
+}
+
+variable "database_storage_gb" {
+  description = "It grows by itself from `start` up to `most`. It never gets smaller again"
+  type        = object({ start = number, most = number })
+  default     = { start = 30, most = 100 }
+}
+
+variable "database_two_zones" {
+  description = "true: a second database server in the other zone takes over by itself. Doubles the database's price"
+  type        = bool
+  default     = false
+}
+
+variable "database_backup_days" {
+  description = "How far back the database can be brought back, to any minute"
+  type        = number
+  default     = 7
+}
+
+variable "database_max_connections" {
+  description = "About what 4 GB of memory carry. Change it together with database_class. A change needs a restart of the database"
+  type        = number
+  default     = 400
+}
+
+variable "valkey_node_type" {
+  type    = string
+  default = "cache.t4g.micro"
+}
+
+variable "log_days" {
+  type    = number
+  default = 14
+}
+
+variable "certificate_zone" {
+  description = "Only for programs that need the certificate in their own pod (Stream's QUIC): a small name of our own such as certs.example.com. Null: off"
+  type        = string
+  default     = null
+}
+
+variable "load_balancer_ready" {
+  description = "Set to true after the first app has started and the cluster has made the load balancer. Adds two alarms about errors"
+  type        = bool
+  default     = false
+}
+
+variable "state_region" {
+  type    = string
+  default = "ap-south-1"
+}
+
+variable "account_id" {
+  description = "Our AWS account number. When set, Terraform refuses to run in any other account"
+  type        = string
+  default     = null
+}

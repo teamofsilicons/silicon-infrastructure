@@ -1,0 +1,24 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app connect --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: connect
+group: app
+host: backend.connect.teamofsilicons.com
+postgres: true
+postgres_users: []
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- CONNECT_ACCOUNTS_WEBHOOK_SECRET
+- CONNECT_APP_SECRET
+- CONNECT_MASTER_KEY
+- DATABASE_URL
+- POSTMARK_SERVER_TOKEN
+migrate_secrets: []
+images: []

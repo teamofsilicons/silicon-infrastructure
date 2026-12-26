@@ -1,0 +1,30 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app hook --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: hook
+group: app
+host: backend.hook.teamofsilicons.com
+postgres: true
+postgres_users:
+- hook_api
+- hook_migrator
+- hook_worker
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- HOOK_ACCOUNTS_WEBHOOK_PREVIOUS_SECRET
+- HOOK_ACCOUNTS_WEBHOOK_SECRET
+- HOOK_APP_SECRET
+- HOOK_CURSOR_SIGNING_KEY
+- HOOK_DATABASE_URL
+- HOOK_ENCRYPTION_KEYS
+- HOOK_WORKER_DATABASE_URL
+migrate_secrets:
+- HOOK_MIGRATOR_DATABASE_URL
+images: []

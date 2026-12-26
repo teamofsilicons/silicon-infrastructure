@@ -1,0 +1,18 @@
+# Made up for the tests. The real ones are in apps/.
+name: extend
+group: app
+host: backend.extend.teamofsilicons.com
+postgres: false
+postgres_users: []
+files: []
+aws: []
+valkey: true
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+calls: [accounts]
+secrets: [EXTEND_APP_SECRET]
+migrate_secrets: []
+images: []

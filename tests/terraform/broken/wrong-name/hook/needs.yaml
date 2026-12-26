@@ -1,0 +1,5 @@
+name: hok
+group: app
+host: backend.hok.teamofsilicons.com
+postgres: false
+secrets: []

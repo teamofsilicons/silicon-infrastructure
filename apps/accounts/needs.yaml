@@ -1,0 +1,31 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app accounts --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: accounts
+group: core
+host: backend.accounts.teamofsilicons.com
+postgres: true
+postgres_users: []
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- ACCOUNTS_APPLE_PRIVATE_KEY
+- ACCOUNTS_DATABASE_URL
+- ACCOUNTS_ENCRYPTION_KEYRING
+- ACCOUNTS_GOOGLE_CLIENT_SECRET
+- ACCOUNTS_INTERFACES_INTERNAL_TOKEN
+- ACCOUNTS_INTERNAL_TOKEN
+- ACCOUNTS_JWT_PRIVATE_KEY
+- ACCOUNTS_POSTMARK_SERVER_TOKEN
+- ACCOUNTS_SITE_KEY
+- ACCOUNTS_TOKEN_PEPPER
+- ACCOUNTS_TWILIO_ACCOUNT_SID
+- ACCOUNTS_TWILIO_AUTH_TOKEN
+migrate_secrets: []
+images: []

@@ -1,0 +1,27 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app starter --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: starter
+group: core
+host: backend.starter.teamofsilicons.com
+postgres: true
+postgres_users: []
+files:
+- name: files
+  holds: Git bundles of starters, contents of blocks, and publications on their way to Briefcase
+  browser: false
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- GEMINI_API_KEY
+- STARTER_ACCOUNTS_APP_SECRET
+- STARTER_ACCOUNTS_WEBHOOK_SECRET
+- STARTER_AUTH_ENCRYPTION_KEY
+- STARTER_DATABASE_URL
+migrate_secrets: []
+images: []

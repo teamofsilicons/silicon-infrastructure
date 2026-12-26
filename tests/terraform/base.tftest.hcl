@@ -1,0 +1,152 @@
+# Part 1 with 22 made-up apps against a pretend AWS.
+
+mock_provider "aws" {
+  source = "./mocks"
+}
+
+variables {
+  apps_dir      = "./apps"
+  bucket_prefix = "example"
+  budget_emails = ["alarms@example.com"]
+  aws_resources = { ring = { "lambda:InvokeFunction" = ["arn:aws:lambda:ap-south-1:000000000000:function:example"] } }
+  github_subjects = { for app in [
+    "accounts", "interfaces", "payments", "starter", "apps", "contacts", "organizations", "ting", "stream",
+    "hook", "ring", "calc", "present", "extend", "browser", "write", "commit", "remind", "dm", "connect", "briefcase", "waveform",
+  ] : app => "repo:example/silicon-${app}:ref:refs/heads/main" }
+}
+
+run "base" {
+  command = apply
+  module {
+    source = "../../terraform/production/1-base"
+  }
+
+  assert {
+    condition     = length(output.for_cluster.roles) == 22 && length(output.for_cluster.practice_roles) == 22
+    error_message = "Two roles per app: one for real, one for practice."
+  }
+  assert {
+    condition     = output.for_cluster.hosts["stream"] == "backend.on-air.teamofsilicons.com"
+    error_message = "The address comes from needs.yaml."
+  }
+  assert {
+    condition     = length(output.dns_records) == 22
+    error_message = "One certificate, so one DNS record, per address."
+  }
+  assert {
+    condition     = output.buckets["briefcase"]["files"] == "example-production-briefcase-files" && output.practice_buckets["briefcase"]["files"] == "example-practice-briefcase-files"
+    error_message = "Buckets are called <prefix>-<production or practice>-<app>-<name>."
+  }
+  assert {
+    condition     = join(" ", output.for_cluster.door_cidrs) == "10.30.0.0/26 10.30.0.64/26"
+    error_message = "Two small networks only for load balancers."
+  }
+  assert {
+    condition     = length(output.for_cluster.ready_certificates) == 22
+    error_message = "Part 2 gets the certificates that AWS has issued."
+  }
+  assert {
+    condition     = join(" ", output.for_cluster.valkey_apps) == "extend"
+    error_message = "Valkey only for apps that ask for it."
+  }
+  assert {
+    condition     = join(" ", output.for_cluster.called_apps) == "accounts" && output.for_cluster.quic_names["stream"] == "quic.stream.teamofsilicons.com"
+    error_message = "What others call and Stream's extra name come from needs.yaml."
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.watch.policy).Statement[0].Action == ["cloudwatch:ListMetrics", "cloudwatch:GetMetricData"]
+    error_message = "The watching job may only read numbers."
+  }
+  assert {
+    condition     = length(output.image_stores) == 23 && length(output.github_roles.build) == 22
+    error_message = "One image store per app, one more for Calc's own worker image, and one build role per app."
+  }
+}
+
+run "existing_bucket_stays_and_practice_never_sees_it" {
+  command   = apply
+  state_key = "existing" # a fresh start: buckets of the run before can't be removed, on purpose
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    existing_buckets = { briefcase = { files = { bucket = "example-bucket-of-today" } } }
+  }
+  assert {
+    condition     = output.buckets["briefcase"]["files"] == "example-bucket-of-today" && output.buckets["briefcase"]["previews"] == "example-production-briefcase-previews"
+    error_message = "An existing bucket stays, the others are new."
+  }
+  assert {
+    condition     = !contains(values(output.practice_buckets["briefcase"]), "example-bucket-of-today")
+    error_message = "Practice must not know the real bucket."
+  }
+}
+
+# The real files of our apps, with AWS made up.
+run "real_apps" {
+  command   = apply
+  state_key = "real"
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    apps_dir        = "../../apps"
+    bucket_prefix   = "abcdefghij0123456789" # the longest one allowed
+    github_subjects = {}
+    aws_resources   = { browser = { "lambda:InvokeFunction" = ["arn:aws:lambda:ap-south-1:000000000000:function:example"] } }
+  }
+  assert {
+    condition     = length(output.for_cluster.roles) >= 18 && length(output.for_cluster.roles) == length(output.for_cluster.practice_roles)
+    error_message = "Every app gets its two roles."
+  }
+  assert {
+    condition     = !contains(keys(output.for_cluster.roles), "sample")
+    error_message = "The sample app gets nothing in production."
+  }
+  assert {
+    condition     = contains(keys(output.image_stores), "silicon/present-converter")
+    error_message = "Present's converter has an image store of its own."
+  }
+  assert {
+    condition     = alltrue([for names in concat(values(output.buckets), values(output.practice_buckets)) : alltrue([for n in values(names) : length(n) <= 63])])
+    error_message = "AWS takes at most 63 letters for a bucket."
+  }
+  assert {
+    condition     = length(distinct(flatten([for names in concat(values(output.buckets), values(output.practice_buckets)) : values(names)]))) == length(flatten([for names in concat(values(output.buckets), values(output.practice_buckets)) : values(names)]))
+    error_message = "No two buckets with the same name."
+  }
+  expect_failures = [check.every_app_can_be_built]
+}
+
+run "right_without_a_target_is_refused" {
+  command = plan
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    aws_resources = {}
+  }
+  expect_failures = [output.for_cluster]
+}
+
+run "star_in_github_subject_is_refused" {
+  command = plan
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    github_subjects = { hook = "repo:example/*:ref:refs/heads/main" }
+  }
+  expect_failures = [var.github_subjects]
+}
+
+run "other_branch_is_refused" {
+  command = plan
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    github_subjects = { hook = "repo:example/silicon-hook:ref:refs/heads/test" }
+  }
+  expect_failures = [var.github_subjects]
+}

@@ -1,0 +1,28 @@
+# What this app may have on AWS. Terraform reads this file and nothing else of the app.
+# Made by: scripts/pod_values.py needs --app dm --from POD_YAML
+# A person looks at every change here, because the app itself must not be able to give itself rights.
+name: dm
+group: app
+host: backend.dm.teamofsilicons.com
+postgres: true
+postgres_users:
+- dm_accounts_runtime
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+secrets:
+- DM_ACCOUNTS_WEBHOOK_SECRET
+- DM_APP_SECRET
+- DM_DATABASE_URL
+- DM_DATA_KEY
+- DM_DEEPGRAM_API_KEY
+- DM_GIPHY_API_KEY
+- DM_POSTMARK_SERVER_TOKEN
+migrate_secrets:
+- DM_MIGRATOR_DATABASE_URL
+images: []
