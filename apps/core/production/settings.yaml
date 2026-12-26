@@ -1,3 +1,2 @@
 env: {}
 from_store: []
-paused: true   # only migrate runs. `deploys/by_hand.py start` takes this line away. No move_data: the old table was empty (27 December, 00:27)
