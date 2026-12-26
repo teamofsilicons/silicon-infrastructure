@@ -43,6 +43,15 @@ def strict(entries):
     return {a: (base.definition(a)["strict"][1], v[1], base.definition(a)["strict"][0]) if base.definition(a).get("strict") else v for a, v in entries.items()}
 
 
+def all_refuse(answers):
+    """[(who and what, answer)]: 401 or 403 is right. Another refusal is only the wrong number, and nobody got in."""
+    bad = [(what, r) for what, r in answers if r.status_code not in (401, 403)]
+    let_in = [f"{what}: {r.status_code} {r.text[:120]}" for what, r in bad if r.status_code < 400]
+    assert not let_in, "; ".join(let_in)
+    if bad:
+        raise Unexpected("; ".join(f"{what} answered {r.status_code}, expected 401 or 403: {r.text[:200]}" for what, r in bad))
+
+
 def base_copies(a):
     from st.stack import copies
     return copies(a)
@@ -121,26 +130,22 @@ def new_key(w):
 
 @test("access 33")
 def nobody(w):
-    bad = []
+    answers = []
     for a in sorted(running()):
         path = base.definition(a).get("me") or "/v1/me"
         for h in ({}, {"Authorization": "Bearer nonsense"}, {"Authorization": "Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0."}):
-            r = Http(a).c.get(path, headers=h)
-            if r.status_code not in (401, 403):
-                bad.append(f"{a} GET {path} with {h or 'no sign-in'} -> {r.status_code} {r.text[:120]}")
-    assert not bad, "; ".join(bad)
+            answers.append((f"{a} GET {path} with {h or 'no sign-in'}", Http(a).c.get(path, headers=h)))
+    all_refuse(answers)
 
 
 @test("access 34")
 def other_app(w):
-    p, bad = w.carbon("ada"), []
+    p, answers = w.carbon("ada"), []
     apps = [a for a in sorted(running() - {"accounts"}) if base.definition(a).get("sign_in") and base.definition(a).get("me")]
     tokens = {a: p.token(a) for a in apps}
     for a in apps:
         for b in apps:
             if a != b:
-                r = Http(b, **signed(b, tokens[a])).c.get(base.definition(b)["me"])
-                if r.status_code not in (401, 403):
-                    bad.append(f"{b} accepts the sign-in for {a}: {r.status_code}")
-    assert not bad, "; ".join(bad)
+                answers.append((f"{b} with the sign-in for {a}", Http(b, **signed(b, tokens[a])).c.get(base.definition(b)["me"])))
+    all_refuse(answers)
     return f"{len(apps)} apps"
