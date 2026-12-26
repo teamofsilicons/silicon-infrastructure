@@ -21,8 +21,15 @@ if not pod_values.show(problems):
 practice = (folder / "practice").exists()
 
 # settings.yaml: the given one, plus the addresses of our own backends
-settings = yaml.load((folder / "settings.yaml").read_text(), Loader=pod_values.TextLoader) if (folder / "settings.yaml").exists() else {}
-settings = {**(settings or {}), "practice": practice or str((settings or {}).get("practice")) == "true"}
+file = folder / "settings.yaml"
+settings, texts = (pod_values.load(file), pod_values.load(file, pod_values.TextLoader)) if file.exists() else ({}, {})
+for key in ("env", "practice_stand_ins"):     # their values stay the text that people wrote
+    if texts.get(key):
+        settings[key] = texts[key]
+for name, worker in (texts.get("workers") or {}).items():
+    if "env" in worker:
+        settings["workers"][name]["env"] = worker["env"]
+settings["practice"] = practice or settings.get("practice", False)
 env = settings["env"] = settings.get("env") or {}
 for name in pod["env"]:
     match = re.match(r"^SILICON_([A-Z]+)_(BACKEND_)?URL$", name)
@@ -32,9 +39,7 @@ target = Path("apps") / app / "production"
 target.mkdir(parents=True, exist_ok=True)
 for name in ("pod.yaml", "release.yaml"):
     shutil.copy(folder / name, target / name)
-text = yaml.safe_dump({k: v for k, v in settings.items() if k not in ("scale", "size", "workers", "jobs", "optional_secrets")}, allow_unicode=True)
-rest = {k: v for k, v in (pod_values.load(folder / "settings.yaml") if (folder / "settings.yaml").exists() else {}).items() if k in ("scale", "size", "workers", "jobs", "optional_secrets")}
-(target / "settings.yaml").write_text(text + (yaml.safe_dump(rest) if rest else ""))
+(target / "settings.yaml").write_text(yaml.safe_dump(settings, allow_unicode=True))
 if pod_values.main(["needs", "--root", ".", "--app", app, "--from", str(target / "pod.yaml")]) or pod_values.main(["render", "--root", ".", "--app", app, "--env", "production"]):
     sys.exit(1)
 shutil.copy(target / "values.yaml", folder / "values.yaml")
@@ -93,4 +98,4 @@ with open(folder / "chart/files/rds-certificates.txt", "a") as file:
     file.write(Path("ca.pem").read_text())
 network = ["10.42.0.0/24"]   # only the first server's pods: load balancer, databases, S3
 (folder / "platform.yaml").write_text(yaml.safe_dump({"installer": "helm", "platform": {
-    "registry": registry, "bucketPrefix": "trial", "loadBalancerCidrs": network, "dataCidrs": network, "s3Cidrs": network, "s3Port": 9090}}))
+    "region": "ap-south-1", "loadBalancers": ["public", "internal"], "registry": registry, "bucketPrefix": "trial", "loadBalancerCidrs": network, "dataCidrs": network, "s3Cidrs": network, "s3Port": 9090}}))

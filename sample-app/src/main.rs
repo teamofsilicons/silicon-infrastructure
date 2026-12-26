@@ -6,6 +6,7 @@
 //!   server render     a worker that the server calls (stands for a converter)
 //!   server cleanup    a timed job
 //!   server connect HOST:PORT    can this pod open a connection? (for the tests, because the image has no shell)
+//!   server connect https://...  the same with a whole request. It trusts only the certificates in /certificates/rds.pem
 use axum::{
     extract::{Query, State},
     http::StatusCode,
@@ -244,6 +245,28 @@ async fn try_connection(address: &str) -> Result<(), Failure> {
     Ok(())
 }
 
+fn try_request(url: &str) -> Result<(), Failure> {
+    use ureq::tls::{parse_pem, PemItem, RootCerts, TlsConfig};
+    let file = std::fs::read("/certificates/rds.pem")?;
+    let trusted: Vec<_> = parse_pem(&file)
+        .filter_map(|item| match item {
+            Ok(PemItem::Certificate(certificate)) => Some(certificate),
+            _ => None,
+        })
+        .collect();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(5)))
+        .tls_config(
+            TlsConfig::builder()
+                .root_certs(RootCerts::new_with_certs(&trusted))
+                .build(),
+        )
+        .build()
+        .into();
+    println!("{}", agent.get(url).call()?.body_mut().read_to_string()?);
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() {
     let app = || {
@@ -300,6 +323,9 @@ async fn main() {
         }
         Some("migrate") => migrate().await,
         Some("cleanup") => cleanup().await,
+        Some("connect") if words.len() == 2 && words[1].starts_with("https://") => {
+            try_request(&words[1])
+        }
         Some("connect") if words.len() == 2 => try_connection(&words[1]).await,
         _ => Err(
             "use: server serve | migrate | worker | render | cleanup | connect HOST:PORT".into(),

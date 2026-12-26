@@ -4,7 +4,7 @@ app: plain
 environment: production
 host: backend.plain.example.com
 image: { repository: "registry:5000/silicon/plain", digest: "sha256:3333333333333333333333333333333333333333333333333333333333333333" }
-platform: { loadBalancerCidrs: ["0.0.0.0/0"] }
+platform: { region: ap-south-1, loadBalancerCidrs: ["0.0.0.0/0"] }
 server: { command: ["/server", "serve"], secrets: { DATABASE_URL: DATABASE_URL } }
 migrate: { command: ["/server", "migrate"] }
 secrets: { source: existing, existingName: plain-test, existingMigrateName: plain-test-migrate, shared: [DATABASE_URL], migrate: [MIGRATOR_DATABASE_URL] }

@@ -30,10 +30,13 @@ DEFAULT_SCALE = {"min": 1, "max": 6, "cpu_percent": 70}
 DEFAULT_WORKER_SCALE = {"min": 1, "max": 1, "cpu_percent": 70}
 # Ports inside our own network for things in `needs.other`.
 OTHER_PORTS = {"clickhouse": [8123, 8443, 9000, 9440], "redis": []}   # redis: the same way as valkey
-# Every other backend needs these, so they always run twice. The same for the worker of Remind.
-TWO_COPIES = {("accounts", "server"), ("organizations", "server"), ("ting", "server")}
+# The limits for everybody, and the only apps that may go above one of them. A new exception is a decision of the infrastructure.
+LIMITS = {"max_request_mb": 512, "stop_seconds": 660}
+EXCEPTIONS = {("extend", "max_request_mb"): 1024, ("briefcase", "max_request_mb"): 5120}
+CALLS_EXCEPTIONS = {("ring", "stop_seconds"): 18000}   # only for programs with `calls_server: true`: they end when the last call does
+STOP_FIRST_SECONDS = 30                                # nothing answers while a program with `update: stop_first` stops
 # Settings that the infrastructure fills in by itself.
-FILLED_IN = {"TRUSTED_PROXY_NETWORKS", "PEERS_HOST", "POD_IP", "POD_NAME", "HOST_IP"}
+FILLED_IN = {"TRUSTED_PROXY_NETWORKS", "PEERS_HOST", "POD_IP", "POD_NAME", "HOST_IP", "AWS_REGION", "AWS_EC2_METADATA_DISABLED"}
 OLD_NAMES = {"ACCOUNTS_BACKEND_URL": "SILICON_ACCOUNTS_BACKEND_URL", "ACCOUNTS_URL": "SILICON_ACCOUNTS_BACKEND_URL"}
 RESERVED = {"server", "migrate", "watch", "peers", "public", "practice", "certificate", "settings", "secrets", "reachable", "closed", "out"}
 AWS_ACTION = re.compile(r"^[a-z0-9-]+:[A-Za-z0-9]+\*?$")
@@ -226,6 +229,29 @@ def check_scale(p, where, data, defaults):
     return {key: scale[key] for key in DEFAULT_SCALE}
 
 
+def limit_of(app, key, calls=False):
+    return CALLS_EXCEPTIONS.get((app, key)) if calls and (app, key) in CALLS_EXCEPTIONS else EXCEPTIONS.get((app, key), LIMITS[key])
+
+
+def check_update(p, where, data, defaults, calls, stop_seconds):
+    """How a program is updated. Returns (start_first or stop_first, its default scale)."""
+    update = data.get("update", "start_first")
+    if update not in ("start_first", "stop_first"):
+        p.error(where, f"`update` must be start_first or stop_first, not `{update}`")
+    if update != "stop_first":
+        return "start_first", defaults
+    if calls:
+        p.error(where, "`update: stop_first` would end every running call. A program with `calls_server` must start first")
+    if isinstance(stop_seconds, int) and stop_seconds > STOP_FIRST_SECONDS:
+        p.error(where, f"with `update: stop_first` nothing answers until the old copy has ended, so `stop_seconds` can be {STOP_FIRST_SECONDS} at most, not {stop_seconds}")
+    return "stop_first", {**defaults, "max": 1}
+
+
+def one_copy(p, where, update, scale):
+    if update == "stop_first" and isinstance(scale["max"], int) and scale["max"] > 1:
+        p.error(where, f"with `update: stop_first` two copies must never run at the same time, so max must be 1, not {scale['max']}")
+
+
 CRON = [("minute", 0, 59, ""), ("hour", 0, 23, ""), ("day", 1, 31, ""),
         ("month", 1, 12, "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC"), ("weekday", 0, 7, "SUN MON TUE WED THU FRI SAT")]
 
@@ -250,8 +276,9 @@ def check_schedule(p, where, value):
 
 POD_KEYS = ["name", "group", "host", "serve", "migrate", "port", "needs", "env", "secrets", "migrate_secrets", "calls", "size", "scale",
             "live_connections", "workers", "jobs", "optional", "data_today", "max_request_mb", "max_request_seconds", "stop_seconds",
-            "peers", "calls_server", "practice_stand_ins"]
-WORKER_KEYS = ["name", "command", "size", "scale", "health", "dockerfile", "reachable", "secrets", "internet", "calls_server", "env"]
+            "peers", "calls_server", "practice_stand_ins", "update"]
+WORKER_KEYS = ["name", "command", "size", "scale", "health", "dockerfile", "reachable", "secrets", "internet", "calls_server", "env",
+               "update", "stop_seconds"]
 
 
 def check_pod(data, file="pod.yaml"):
@@ -334,9 +361,14 @@ def check_pod(data, file="pod.yaml"):
             if whole(p, f"peers.{kind}", port, 1024, 65535):
                 pod["peers"][kind].append(port)
 
-    # size and scale
+    # size, scale and updates
+    pod["calls_server"] = yes_no(p, "calls_server", data, "calls_server", False)
+    pod["stop_seconds"] = data.get("stop_seconds", 30)
+    good_stop = whole(p, "stop_seconds", pod["stop_seconds"], 5, limit_of(pod["name"], "stop_seconds", pod["calls_server"]))
     pod["size"] = check_size(p, "size", data.get("size"), DEFAULT_SIZE)
-    pod["scale"] = check_scale(p, "scale", data.get("scale"), DEFAULT_SCALE)
+    pod["update"], defaults = check_update(p, "update", data, DEFAULT_SCALE, pod["calls_server"], pod["stop_seconds"])
+    pod["scale"] = check_scale(p, "scale", data.get("scale"), defaults)
+    one_copy(p, "scale", pod["update"], pod["scale"])
 
     # workers and jobs
     used = set()
@@ -359,19 +391,25 @@ def check_pod(data, file="pod.yaml"):
         if worker.get("name"):
             where = f"worker {worker['name']}"
             part_name(where, worker["name"])
+        calls, stop_seconds = yes_no(p, where, worker, "calls_server", False), worker.get("stop_seconds", pod["stop_seconds"])
+        if "stop_seconds" in worker:
+            whole(p, f"{where}: stop_seconds", stop_seconds, 5, limit_of(pod["name"], "stop_seconds", calls))
+        update, defaults = check_update(p, where, worker, DEFAULT_WORKER_SCALE, calls, stop_seconds)
         result = {
             "name": worker.get("name"),
             "command": command(p, f"{where}: command", worker["command"]) if worker.get("command") else [],
             "size": check_size(p, f"{where}: size", worker.get("size"), DEFAULT_SIZE),
-            "scale": check_scale(p, f"{where}: scale", worker.get("scale"), DEFAULT_WORKER_SCALE),
+            "scale": check_scale(p, f"{where}: scale", worker.get("scale"), defaults),
+            "update": update, "stop_seconds": stop_seconds,
             "health": yes_no(p, where, worker, "health", False),
             "reachable": yes_no(p, where, worker, "reachable", False),
             "internet": yes_no(p, where, worker, "internet", True),
-            "calls_server": yes_no(p, where, worker, "calls_server", False),
+            "calls_server": calls,
             "own_image": bool(worker.get("dockerfile")),
             "env": meanings(p, f"{where}: env", worker.get("env")),      # besides the shared ones
             "secrets": worker_secrets(p, where, worker, pod),
         }
+        one_copy(p, f"{where}: scale", update, result["scale"])
         for name in result["env"]:
             if name in result["secrets"]:
                 p.error(where, f"`{name}` is in its env and in its secrets. It can only be in one of them")
@@ -396,9 +434,6 @@ def check_pod(data, file="pod.yaml"):
         pod["jobs"].append({"name": job.get("name"), "command": command(p, f"{where}: command", job["command"]) if job.get("command") else [],
                             "schedule": job.get("schedule"), "max_minutes": job.get("max_minutes"), "size": pod["size"], "suspend": False})
 
-    for part, scale in [("server", pod["scale"])] + [(worker["name"], worker["scale"]) for worker in pod["workers"]]:
-        warn_two_copies(p, pod["name"], part, scale)
-    pod["calls_server"] = yes_no(p, "calls_server", data, "calls_server", False)
     calls = [w["name"] for w in pod["workers"] if w["calls_server"]] + (["server"] if pod["calls_server"] else [])
     if len(calls) > 1:
         p.error("calls_server", "only one program of an app can have the ports for live calls")
@@ -424,10 +459,9 @@ def check_pod(data, file="pod.yaml"):
     if "data_today" in data and (not isinstance(data["data_today"], str) or len(data["data_today"]) > 200):
         p.error("data_today", "must be a short text, for example sqlite, files, postgres on the server, or rds")
     if "max_request_mb" in data:
-        whole(p, "max_request_mb", data["max_request_mb"], 1, 1024)
-    pod["request_seconds"], pod["stop_seconds"] = data.get("max_request_seconds", 30), data.get("stop_seconds", 30)
-    good = whole(p, "max_request_seconds", pod["request_seconds"], 1, 900)
-    if whole(p, "stop_seconds", pod["stop_seconds"], 5, 660) and good:
+        whole(p, "max_request_mb", data["max_request_mb"], 1, limit_of(pod["name"], "max_request_mb"))
+    pod["request_seconds"] = data.get("max_request_seconds", 30)
+    if whole(p, "max_request_seconds", pod["request_seconds"], 1, 900) and good_stop:
         if pod["request_seconds"] > pod["stop_seconds"]:
             p.warn("max_request_seconds", f"requests may take {pod['request_seconds']} seconds, but a stopping copy ends after {pod['stop_seconds']}. "
                    "Longer requests are cut off at every update")
@@ -442,11 +476,6 @@ def owner_of(app):
 def full_user(app, user):
     """A short name belongs to the app. A name with _ in it is used as written, because some SQL names its users."""
     return user if "_" in user else f"{owner_of(app)}_{user}"
-
-
-def warn_two_copies(p, app, part, scale):
-    if ((app, part) in TWO_COPIES or app == "remind" and part != "server") and isinstance(scale["min"], int) and scale["min"] < 2:
-        p.warn(f"{part}: scale.min", "others depend on it all the time, so it should be 2")
 
 
 def worker_secrets(p, where, worker, pod):
@@ -671,7 +700,9 @@ def build_values(pod, env, folder):
         return {name: stored for name, stored in secrets.items() if stored not in absent and name not in stand_ins}
 
     server = {"command": pod["serve"], "size": check_size(p, "size", data.get("size"), pod["size"], True),
-              "scale": check_scale(p, "scale", data.get("scale"), pod["scale"]), "secrets": present({n: n for n in sorted(pod["secrets"])})}
+              "scale": check_scale(p, "scale", data.get("scale"), pod["scale"]), "update": pod["update"], "secrets": present({n: n for n in sorted(pod["secrets"])})}
+
+    one_copy(p, "scale", pod["update"], server["scale"])
 
     # what one environment may change about workers and jobs
     def overrides(key, parts, allowed):
@@ -708,6 +739,8 @@ def build_values(pod, env, folder):
         result = {key: worker[key] for key in ("name", "command", "health", "reachable", "internet")}
         result["size"] = check_size(p, f"workers.{worker['name']}.size", change.get("size"), worker["size"], True)
         result["scale"] = check_scale(p, f"workers.{worker['name']}.scale", change.get("scale"), worker["scale"])
+        one_copy(p, f"workers.{worker['name']}.scale", worker["update"], result["scale"])
+        result["update"], result["stopSeconds"] = worker["update"], worker["stop_seconds"]
         text = texts.get(worker["name"])
         own_env = values_for(f"workers.{worker['name']}.env", text.get("env") if isinstance(text, dict) else None, worker["env"])
         result["settings"] = dict(sorted({**own_env, **{name: stand_ins[name] for name in worker["env"] if name in stand_ins}}.items()))
@@ -717,8 +750,6 @@ def build_values(pod, env, folder):
         result["ports"] = ports_of(pod, worker["name"])
         result["callsServer"] = worker["calls_server"]
         workers.append(result)
-        warn_two_copies(p, app, worker["name"], result["scale"])
-    warn_two_copies(p, app, "server", server["scale"])
     server.update(ports=ports_of(pod, "server"), callsServer=pod["calls_server"])
     if data.get("cpu_request") is not None and not CPU.match(str(data["cpu_request"])):
         p.error("cpu_request", f"`{data['cpu_request']}`: write it like 100m (a tenth of a processor) or 1")
@@ -734,7 +765,8 @@ def build_values(pod, env, folder):
         "app": app, "environment": env, "group": pod["group"], "commit": release.get("commit"),
         "host": pod["host"] if env == "production" else STAGING_HOST.format(app=app),
         "practice": practice, "image": image, "cpuRequest": str(data.get("cpu_request") or ""),
-        "strictSpread": yes_no(p, "strict_spread", data, "strict_spread", False), "server": server, "migrate": {"command": [] if back else pod["migrate"]}, "workers": workers, "jobs": jobs,
+        "strictSpread": yes_no(p, "strict_spread", data, "strict_spread", False),
+        "server": server, "migrate": {"command": [] if back else pod["migrate"]}, "workers": workers, "jobs": jobs,
         "settings": dict(sorted(settings.items())), "buckets": [{"name": b["name"], "env": b["env"]} for b in pod["buckets"] if b["env"]],
         "secrets": {"path": store, "version": str(data.get("secrets_version", 1)),
                     "shared": [n for n in pod["stored"] if n not in absent], "migrate": sorted(set(pod["migrate_secrets"]) - absent)},

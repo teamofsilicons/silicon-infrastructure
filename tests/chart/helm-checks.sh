@@ -14,7 +14,7 @@ refused() { # what is wrong, a text the message must contain, options
   else echo "ok   refused: $what"; fi
 }
 for file in tests/chart/cases/*.yaml; do one "$(basename "$file" .yaml)" "$file"; done
-printf 'platform: { registry: registry.example.com, bucketPrefix: example, loadBalancerCidrs: ["10.0.0.0/20"] }\n' > /tmp/platform.yaml
+printf 'platform: { region: ap-south-1, registry: registry.example.com, bucketPrefix: example, loadBalancerCidrs: ["10.0.0.0/20"] }\n' > /tmp/platform.yaml
 one sample apps/sample/production/values.yaml -f /tmp/platform.yaml
 one sample-changed apps/sample/production/values.yaml -f /tmp/platform.yaml --set settings.SAMPLE_GREETING=changed
 one sample-back apps/sample/production/values.yaml -f /tmp/platform.yaml --set-json 'migrate.command=[]'
@@ -22,6 +22,7 @@ printf 'platform: { loadBalancerCidrs: [] }\n' > /tmp/no-networks.yaml
 printf 'practice: true\nplatform: { bucketPrefix: x, dataCidrs: ["10.0.64.0/20"] }\nbuckets: [{ name: a, env: A }]\n' > /tmp/no-s3.yaml
 refused "a typing mistake" "sevrer" --set sevrer=1
 refused "an image without an image store" "platform.registry is missing" --set platform.registry=
+refused "no region" "platform.region is missing" --set platform.region=
 refused "no networks for the load balancer" "platform.loadBalancerCidrs is missing" -f /tmp/no-networks.yaml
 refused "a practice copy without the networks of the databases" "platform.dataCidrs is missing" --set practice=true
 refused "a practice copy without the addresses of S3" "platform.s3Cidrs is missing" -f /tmp/no-s3.yaml

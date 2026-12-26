@@ -51,6 +51,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "region": {"type": "string", "pattern": "^([a-z]{2}(-[a-z]+)+-[0-9])?$"},
         "registry": {"type": "string"},
         "bucketPrefix": {"type": "string"},
         "bucketNames": {"type": "object", "additionalProperties": {"type": "string"}},
@@ -90,6 +91,7 @@
         "scale": {"$ref": "#/definitions/scale"},
         "secrets": {"$ref": "#/definitions/secretMap"},
         "ports": {"$ref": "#/definitions/ports"},
+        "update": {"enum": ["start_first", "stop_first"]},
         "callsServer": {"type": "boolean"}
       }
     },
@@ -120,6 +122,8 @@
           "image": {"$ref": "#/definitions/image"},
           "ports": {"$ref": "#/definitions/ports"},
           "callsServer": {"type": "boolean"},
+          "update": {"enum": ["start_first", "stop_first"]},
+          "stopSeconds": {"type": "integer", "minimum": 5, "maximum": 18000},
           "settings": {"type": "object", "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$"}, "additionalProperties": {"type": "string"}}
         }
       }
@@ -173,7 +177,7 @@
     "stop": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {"waitSeconds": {"type": "integer", "minimum": 1, "maximum": 300}, "seconds": {"type": "integer", "minimum": 5, "maximum": 3600}}
+      "properties": {"waitSeconds": {"type": "integer", "minimum": 1, "maximum": 300}, "seconds": {"type": "integer", "minimum": 5, "maximum": 18000}}
     },
     "maxRequestSeconds": {"type": "integer", "minimum": 1, "maximum": 3600},
     "progressDeadlineSeconds": {"type": "integer", "minimum": 10},

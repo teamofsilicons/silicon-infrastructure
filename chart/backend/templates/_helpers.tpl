@@ -62,7 +62,10 @@ silicon/installer: helm
 {{/* All settings that are not secret, and those the infrastructure fills in. */}}
 {{- define "backend.settingsData" -}}
 {{- include "backend.needed" (list "loadBalancerCidrs" .Values.platform.loadBalancerCidrs "Argo CD must pass the networks of the load balancer") -}}
+{{- include "backend.needed" (list "region" .Values.platform.region "Argo CD must pass the AWS region") -}}
 TRUSTED_PROXY_NETWORKS: {{ join "," .Values.platform.loadBalancerCidrs | quote }}
+AWS_REGION: {{ .Values.platform.region | quote }}
+AWS_EC2_METADATA_DISABLED: "true"   # rights come only from EKS Pod Identity, never from the server. Otherwise an AWS library may wait for it
 {{- if or .Values.peers.tcp .Values.peers.udp }}
 PEERS_HOST: {{ .Values.app }}-peers.{{ .Release.Namespace }}.svc.cluster.local
 {{- end }}
@@ -142,7 +145,7 @@ topologySpreadConstraints:
 The inside of a pod, the same for the server, workers, migrate and jobs. Called with a dict:
   root, component, command, image, size, settings (only for this program), secrets (name read: stored name), secretsFrom (the Kubernetes Secret, if not the shared one),
   http (answers on port 8080), ports (tcp, udp), callsServer, certificate, wait (seconds before SIGTERM), stop (seconds after it), restart,
-  scale (only programs that run all the time)
+  scale and update (only programs that run all the time)
 */}}
 {{- define "backend.pod" -}}
 {{- $ := .root -}}
@@ -313,9 +316,13 @@ spec:
 revisionHistoryLimit: 3
 minReadySeconds: 5
 progressDeadlineSeconds: {{ $.Values.progressDeadlineSeconds }}
+{{- if eq .update "stop_first" }}
+strategy: { type: Recreate }       # two copies never run at the same time. Nothing answers until the new one is ready
+{{- else }}
 strategy:                          # also with a single copy: the new one works before the old one goes
   type: RollingUpdate
   rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+{{- end }}
 selector:
   matchLabels: {{- include "backend.selector" (list $ .component) | nindent 4 }}
 template: {{- include "backend.pod" . | nindent 2 }}

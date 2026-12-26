@@ -5,9 +5,9 @@ group: app
 host: backend.calls.example.com
 commit: "4444444444444444444444444444444444444444"
 image: { repository: silicon/calls, digest: "sha256:4444444444444444444444444444444444444444444444444444444444444444" }
-platform: { registry: registry.example.com, loadBalancerCidrs: ["10.0.0.0/20"] }
-server: { command: ["/server", "serve"] }
+platform: { region: ap-south-1, registry: registry.example.com, loadBalancerCidrs: ["10.0.0.0/20"] }
+server: { command: ["/server", "serve"], update: stop_first, scale: { min: 1, max: 1, cpu_percent: 70 } }
 workers:
-  - { name: livekit, command: ["/livekit-server"], health: false, reachable: false, internet: true, secrets: {}, callsServer: true,
+  - { name: livekit, command: ["/livekit-server"], health: false, reachable: false, internet: true, secrets: {}, callsServer: true, stopSeconds: 18000,
       ports: { tcp: [7881], udp: [3478, 7882, 7883] }, image: { repository: silicon/calls-livekit, digest: "sha256:5555555555555555555555555555555555555555555555555555555555555555" },
       size: { cpu: "1", memory: 512Mi, memory_limit: 2Gi, tmp: 64Mi }, scale: { min: 1, max: 2, cpu_percent: 70 } }

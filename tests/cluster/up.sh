@@ -8,7 +8,7 @@ t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 start=$(date +%s); say() { echo "[$(($(date +%s) - start)) s] $*"; }
 
 # A certificate authority of its own. It signs the load balancer's and the database's certificates.
-apps="accounts apps briefcase browser calc commit connect contacts dm extend hook interfaces organizations payments present remind ring sample spacestation starter stream ting waveform write"
+apps="practice friend accounts apps briefcase browser calc commit connect contacts dm extend hook interfaces organizations payments present remind ring sample spacestation starter stream ting waveform write"
 names="DNS:postgres.trial.svc.cluster.local,DNS:postgres.trial,DNS:*.teamofsilicons.com"
 for app in $apps; do names="$names,DNS:*.$app.teamofsilicons.com"; done
 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout "$t/ca.key" -out "$t/ca.pem" -subj "/CN=Trial cluster" 2>/dev/null

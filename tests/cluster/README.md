@@ -11,13 +11,14 @@ docker exec -i silicon-infra-chart-server kubectl get pods -A                # l
 tests/cluster/down.sh                                                        # take everything away
 ```
 
-On Saket's Mac or GitHub: `tests/remote.sh -- 'tests/cluster/up.sh'`. The cluster keeps running between commands. `CLUSTER=name` in front of all commands makes a second one.
+`CLUSTER=name` in front of all commands makes a second one. The tests with the sample app: `tests/cluster/test.py`. GitHub runs them after every change
+of the chart (`.github/workflows/cluster.yml`).
 
 | On AWS | Here |
 |---|---|
 | Servers in two buildings | Three containers with k3s. `server` stands for the load balancer's and the databases' networks, `a` and `b` run the backends |
-| Load balancer | Traefik, for `alb` and `alb-internal`, with a certificate that only this cluster trusts |
-| Private DNS | `*.teamofsilicons.com` is the load balancer, inside the cluster only. Nothing here reaches our real backends by name |
+| Load balancers | Traefik, one for `alb` and one for `alb-internal`, with a certificate that only this cluster trusts |
+| Private DNS | `*.teamofsilicons.com` is the inner load balancer, inside the cluster only. Nothing here reaches our real backends by name |
 | RDS | Postgres 18 with TLS. `add.sh` makes the database, its users and their addresses |
 | Parameter Store | The real secrets operator with a made-up store |
 | S3, ElastiCache | s3mock (`http://s3.trial.svc.cluster.local:9090`) and Valkey, unless `PARTS=""` |

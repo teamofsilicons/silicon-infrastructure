@@ -139,10 +139,19 @@ stop_seconds: 30
         self.bad("min (7) is more than max (6)", pod=POD.replace("min: 1", "min: 7"))
         self.bad("whole number", pod=POD.replace("min: 1", "min: two"))
         self.bad("must be at least 1", pod=POD.replace("min: 1", "min: 0"))
-        self.assertNotIn("should be 2", self.good())
-        self.assertIn("server: scale.min: others depend on it all the time, so it should be 2", self.good(pod=POD.replace("name: hook", "name: ting")))
-        self.assertNotIn("should be 2", self.good(pod=POD.replace("name: hook", "name: ting").replace("min: 1", "min: 2")))
-        self.assertIn("special: scale.min", self.good(WORKER + " }\n", POD.replace("name: hook", "name: remind")))
+
+    def test_stop_first(self):
+        pod = POD.replace("max: 6", "max: 1")
+        self.good("update: start_first\nstop_seconds: 600\n")
+        self.good("update: stop_first\n", pod)
+        self.good("update: stop_first\n", POD.replace("scale: {", "# scale: {"))
+        self.bad("must be start_first or stop_first", "update: never\n")
+        self.bad("so max must be 1, not 6", "update: stop_first\n")
+        self.bad("can be 30 at most, not 31", "update: stop_first\nstop_seconds: 31\n", pod)
+        self.bad("worker special: scale: with `update: stop_first`", WORKER + ", update: stop_first, scale: { max: 2 } }\n")
+        self.bad("can be 30 at most, not 600", "stop_seconds: 600\n" + WORKER + ", update: stop_first }\n")
+        self.good("stop_seconds: 600\n" + WORKER + ", update: stop_first, stop_seconds: 20 }\n")
+        self.bad("would end every running call", WORKER + ", update: stop_first, calls_server: true }\n", POD.replace("  other: []\n", "  other: []\n  udp: [7882]\n"))
 
     def test_workers_and_jobs(self):
         self.good(WORKER + ", dockerfile: a/Dockerfile, reachable: true, health: true, secrets: [], internet: false }\n")
@@ -188,10 +197,23 @@ stop_seconds: 30
         self.bad("neither in env nor in secrets", "practice_stand_ins: [NOTHING]\n")
 
     def test_limits(self):
-        self.good("stop_seconds: 660\nmax_request_seconds: 660\nmax_request_mb: 1024\n")
+        self.good("stop_seconds: 660\nmax_request_seconds: 660\nmax_request_mb: 512\n")
         self.bad("5 to 660", "stop_seconds: 661\n")
         self.bad("1 to 900", "max_request_seconds: 901\n")
-        self.bad("1 to 1024", "max_request_mb: 1025\n")
+        self.bad("1 to 512", "max_request_mb: 513\n")
+        self.bad("5 to 660", WORKER + ", stop_seconds: 661 }\n")
+
+    def test_the_three_exceptions(self):
+        def named(name):
+            return POD.replace("name: hook", f"name: {name}").replace("  other: []\n", "  other: []\n  udp: [7882]\n")
+        self.good("max_request_mb: 1024\n", named("extend"))
+        self.bad("1 to 1024", "max_request_mb: 1025\n", named("extend"))
+        self.good("max_request_mb: 5120\n", named("briefcase"))
+        self.bad("1 to 5120", "max_request_mb: 5121\n", named("briefcase"))
+        self.good(WORKER + ", calls_server: true, stop_seconds: 18000 }\n", named("ring"))
+        self.bad("5 to 18000", WORKER + ", calls_server: true, stop_seconds: 18001 }\n", named("ring"))
+        self.bad("5 to 660", WORKER + ", stop_seconds: 18000 }\n", named("ring"))
+        self.bad("5 to 660", WORKER + ", calls_server: true, stop_seconds: 18000 }\n", named("hook"))
 
     def test_long_requests(self):
         self.assertIn("cut off at every update", self.good("max_request_seconds: 120\n"))
@@ -218,6 +240,21 @@ class Render(Base):
         self.assertEqual(real["settings"], {"SILICON_ACCOUNTS_BACKEND_URL": "https://backend.accounts.example.com"})
         (self.root / "apps/hook/production/values.yaml").unlink()
         self.refused("`TING_KEY` needs a harmless value for the practice copy", pod=pod, settings=SETTINGS + "practice: true\n")
+
+    def test_update_and_stop_seconds(self):
+        pod = POD.replace("scale: {", "# scale: {") + "update: stop_first\n" + WORKER + ", stop_seconds: 600 }\n"
+        values = self.values(pod=pod)
+        self.assertEqual((values["server"]["update"], values["server"]["scale"]["max"], values["stop"]["seconds"]), ("stop_first", 1, 30))
+        self.assertEqual((values["workers"][0]["update"], values["workers"][0]["stopSeconds"]), ("start_first", 600))
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("so max must be 1, not 3", pod=pod, settings=SETTINGS + "scale: { max: 3 }\n")
+
+    def test_the_region_is_filled_in(self):
+        pod = POD.replace("secrets: [", "  AWS_REGION: Region of the bucket\nsecrets: [")
+        self.assertNotIn("AWS_REGION", self.values(pod=pod)["settings"])
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        for name in ("AWS_REGION", "AWS_EC2_METADATA_DISABLED"):
+            self.refused(f"`{name}` is filled in by the infrastructure", pod=pod, settings=SETTINGS + f"  {name}: x\n")
 
     def test_ports_go_to_one_program(self):
         pod = POD.replace("  other: []\n", "  other: []\n  udp: ['7882-7884']\n  tcp: [7881]\n")

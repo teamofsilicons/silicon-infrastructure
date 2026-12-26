@@ -1,0 +1,37 @@
+# Starts a small Kubernetes cluster on GitHub and proves with the sample app what the chart promises (tests/cluster/README.md).
+# No secrets and no way to AWS.
+name: Cluster test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["chart/**", "tests/cluster/**", "sample-app/**", "scripts/pod_values.py", ".github/workflows/cluster.yml"]
+
+permissions: {}
+
+concurrency:
+  group: cluster-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sample:
+    name: ${{ matrix.tests }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [first network practice more, first update broken, first two drain killed]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the cluster and test
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          tests/cluster/ci.sh "${tests[@]}"

@@ -55,6 +55,7 @@ def get(*command):
 
 def add(*options, app="sample", version=1, limit=240, check=True, pod="sample-app/deploy/pod.yaml", settings=None):
     settings = settings or OUT / "settings.yaml"
+    options = ("--set", "platform.loadBalancers={public}", *options)     # like production: only practice copies are on the inner one
     return sh("tests/cluster/add.sh", "--settings", settings, "--worker", f"renderer={C}-sample:1", *options, app, f"{C}-sample:{version}", pod, limit=limit, check=check)
 
 
@@ -96,17 +97,18 @@ class Load:
     def __init__(self, seconds, rate=100, path=""):
         address = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", f"{C}-server").stdout.strip()
         script = LOAD.replace("RATE", str(rate)).replace("SECONDS", str(seconds)).replace("PATH", json.dumps(path)).replace("HOST", HOST)
-        self.end = time.time() + seconds
+        self.end, self.log = time.time() + seconds, open(OUT / "load.txt", "w+")
         self.program = subprocess.Popen(["docker", "run", "--rm", "-i", "--name", f"{C}-load", "--network", f"{C}-net", "--add-host", f"{HOST}:{address}",
-                                         "grafana/k6:latest", "run", "--quiet", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                                         "grafana/k6:latest", "run", "--quiet", "-"], stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT, text=True)
         self.program.stdin.write(script)
         self.program.stdin.close()
         time.sleep(4)
 
     def finish(self):
         self.in_time = time.time() < self.end     # was the change over before the requests ended?
-        said = self.program.stdout.read()
-        self.program.wait(60)
+        self.program.wait(max(0, self.end - time.time()) + 60)
+        self.log.seek(0)
+        said = self.log.read()
         match = re.search(r"SUMMARY (\{.*\})", said)
         if not match:
             raise RuntimeError("the load gave no result: " + said[-1500:])
@@ -119,6 +121,23 @@ class Load:
 def proved(what, good, **numbers):
     results.append({"test": what, "good": bool(good), **numbers})
     print(("ok   " if good else "FAILED ") + what + " " + json.dumps(numbers, ensure_ascii=False), flush=True)
+    if not good:
+        state = look_around()
+        print(state, flush=True)
+        if os.environ.get("GITHUB_ACTIONS"):      # a short note, readable without the whole log
+            note = f"{what} {json.dumps(numbers, ensure_ascii=False)[:700]}\n{state[-700:]}"
+            print("::error::" + note.replace("%", "%25").replace("\n", "%0A"), flush=True)
+
+
+def look_around():
+    """What the cluster says about what isn't running."""
+    try:
+        bad = [line for line in kube("get", "pods", "-A", "--no-headers", check=False).splitlines() if not re.search(r"(\d+)/\1 +Running|Completed", line)]
+        logs = [kube("-n", line.split()[0], "logs", line.split()[1], "--tail=3", check=False).strip() for line in bad[:3]]
+        events = kube("get", "events", "-A", "--field-selector=type=Warning", "--sort-by=.lastTimestamp", "--no-headers", check=False).splitlines()[-4:]
+        return "\n".join(re.sub(r" {2,}", " ", line)[:230] for line in bad[:4] + logs + events)
+    except (RuntimeError, subprocess.TimeoutExpired) as problem:
+        return str(problem)[:300]
 
 
 def moment(text):
@@ -151,9 +170,7 @@ def first():
            migrate_done=job["status"]["completionTime"], first_copy=str(created), copies=len(server), installed_in_seconds=seconds)
     secret = [s["metadata"]["name"] for s in get("-n", "sample", "secret")["items"] if s["metadata"]["name"].startswith("sample")]
     proved("the operator made both secrets from the store", len(secret) == 2, names=sorted(secret))
-    me = json.loads(kube("get", "--raw", f"/api/v1/namespaces/sample/pods/{server[0]['metadata']['name']}/proxy/whoami", check=False) or "{}")
-    if not me:   # the network rules close this way as well, so ask through the load balancer
-        me = json.loads(ask("/whoami"))
+    me = json.loads(ask("/whoami"))
     proved("user and group 65532, no rights, seccomp on", (me["user"].split()[0], me["group"].split()[0], me["rights"], me["no_new_rights"], me["seccomp"]) == ("65532", "65532", "0" * 16, "1", "2"),
            user=me["user"], group=me["group"], rights=me["rights"])
     proved("the disk is read-only, only /tmp can be written, no Kubernetes token", "Read-only" in me["write_/file"] and me["write_/tmp/file"] == "written" and not me["service_account_token"],
@@ -334,29 +351,44 @@ def more():
 
 
 def practice():
-    """Two practice copies next to the real sample app."""
+    """Two practice copies next to the real sample app: they reach each other and their own data, and nothing real."""
     text = (ROOT / "sample-app/deploy/pod.yaml").read_text()
-    (OUT / "practice.yaml").write_text("env:\n  SAMPLE_GREETING: a practice copy\n")
-    (OUT / "practice-pod.yaml").write_text(text.replace("name: sample\n", "name: practice\n").replace("backend.sample.", "backend.practice."))
+    without_files = re.sub(r"  files:\n(    .*\n)+", "  files: []\n", text)
+    for app, pod in (("practice", text), ("friend", without_files)):
+        (OUT / f"{app}.yaml").write_text("env:\n  SAMPLE_GREETING: a practice copy\n")
+        (OUT / f"{app}-pod.yaml").write_text(pod.replace("name: sample\n", f"name: {app}\n").replace("backend.sample.", f"backend.{app}."))
+    for node in ("a", "b"):    # stands for the program on every server that gives a pod its AWS rights
+        sh("docker", "rm", "-f", f"{C}-rights-{node}", check=False)
+        sh("docker", "run", "-d", "--name", f"{C}-rights-{node}", "--network", f"container:{C}-{node}", "--cap-add", "NET_ADMIN", f"{C}-tools", "sh", "-c",
+           "ip addr add 169.254.170.23/32 dev lo; exec python -m http.server 80 --bind 169.254.170.23 -d /tmp")
     start = time.time()
     add("--practice", app="practice", pod=OUT / "practice-pod.yaml", settings=OUT / "practice.yaml")
+    add("--practice", app="friend", pod=OUT / "friend-pod.yaml", settings=OUT / "friend.yaml")
     pod = pods(app="practice")[0]
     everything = [o["kind"] + " " + o["metadata"]["name"] for kind in ("deployment", "cronjob", "job", "ingress") for o in get("-n", "practice", kind)["items"]]
     proved("a practice copy: migrate runs, no workers, no timed jobs, only the inner load balancer", sorted(everything) == ["Deployment practice", "Ingress practice-internal", "Job practice-migrate"]
            and get("-n", "practice", "job", "practice-migrate")["status"].get("succeeded") == 1, found=everything, seconds=round(time.time() - start))
     keys = [d["remoteRef"]["key"] for o in get("-n", "practice", "externalsecret")["items"] for d in o["spec"]["data"]]
     proved("a practice copy reads only practice secrets, with AWS rights of its own", all(k.startswith("/silicon/practice/practice/") for k in keys) and pod["spec"]["serviceAccountName"] == "practice-practice", keys=keys)
-    name = pod["metadata"]["name"]
+    name, friend = pod["metadata"]["name"], pods(app="friend")[0]["metadata"]["name"]
     real_pod = pods()[0]["status"]["podIP"]
+    time.sleep(3)
     good, numbers = ways([
         ("practice -> database", "practice", name, "postgres.trial:5432", True),
-        ("practice -> load balancer", "practice", name, "load-balancer.trial:443", True),
+        ("practice -> its bucket's address", "practice", name, "s3.trial:9090", True),
+        ("practice with files -> its AWS rights", "practice", name, "169.254.170.23:80", True),
+        ("practice without files -> AWS rights", "friend", friend, "169.254.170.23:80", False),
+        ("practice without files -> S3", "friend", friend, "s3.trial:9090", False),
+        ("practice -> other practice copy, through the inner load balancer", "practice", name, "https://backend.friend.teamofsilicons.com/whoami", True),
+        ("practice -> other practice copy, directly", "practice", name, "friend.friend:8080", False),
+        ("practice -> real app, through the inner load balancer", "practice", name, "https://backend.sample.teamofsilicons.com/whoami", False),
         ("practice -> real app, by name", "practice", name, "sample.sample:8080", False),
         ("practice -> real app, by address", "practice", name, f"{real_pod}:8080", False),
         ("practice -> real app's worker", "practice", name, "sample-renderer.sample:8080", False),
         ("practice -> internet", "practice", name, "1.1.1.1:443", False),
         ("practice -> internet on port 80", "practice", name, "1.1.1.1:80", False),
         ("practice -> Kubernetes", "practice", name, "10.43.0.1:443", False),
+        ("practice -> the server's own AWS rights", "practice", name, "169.254.169.254:80", False),
         ("real app -> internet (the test itself works)", "sample", pods()[0]["metadata"]["name"], "1.1.1.1:443", True),
         ("real app -> practice copy", "sample", pods()[0]["metadata"]["name"], "practice.practice:8080", False),
     ])
@@ -376,7 +408,7 @@ def main():
         try:
             groups[group]()
         except (RuntimeError, subprocess.TimeoutExpired, KeyError, IndexError) as problem:
-            proved(f"{group}: stopped", False, why=str(problem)[-1800:])
+            proved(f"{group}: stopped", False, why=str(problem)[-600:])
         if len(results) == count:
             proved(f"{group}: gave no result", False)
         print(f"     ({group}: {time.time() - start:.0f} s)", flush=True)

@@ -20,9 +20,10 @@ server:
     memory_limit: 128Mi
     tmp: 16Mi
   scale:
-    min: 2
+    min: 1
     max: 5
     cpu_percent: 70
+  update: start_first
   secrets:
     DATABASE_URL: DATABASE_URL
   ports:
@@ -50,6 +51,8 @@ workers:
     min: 1
     max: 2
     cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
   settings: {}
   secrets:
     DATABASE_URL: DATABASE_URL
@@ -73,6 +76,8 @@ workers:
     min: 1
     max: 2
     cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
   settings: {}
   secrets: {}
   image:

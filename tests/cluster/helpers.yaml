@@ -4,7 +4,7 @@ kind: ConfigMap
 metadata: { name: coredns-custom, namespace: kube-system }
 data:   # like our private DNS: backend.<app>.teamofsilicons.com is the load balancer inside our network
   names.override: |
-    rewrite stop name regex (.*)\.teamofsilicons\.com load-balancer.trial.svc.cluster.local answer auto
+    rewrite stop name regex (.*)\.teamofsilicons\.com load-balancer-internal.trial.svc.cluster.local answer auto
 ---
 apiVersion: v1
 kind: Service
@@ -33,7 +33,8 @@ spec:
         - { name: tls, secret: { secretName: trial, defaultMode: 0440 } }
         - { name: data, emptyDir: {} }
 ---
-# The load balancer: Traefik, for both classes. It talks to the pods directly, like the real one, and asks only copies that are ready.
+# Two load balancers, as on AWS: Traefik for `alb` (from outside the cluster) and one for `alb-internal` (from inside, by name).
+# They talk to the pods directly, like the real ones, and ask only copies that are ready.
 apiVersion: networking.k8s.io/v1
 kind: IngressClass
 metadata: { name: alb }
@@ -89,10 +90,46 @@ spec:
             - --entrypoints.https.http.tls=true
             - --entrypoints.https.transport.respondingTimeouts.readTimeout=0
             - --providers.kubernetesingress=true
+            - --providers.kubernetesingress.ingressclass=alb
             - --providers.file.filename=/config/tls.yaml
             - --ping=true
             - --log.level=WARN
           ports: [{ containerPort: 443, hostPort: 443 }, { containerPort: 80, hostPort: 80 }]
+          readinessProbe: { httpGet: { path: /ping, port: 8080 }, periodSeconds: 2 }
+          volumeMounts: [{ name: tls, mountPath: /tls }, { name: config, mountPath: /config }]
+      volumes:
+        - { name: tls, secret: { secretName: trial } }
+        - { name: config, configMap: { name: load-balancer } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: load-balancer-internal, namespace: trial }
+spec: { selector: { app: load-balancer-internal }, ports: [{ name: https, port: 443 }, { name: http, port: 80 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: load-balancer-internal, namespace: trial }
+spec:
+  selector: { matchLabels: { app: load-balancer-internal } }
+  template:
+    metadata: { labels: { app: load-balancer-internal } }
+    spec:
+      nodeName: server
+      serviceAccountName: load-balancer
+      containers:
+        - name: traefik
+          image: traefik:v3
+          args:
+            - --entrypoints.http.address=:80
+            - --entrypoints.https.address=:443
+            - --entrypoints.https.http.tls=true
+            - --entrypoints.https.transport.respondingTimeouts.readTimeout=0
+            - --providers.kubernetesingress=true
+            - --providers.kubernetesingress.ingressclass=alb-internal
+            - --providers.file.filename=/config/tls.yaml
+            - --ping=true
+            - --log.level=WARN
+          ports: [{ containerPort: 443 }, { containerPort: 80 }]
           readinessProbe: { httpGet: { path: /ping, port: 8080 }, periodSeconds: 2 }
           volumeMounts: [{ name: tls, mountPath: /tls }, { name: config, mountPath: /config }]
       volumes:

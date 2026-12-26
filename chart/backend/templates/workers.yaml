@@ -1,6 +1,6 @@
 {{- /* A practice copy has no workers and no timed jobs: they would send things. */}}
 {{- range $worker := ternary list .Values.workers .Values.practice }}
-{{- $name := printf "%s-%s" $.Values.app $worker.name }}
+{{- $name := printf "%s-%s" $.Values.app $worker.name }}{{ $update := $worker.update | default "start_first" }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -12,7 +12,8 @@ metadata:
 spec: {{- include "backend.deploymentSpec" (dict "root" $ "component" $worker.name "command" $worker.command "image" ($worker.image | default $.Values.image)
     "size" $worker.size "settings" $worker.settings "secrets" $worker.secrets "http" $worker.health
     "ports" $worker.ports "callsServer" $worker.callsServer
-    "wait" (ternary $.Values.stop.waitSeconds 0 $worker.reachable) "stop" $.Values.stop.seconds "scale" $worker.scale) | nindent 2 }}
+    "wait" (ternary $.Values.stop.waitSeconds 0 (and $worker.reachable (ne $update "stop_first"))) "stop" ($worker.stopSeconds | default $.Values.stop.seconds)
+    "scale" $worker.scale "update" $update) | nindent 2 }}
 ---
 {{ include "backend.scaling" (dict "root" $ "component" $worker.name "name" $name "scale" $worker.scale "size" $worker.size) }}
 {{- if $worker.reachable }}

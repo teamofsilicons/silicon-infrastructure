@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 folder, failed, passed = Path(sys.argv[1]), [], 0
+STOP_FIRST = {"calls", "ring"}   # programs that must never run twice
 
 
 def rule(case, text, good):
@@ -27,7 +28,7 @@ def pods(objects):
 
 def secrets_of(template):
     return {(e["name"], e["valueFrom"]["secretKeyRef"]["name"], e["valueFrom"]["secretKeyRef"]["key"])
-            for e in template["spec"]["containers"][0].get("env", []) if "secretKeyRef" in e["valueFrom"]}
+            for e in template["spec"]["containers"][0].get("env", []) if "secretKeyRef" in e.get("valueFrom", {})}
 
 
 def wave(item):
@@ -52,14 +53,17 @@ for case, objects in cases.items():
         rule(case, f"{name}: seccomp", spec["securityContext"]["seccompProfile"] == {"type": "RuntimeDefault"})
         rule(case, f"{name}: read-only and no rights", box["securityContext"] == {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}})
         rule(case, f"{name}: no token", spec["automountServiceAccountToken"] is False and spec["enableServiceLinks"] is False)
-        rule(case, f"{name}: /tmp has a limit", spec["volumes"][0]["emptyDir"]["sizeLimit"] and box["volumeMounts"] == [{"name": "tmp", "mountPath": "/tmp"}])
+        rule(case, f"{name}: /tmp has a limit", spec["volumes"][0]["emptyDir"]["sizeLimit"] and {"name": "tmp", "mountPath": "/tmp"} in box["volumeMounts"])
         rule(case, f"{name}: by digest", "@sha256:" in box["image"])
         wait = box.get("lifecycle", {}).get("preStop", {}).get("sleep", {}).get("seconds", 0)
-        rule(case, f"{name}: enough time to stop", spec["terminationGracePeriodSeconds"] >= wait + 30)
+        rule(case, f"{name}: enough time to stop", spec["terminationGracePeriodSeconds"] >= wait + 10)
         rule(case, f"{name}: has Amazon's certificates", {"name": "rds", "mountPath": "/certificates", "readOnly": True} in box["volumeMounts"])
         if item["kind"] == "Deployment":
             rule(case, f"{name}: no replicas", "replicas" not in item["spec"])
-            rule(case, f"{name}: update", item["spec"]["strategy"]["rollingUpdate"] == {"maxUnavailable": 0, "maxSurge": 1} and item["spec"]["progressDeadlineSeconds"] == 300)
+            alone = item["metadata"]["name"] in STOP_FIRST
+            rule(case, f"{name}: update", item["spec"]["strategy"] == ({"type": "Recreate"} if alone else {"type": "RollingUpdate", "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1}})
+                 and item["spec"]["progressDeadlineSeconds"] == 300)
+            rule(case, f"{name}: never two at once", not alone or by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["maxReplicas"] == 1)
             rule(case, f"{name}: may be moved away", by[("PodDisruptionBudget", item["metadata"]["name"])]["spec"]["maxUnavailable"] == 1)
             rule(case, f"{name}: scales", by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["minReplicas"] >= 1)
             two = by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["minReplicas"] >= 2
@@ -87,7 +91,9 @@ for case, objects in cases.items():
     notes = ingress[min(ingress)][1]
     rule(case, "ingress", notes["alb.ingress.kubernetes.io/healthcheck-path"] == "/readyz" and notes["alb.ingress.kubernetes.io/target-type"] == "ip")
     rule(case, "the certificate file is complete", by[("ConfigMap", f"{app}-rds-certificates")]["data"]["rds.pem"].count("BEGIN CERTIFICATE") > 100)
-    rule(case, "server waits 10 seconds before it stops", server["lifecycle"]["preStop"]["sleep"]["seconds"] == 10)
+    rule(case, "server waits 10 seconds before it stops", app in STOP_FIRST or server["lifecycle"]["preStop"]["sleep"]["seconds"] == 10)
+    data = next(o for o in objects if o["kind"] == "ConfigMap" and "-settings-" in o["metadata"]["name"])["data"]
+    rule(case, "the region, and no rights from the server", (data["AWS_REGION"], data["AWS_EC2_METADATA_DISABLED"]) == ("ap-south-1", "true"))
     migrate = by.get(("Job", f"{app}-migrate"))
     if migrate:
         rule(case, "migrate stops after 900 seconds", migrate["spec"]["activeDeadlineSeconds"] <= 900)
@@ -125,7 +131,7 @@ rule("everything", "one parameter per secret", keys == {f"/silicon/production/ev
 rule("everything", "scales at 60% of a whole processor", every[("HorizontalPodAutoscaler", "every-thing")]["spec"]["metrics"][0]["resource"]["target"]["averageValue"] == "600m")
 settings = next(o for (k, n), o in every.items() if k == "ConfigMap" and "-settings-" in n)["data"]
 rule("everything", "settings arrive unchanged", settings == {"TEXT": 'with "quotes", a : colon and $(NOT_REPLACED)', "NUMBER": "007", "YES": "yes",
-     "TRUSTED_PROXY_NETWORKS": "10.0.0.0/20,10.0.16.0/20", "PEERS_HOST": "every-thing-peers.everything.svc.cluster.local",
+     "AWS_REGION": "ap-south-1", "AWS_EC2_METADATA_DISABLED": "true", "TRUSTED_PROXY_NETWORKS": "10.0.0.0/20,10.0.16.0/20", "PEERS_HOST": "every-thing-peers.everything.svc.cluster.local",
      "UPLOADS_BUCKET": "example-production-every-thing-uploads", "PHOTOS_BUCKET": "a-bucket-from-before"})
 rule("everything", "630 seconds to stop", templates["Deployment every-thing"]["spec"]["terminationGracePeriodSeconds"] == 645)
 rule("smallest", "no leftovers", {o["kind"] for o in cases["smallest"]} == {"ServiceAccount", "ConfigMap", "NetworkPolicy", "Service", "Deployment", "HorizontalPodAutoscaler", "PodDisruptionBudget", "Ingress"})
@@ -159,6 +165,8 @@ rule("practice", "asked only through the load balancer", [t["ipBlock"]["cidr"] f
 livekit = next(t["spec"] for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls-livekit")
 rule("calls", "own servers", livekit["nodeSelector"] == {"silicon/group": "calls"} and "NotIn" in str(livekit["affinity"]) and "spot" in str(livekit["affinity"]))
 rule("calls", "ports on the server", {(x["hostPort"], x["protocol"]) for x in livekit["containers"][0]["ports"]} == {(7881, "TCP"), (3478, "UDP"), (7882, "UDP"), (7883, "UDP")})
+rule("calls", "five hours to finish, and the server stops first", livekit["terminationGracePeriodSeconds"] == 18005
+     and next(t["spec"] for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls")["terminationGracePeriodSeconds"] == 35)
 rule("calls", "only this program", all("hostPort" not in str(t) and "nodeSelector" not in str(t) for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls"))
 
 print("\n".join(failed) if failed else f"ok   {passed} rules in {len(cases)} cases")

@@ -19,7 +19,8 @@ metadata:
 spec: {{- include "backend.deploymentSpec" (dict "root" $ "component" "server" "command" .Values.server.command "image" .Values.image
     "size" .Values.server.size "secrets" .Values.server.secrets "http" true "ports" .Values.server.ports
     "callsServer" .Values.server.callsServer "certificate" .Values.certificate
-    "wait" .Values.stop.waitSeconds "stop" .Values.stop.seconds "scale" .Values.server.scale) | nindent 2 }}
+    "wait" (ternary 0 .Values.stop.waitSeconds (eq .Values.server.update "stop_first")) "stop" .Values.stop.seconds
+    "scale" .Values.server.scale "update" .Values.server.update) | nindent 2 }}
 ---
 {{ include "backend.scaling" (dict "root" $ "component" "server" "name" .Values.app "scale" .Values.server.scale "size" .Values.server.size) }}
 {{- if or .Values.peers.tcp .Values.peers.udp }}

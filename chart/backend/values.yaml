@@ -3,6 +3,7 @@
 # Only `platform` comes from somewhere else: Argo CD passes it in, because it holds names that don't belong in this repository.
 
 platform:
+  region: ""               # AWS region. Every program gets it as AWS_REGION
   registry: ""             # address of the image store (ECR), for example 000000000000.dkr.ecr.example.amazonaws.com
   bucketPrefix: ""         # first part of every S3 bucket's name
   bucketNames: {}          # only for buckets that exist already: short name in pod.yaml: full name. Never used in practice mode
@@ -40,6 +41,7 @@ server:
   scale: { min: 1, max: 6, cpu_percent: 70 }
   secrets: {}              # name the program reads: name of the stored secret
   ports: { tcp: [], udp: [] }   # open to the public, besides 8080
+  update: start_first      # stop_first: the old copy ends before the new one starts, for a program that must never run twice
   callsServer: false       # runs on the separate servers for live calls, with these ports open on the server itself
 
 migrate:
@@ -47,7 +49,7 @@ migrate:
   maxMinutes: 15
   retries: 2
 
-workers: []                # name, command, size, scale, health, reachable, internet, settings (its own), secrets, ports, callsServer, image (only if it has its own)
+workers: []                # name, command, size, scale, health, reachable, internet, update, stopSeconds, settings (its own), secrets, ports, callsServer, image (only if it has its own)
 jobs: []                   # name, command, schedule, max_minutes, size, suspend
 
 settings: {}               # settings that are not secret, name: value
@@ -74,7 +76,7 @@ certificate: ""            # name on the certificate that the pod gets as files 
 
 stop:
   waitSeconds: 10          # keeps working this long, so that the load balancer can stop sending first
-  seconds: 30              # then this long to finish
+  seconds: 30              # then this long to finish. A worker may have its own number (stopSeconds)
 
 maxRequestSeconds: 30
 progressDeadlineSeconds: 300   # an update without progress for this long counts as failed

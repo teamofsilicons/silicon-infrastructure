@@ -12,6 +12,7 @@ path = "src/main.rs"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 serde_json = "1"
 tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+ureq = "3"
 
 [dependencies.sqlx]   # with TLS, because our databases take nothing else
 version = "0.8"
