@@ -20,13 +20,12 @@ spec:
   tags: { project: silicon-pods, silicon-environment: {{ $.Values.environment }} }   # without `project` the budget doesn't see the servers
 ---
 {{- end }}
-{{- /* AWS takes the cheapest type that is free and fits. Several types, because Mumbai had no t4g.medium left in two of three zones on 26 December 2026. */}}
+{{- /* AWS takes the cheapest type that is free and fits. Several types, because Mumbai had no t4g.medium left in two of three zones on 26 December 2026.
+Never servers that AWS may take back ("spot"): the CTO's rule for every project. tests/argocd/check_platform.py refuses any other price here. */}}
 {{- $pools := dict
-  "normal" (dict "price" "on-demand" "types" (list "t4g.medium" "t4g.large" "m6g.large" "m7g.large" "m8g.large"))
-  "spot"   (dict "price" "spot"      "types" (list "t4g.medium" "t4g.large" "m6g.large" "m7g.large" "m8g.large"))
-  "calls"  (dict "price" "on-demand" "types" (list "t4g.medium" "t4g.large" "m6g.large")) }}
-{{- if not $s.spot }}{{ $_ := unset $pools "spot" }}{{ end }}
-{{- range $name, $pool := $pools }}
+  "normal" (list "t4g.medium" "t4g.large" "m6g.large" "m7g.large" "m8g.large")
+  "calls"  (list "t4g.medium" "t4g.large" "m6g.large") }}
+{{- range $name, $types := $pools }}
 {{- $calls := eq $name "calls" }}
 apiVersion: karpenter.sh/v1
 kind: NodePool
@@ -34,7 +33,6 @@ metadata:
   name: {{ $name }}
   annotations: { argocd.argoproj.io/sync-wave: "-9" }
 spec:
-  weight: {{ ternary 10 1 (eq $name "spot") }}   # where both fit, the cheap one first
   limits: { cpu: {{ index $s.cpuLimits $name | quote }} }
   template:
     metadata:
@@ -49,9 +47,9 @@ spec:
       expireAfter: 490h
       terminationGracePeriod: {{ ternary "6h" "1h" $calls }}   # a server that is replaced waits at most this long for its pods. A call can't move
       requirements:
-        - { key: karpenter.sh/capacity-type, operator: In, values: [{{ $pool.price }}] }
+        - { key: karpenter.sh/capacity-type, operator: In, values: [on-demand] }
         - { key: kubernetes.io/arch, operator: In, values: [arm64] }
-        - { key: node.kubernetes.io/instance-type, operator: In, values: {{ toJson $pool.types }} }
+        - { key: node.kubernetes.io/instance-type, operator: In, values: {{ toJson $types }} }
   disruption:
     consolidationPolicy: {{ ternary "WhenEmpty" "WhenEmptyOrUnderutilized" $calls }}
     consolidateAfter: 5m

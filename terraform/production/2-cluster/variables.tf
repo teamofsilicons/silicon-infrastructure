@@ -92,13 +92,7 @@ variable "certificate_zone" {
   default     = "certs.teamofsilicons.com"
 }
 
-# The next three are for platform/, which makes the servers and load balancers. It gets them through Argo CD (outputs.tf).
-
-variable "spot" {
-  description = "true: next to one normal server we use spare servers of AWS, which cost less and can go away with two minutes' notice. false: only normal servers"
-  type        = bool
-  default     = true
-}
+# The next two are for platform/, which makes the servers and load balancers. It gets them through Argo CD (outputs.tf).
 
 variable "public_addresses" {
   description = "Servers call out through their own public address. Nothing comes in that way. false needs a NAT gateway, about 36 dollars more a month"

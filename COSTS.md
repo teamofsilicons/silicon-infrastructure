@@ -2,20 +2,33 @@
 
 Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`), without tax. The AWS manager keeps the full calculation; (est.) marks what we assume.
 
-**About $277 a month** for 22 backends on Kubernetes, production only, with one copy of each app on two servers with 4 GB. With two servers of 8 GB it is about $305: AWS takes them by itself when the small ones are full, and two copies of every app need them.
+**$348 a month** for all 22 backends on Kubernetes, production only, with one copy of each app. Read by the AWS manager from what really runs, on the evening of the move.
 
 | Part | A month |
 |---|---:|
 | Kubernetes itself (EKS), one cluster | $73 |
 | Postgres `db.t4g.medium`, one zone, 30 GB | $65 |
-| Servers: one normal and one Spot `t4g.medium` (4 GB each) | $25 |
-| Load balancer for web traffic, with an address in each of three zones | $30 |
-| Entrance for Stream's UDP, with an address in each of three zones. It is on from the start, because the installed programs know nothing else | $29 |
-| Server for live calls, `t4g.medium` | $24 |
-| AWS looks after these two servers (EKS Auto Mode) | $4 |
-| Addresses and disks of these two servers | $12 |
-| Files, traffic, logs, images, the small zone for Stream's certificate (est.) | $15 |
-| Way out to the internet (NAT gateway), secrets, alarms | $0 |
+| Three servers `t4g.large` (8 GB each): two for the apps, one for live calls. With AWS's fee for looking after them (EKS Auto Mode) | $110 |
+| Their disks (34 GB each) | $9 |
+| Load balancer for web traffic | $18 |
+| Entrance for Stream's UDP. It is on from the start, because the installed programs know nothing else | $18 |
+| 9 public addresses: three servers, and both entrances in three zones | $33 |
+| 22 small zones for the names inside | $11 |
+| Logs, files, images, alarms (est.) | $10 |
+| Way out to the internet (NAT gateway) | $0 |
+
+**Which servers are enough?**
+
+| Servers | A month | |
+|---|---:|---|
+| Two `t4g.large` for the apps, one for calls | $348 | since 26 December |
+| One `t4g.large` and one `t4g.medium` for the apps, a `t4g.medium` for calls | $311 | later, after one real call has been measured |
+| One server for all apps | $284 | never: when it dies, everything is away |
+
+- **The number of pods decides, not memory:** a `t4g.large` takes 33, a `t4g.medium` about 15, and 22 apps with their helpers need about 41.
+- **Only normal servers.** The cheap ones that AWS may take back after two minutes ("spot") saved a few dollars and cost us 25 seconds without Apps in the
+  first evening. The CTO ruled them out for every project.
+- **For a year in advance** servers and Postgres would cost $37 to $49 less a month. Not before the sizes have stayed the same for a few weeks.
 
 ## What makes it more
 - **The database first,** then traffic to users, then live calls. Servers come last. With 100 times today's use it would be about $4,800 a month (est.).
@@ -31,7 +44,7 @@ Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`
 - One load balancer for all apps. Autoscaling has an upper limit for every app and for the servers.
 - An alarm mail at 50, 80 and 100 % of $350, and when AWS expects more than that.
 
-**During the move** some small things run too: an internal load balancer (about $1 a day), the helper in the old region (less than 1 cent an hour) and Briefcase's restored database for a few hours. The old setup costs its usual price until the CTO says that it can go.
+**During the move** some small things run too: an internal load balancer ($17 a month), the helper in the old region (less than 1 cent an hour) and Briefcase's restored database for a few hours. The old setup costs its usual price until the CTO says that it can go.
 
 Sources: [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [EKS](https://aws.amazon.com/eks/pricing/), [RDS](https://aws.amazon.com/rds/postgresql/pricing/), [load balancer](https://aws.amazon.com/elasticloadbalancing/pricing/),
 [addresses and NAT](https://aws.amazon.com/vpc/pricing/), [S3](https://aws.amazon.com/s3/pricing/), [CloudFront](https://aws.amazon.com/cloudfront/faqs/), all read on 2026-12-26.

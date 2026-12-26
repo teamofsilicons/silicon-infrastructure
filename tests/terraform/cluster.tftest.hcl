@@ -102,7 +102,6 @@ run "everything_switched_the_other_way" {
   }
   variables {
     certificate_zone       = null
-    spot                   = false
     internal_load_balancer = true
     back_soon_page         = true
     valkey_on_aws          = true
@@ -122,8 +121,8 @@ run "everything_switched_the_other_way" {
     error_message = "No zone and no role without certificate_zone."
   }
   assert {
-    condition     = jsondecode(output.argocd_settings["platform"]).cpuLimits.normal == 8 && jsondecode(output.argocd_settings["platform"]).cpuLimits.spot == 0
-    error_message = "Without Spot, normal servers may take everything."
+    condition     = jsondecode(output.argocd_settings["platform"]).cpuLimits == { normal = 8, calls = 4 } && !can(jsondecode(output.argocd_settings["platform"]).spot)
+    error_message = "Two groups of servers with their limits, and none that AWS may take back."
   }
   assert {
     condition     = jsondecode(output.argocd_settings["platform"]).backSoon

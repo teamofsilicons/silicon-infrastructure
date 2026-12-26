@@ -5,6 +5,7 @@ finished programs. Helm fills in Argo CD's templates here, because both know the
 for kubeconform."""
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -17,8 +18,8 @@ SETTINGS = {
     "load-balancer-cidrs": '["10.30.0.0/26"]', "data-cidrs": '["10.30.10.0/24"]', "s3-cidrs": '["192.0.2.0/24"]', "network-cidr": "10.30.0.0/16", "package-checker": "192.0.2.77/32",
     "certificates": '["arn:aws:acm:eu-west-1:000000000000:certificate/example"]', "certificate-zone": "", "certificate-zone-id": "", "log-group": "/silicon/production/apps"}
 SWITCHES = {
-    "normal": {"spot": True, "cpuLimits": {"normal": 4, "spot": 8, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False},
-    "other": {"spot": False, "cpuLimits": {"normal": 9, "spot": 0, "calls": 3}, "publicAddresses": False, "internalLoadBalancer": True, "backSoon": True, "certificates": True}}
+    "normal": {"cpuLimits": {"normal": 4, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False},
+    "other": {"spot": True, "cpuLimits": {"normal": 9, "spot": 8, "calls": 3}, "publicAddresses": False, "internalLoadBalancer": True, "backSoon": True, "certificates": True}}
 bad = 0
 
 
@@ -69,7 +70,14 @@ for name, switches in SWITCHES.items():
 pools = lambda all_: {n: o["spec"]["limits"]["cpu"] for (kind, n), o in all_.items() if kind == "NodePool"}
 public = lambda all_: {o["spec"]["advancedNetworking"]["associatePublicIPAddress"] for (kind, _), o in all_.items() if kind == "NodeClass"}
 classes = lambda all_: sorted(n for kind, n in all_ if kind == "IngressClassParams")
-check(pools(now) == {"normal": "4", "spot": "8", "calls": "4"} and pools(other) == {"normal": "9", "calls": "3"}, "switches spot and cpuLimits reach the pools")
+check(pools(now) == {"normal": "4", "calls": "4"} and pools(other) == {"normal": "9", "calls": "3"}, "cpuLimits reach the two groups of servers, and the old switch `spot` does nothing")
+# The CTO's rule for every project: no server that AWS may take back. Karpenter calls the others "on-demand". Each group must say so itself.
+prices = [[r.get("values") for r in o["spec"]["template"]["spec"]["requirements"] if r["key"] == "karpenter.sh/capacity-type" and r["operator"] == "In"]
+          for all_ in (now, other) for (kind, _), o in all_.items() if kind == "NodePool"]
+check(len(prices) == 4 and all(p == [["on-demand"]] for p in prices), "every group of servers takes only normal ones")
+words = re.compile(r"aws_spot|instance_market_options|capacity_type|capacity_provider|spot_price|SPOT")
+found_in = [str(f.relative_to(ROOT)) for f in (ROOT / "terraform").rglob("*.tf") if ".terraform" not in f.parts and words.search(f.read_text())]
+check(not found_in, f"nothing in Terraform asks for a server that AWS may take back {found_in or ''}")
 check(public(now) == {True} and public(other) == {False}, "switch publicAddresses reaches both kinds of servers")
 check(classes(now) == ["alb"] and classes(other) == ["alb", "alb-internal"], "switch internalLoadBalancer makes the second load balancer")
 check(app["loadBalancers"] == ["public"] and other_app["loadBalancers"] == ["public", "internal"], "and the backends use it")

@@ -307,10 +307,10 @@ def install():
     (WORK / "settings.json").write_text(json.dumps({   # what Terraform would say
         "registry": "registry.test:5000", "region": "eu-west-1", "bucket-prefix": "example", "bucket-names": "{}", "load-balancer-cidrs": '["10.42.0.0/16"]',
         "data-cidrs": '["10.42.0.0/16"]', "s3-cidrs": "[]", "network-cidr": "10.42.0.0/16", "package-checker": "", "certificates": "[]", "certificate-zone": "", "certificate-zone-id": "", "log-group": "none",
-        "platform": json.dumps({"spot": True, "cpuLimits": {"normal": 4, "spot": 8, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False})}))
+        "platform": json.dumps({"cpuLimits": {"normal": 4, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False})}))
     print(run("bash", COPY / "argocd/install/setup.sh", "trial", limit=600, env={
         "SETTINGS": str(WORK / "settings.json"), "REPOSITORY": f"http://{HOST}/{REPO}.git", "GITHUB_API": f"http://{HOST}/api/v3"})[-900:])
-    check("cluster", sorted(p["metadata"]["name"] for p in get("nodepools.karpenter.sh")["items"]) == ["calls", "normal", "spot"], "setup.sh made the three groups of servers before Argo CD")
+    check("cluster", sorted(p["metadata"]["name"] for p in get("nodepools.karpenter.sh")["items"]) == ["calls", "normal"], "setup.sh made the two groups of servers before Argo CD")
     say("cluster", "Argo CD is ready")
     # Argo CD must read our repo and make the ApplicationSet by itself. If it doesn't, nothing else can work, so the test ends here and says why.
     begun = time.time()
