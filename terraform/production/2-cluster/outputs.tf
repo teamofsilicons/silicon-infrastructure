@@ -22,6 +22,7 @@ locals {
       cpuLimits            = var.spot ? { normal = 4, spot = 8, calls = 4 } : { normal = 8, spot = 0, calls = 4 }
       publicAddresses      = var.public_addresses
       internalLoadBalancer = var.internal_load_balancer
+      backSoon             = var.back_soon_page
       certificates         = var.certificate_zone != null
     })
   }

@@ -77,6 +77,10 @@ run "cluster" {
     error_message = "No way to the package checker, unless somebody sets its address."
   }
   assert {
+    condition     = jsondecode(output.argocd_settings["platform"]).backSoon == false
+    error_message = "\"We'll be back soon\" is off, unless somebody switches it on."
+  }
+  assert {
     condition     = length(output.valkey) == 0
     error_message = "Ring asks for Valkey, but nothing is ordered from AWS for it."
   }
@@ -100,6 +104,7 @@ run "everything_switched_the_other_way" {
     certificate_zone       = null
     spot                   = false
     internal_load_balancer = true
+    back_soon_page         = true
     valkey_on_aws          = true
     load_balancer_ready    = true
     database_two_zones     = true
@@ -119,6 +124,10 @@ run "everything_switched_the_other_way" {
   assert {
     condition     = jsondecode(output.argocd_settings["platform"]).cpuLimits.normal == 8 && jsondecode(output.argocd_settings["platform"]).cpuLimits.spot == 0
     error_message = "Without Spot, normal servers may take everything."
+  }
+  assert {
+    condition     = jsondecode(output.argocd_settings["platform"]).backSoon
+    error_message = "The cluster learns that it shows \"We'll be back soon\"."
   }
 }
 

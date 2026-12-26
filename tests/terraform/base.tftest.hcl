@@ -67,6 +67,21 @@ run "base" {
   }
 }
 
+run "certificate_for_the_page_we_will_be_back_soon" {
+  command   = apply
+  state_key = "page-certificate"
+  module {
+    source = "../../terraform/production/1-base"
+  }
+  variables {
+    page_certificate = true
+  }
+  assert {
+    condition     = length(output.for_cluster.ready_certificates) == 23 && contains(keys(output.for_cluster.ready_certificates), "*.teamofsilicons.com") && length(output.dns_records) == 23
+    error_message = "One certificate more, for every name right below our domain, with its DNS record. The others stay."
+  }
+}
+
 run "existing_bucket_stays_and_practice_never_sees_it" {
   command   = apply
   state_key = "existing" # a fresh start: buckets of the run before can't be removed, on purpose

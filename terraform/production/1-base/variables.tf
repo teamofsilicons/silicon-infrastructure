@@ -137,6 +137,12 @@ variable "wait_for_certificates" {
   default     = false
 }
 
+variable "page_certificate" {
+  description = "One more certificate, for every name right below our domain (*.DOMAIN). Only for the page \"We'll be back soon\" during a move, see back_soon_page in ../2-cluster"
+  type        = bool
+  default     = false
+}
+
 variable "network_cidr" {
   description = "A /16 that no other network of ours uses"
   type        = string

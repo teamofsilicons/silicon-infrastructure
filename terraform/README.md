@@ -11,6 +11,7 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/3-names` | Off. Names that only work inside our network, for the practice before a move | 50 cents a name |
 | `production/4-checker` | Off. A private way to the server that checks Linux packages for Apps, which stays in its old region for now | 9 cents a GB |
 | `production/5-functions` | Off. Two small programs that AWS runs only when asked: previews for Briefcase, smaller videos for Browser | cents |
+| `production/6-sign-ins` | Off. Tables where 13 of our websites at Vercel remember who is signed in | cents |
 | `modules/` | The building blocks of the folders above | |
 
 The servers themselves and the load balancers are not here. The cluster makes them, after the settings in `platform/`.
@@ -72,6 +73,8 @@ Buckets, the cluster and the database refuse to be deleted by Terraform. An app 
 | Target groups on one load balancer | 100, fixed | 22 | 50 |
 
 With one certificate for all, each new app would replace the certificate of all others, and a missing DNS record would hold up everybody.
+During a move there is one more, `*.teamofsilicons.com` (`page_certificate` in `1-base`), so that our page addresses can show "We'll be back soon"
+(`back_soon_page` in `2-cluster`). Both are off. Afterwards switch only the page off. The certificate is free, and AWS refuses to delete one that the load balancer still has.
 Older names of an app (`also_hosts`, at most 9) are on the app's own certificate. AWS can't add a name to a certificate, so a new name later means a new certificate:
 add them before the app moves.
 Sources: [certificates](https://docs.aws.amazon.com/acm/latest/userguide/acm-limits.html), [load balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html)
