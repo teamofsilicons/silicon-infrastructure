@@ -1,0 +1,425 @@
+"""Tests for pod_values.py. Run: python3 -m unittest discover -s scripts/tests"""
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import pod_values  # noqa: E402
+import yaml  # noqa: E402
+
+DIGEST = "sha256:" + "a" * 64
+POD = """
+name: hook
+group: app
+host: backend.hook.teamofsilicons.com
+serve: ["/server", "serve"]
+migrate: ["/server", "migrate"]
+port: 8080
+needs:
+  postgres: true
+  files: []
+  valkey: false
+  other: []
+env:
+  SILICON_ACCOUNTS_BACKEND_URL: Where Accounts answers
+secrets: [DATABASE_URL]
+calls: [accounts, ting]
+size: { cpu: 100m, memory: 128Mi, memory_limit: 256Mi }
+scale: { min: 1, max: 6, cpu_percent: 70 }
+live_connections: false
+jobs: []
+data_today: rds, plus an encrypted sign-in file
+"""
+SETTINGS = "env:\n  SILICON_ACCOUNTS_BACKEND_URL: https://backend.accounts.example.com\n"
+RELEASE = f"image: {{ repository: silicon/hook, digest: '{DIGEST}' }}\ncommit: '{'1' * 40}'\n"
+WORKER = "workers:\n  - { name: special, command: [/x]"
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.root = Path(self.folder.name)
+        self.addCleanup(self.folder.cleanup)
+
+    def run_script(self, *arguments):
+        """Returns (exit code, everything it said)."""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            try:
+                code = pod_values.main([str(a) for a in arguments])
+            except SystemExit as problem:
+                if isinstance(problem.code, str):
+                    print(problem.code)
+                code = problem.code if isinstance(problem.code, int) else 1
+        return code, said.getvalue()
+
+    def app(self, pod=POD, settings=SETTINGS, release=RELEASE, env="production", name="hook", needs=True):
+        folder = self.root / "apps" / name / env
+        folder.mkdir(parents=True, exist_ok=True)
+        for file, text in (("pod", pod), ("settings", settings), ("release", release)):
+            (folder / f"{file}.yaml").write_text(text)
+        if needs:
+            code, said = self.needs(name, folder / "pod.yaml")
+            self.assertEqual(code, 0, said)
+        return folder
+
+    def needs(self, name, *files):
+        return self.run_script("needs", "--root", self.root, "--app", name, *[x for f in files for x in ("--from", f)])
+
+    def render(self, *more, app="hook", env="production"):
+        return self.run_script("render", "--root", self.root, "--app", app, "--env", env, *more)
+
+    def values(self, **files):
+        folder = self.app(**files)
+        code, said = self.render(env=files.get("env", "production"))
+        self.assertEqual(code, 0, said)
+        return yaml.safe_load((folder / "values.yaml").read_text())
+
+
+class Check(Base):
+    def check(self, text):
+        file = self.root / "pod.yaml"
+        file.write_text(text)
+        return self.run_script("check", file)
+
+    def good(self, more="", pod=POD):
+        code, said = self.check(pod + more)
+        self.assertEqual(code, 0, said)
+        return said
+
+    def bad(self, text, more="", pod=POD):
+        code, said = self.check(pod + more)
+        self.assertEqual(code, 1, "accepted, but should be refused")
+        self.assertIn(text, said)
+
+    def test_the_example_of_the_standard(self):
+        self.good()
+        self.good("""
+migrate_secrets: [HOOK_MIGRATOR_DATABASE_URL]
+workers:
+  - name: worker
+    command: ["/hook-worker"]
+    size: { cpu: 50m, memory: 64Mi, memory_limit: 256Mi }
+    scale: { min: 1, max: 3, cpu_percent: 70 }
+    health: true
+    secrets: { DATABASE_URL: WORKER_DATABASE_URL }
+optional: [SILICON_ACCOUNTS_BACKEND_URL]
+max_request_mb: 2
+max_request_seconds: 30
+stop_seconds: 30
+""")
+
+    def test_typing_mistakes(self):
+        self.bad("I don't know `migrat_secrets`. Did you mean `migrate_secrets`?", "migrat_secrets: [A]\n")
+        self.bad("I don't know `postgress`. Did you mean `postgres`?", pod=POD.replace("postgres: true", "postgress: true"))
+        self.bad("I don't know `cpus`. Did you mean `cpu`?", pod=POD.replace("cpu: 100m", "cpus: 100m"))
+        self.bad("Did you mean `reachable`?", WORKER + ", reachabel: true }\n")
+        self.bad("`secrets` is there twice", "secrets: [OTHER]\n")
+        self.bad("isn't valid YAML (line", "a: [\n")
+
+    def test_missing_and_wrong(self):
+        self.bad("`host` is missing", pod=POD.replace("host: ", "# "))
+        self.bad("`serve` is missing", pod=POD.replace("serve: ", "# "))
+        self.bad("without https://", pod=POD.replace("host: ", "host: https://"))
+        self.bad("port 8080", pod=POD.replace("port: 8080", "port: 80"))
+        self.bad("at most 30 characters", pod=POD.replace("name: hook", "name: " + "a" * 31))
+        self.bad("must be core or app", pod=POD.replace("group: app", "group: other"))
+        self.bad("must be a list of texts", pod=POD.replace('["/server", "serve"]', "/server serve"))
+        self.bad("isn't a usable name", pod=POD.replace("DATABASE_URL", "database-url"))
+        self.bad("also in env", "migrate_secrets: [SILICON_ACCOUNTS_BACKEND_URL]\n")
+        self.bad("neither in env nor in secrets", "optional: [NOBODY_KNOWS]\n")
+        self.bad("AWS account number", "# 123456789012\n")
+
+    def test_size_and_scale(self):
+        self.bad("is more than memory_limit", pod=POD.replace("memory: 128Mi", "memory: 1Gi"))
+        self.bad("write it like 128Mi", pod=POD.replace("memory: 128Mi", "memory: 128M"))
+        self.bad("min (7) is more than max (6)", pod=POD.replace("min: 1", "min: 7"))
+        self.bad("whole number", pod=POD.replace("min: 1", "min: two"))
+        self.bad("must be at least 1", pod=POD.replace("min: 1", "min: 0"))
+        self.assertNotIn("should be 2", self.good())
+        self.assertIn("server: scale.min: others depend on it all the time, so it should be 2", self.good(pod=POD.replace("name: hook", "name: ting")))
+        self.assertNotIn("should be 2", self.good(pod=POD.replace("name: hook", "name: ting").replace("min: 1", "min: 2")))
+        self.assertIn("special: scale.min", self.good(WORKER + " }\n", POD.replace("name: hook", "name: remind")))
+
+    def test_workers_and_jobs(self):
+        self.good(WORKER + ", dockerfile: a/Dockerfile, reachable: true, health: true, secrets: [], internet: false }\n")
+        self.bad("`OTHER` isn't in the `secrets` list", WORKER + ", secrets: [OTHER] }\n")
+        self.bad("is only for the migrate command", "migrate_secrets: [MIGRATOR_URL]\n" + WORKER + ", secrets: { DATABASE_URL: MIGRATOR_URL } }\n")
+        self.bad("already used by the infrastructure", WORKER.replace("special", "migrate") + " }\n")
+        self.bad("path from the project's root", WORKER + ", dockerfile: ../Dockerfile }\n")
+        self.assertIn("before it is ready", self.good(WORKER + ", reachable: true }\n"))
+        job = 'jobs: [{ name: cleanup, schedule: "15 3 * * *", command: [/x], max_minutes: 10 }]\n'
+        pod = POD.replace("jobs: []\n", "")
+        self.good(job, pod)
+        self.good(job.replace("15 3 * * *", "*/5 8-18 1,15 * MON-FRI"), pod)
+        self.bad("the hour `25` must be 0 to 23", job.replace("15 3", "15 25"), pod)
+        self.bad("five parts", job.replace("15 3 * * *", "@daily"), pod)
+        self.bad("`max_minutes` is missing", job.replace(", max_minutes: 10", ""), pod)
+        self.bad("workers and jobs share their names", job + WORKER.replace("special", "cleanup") + " }\n", pod)
+
+    def test_needs(self):
+        def needs(line):
+            return POD.replace("  other: []\n", f"  other: []\n  {line}\n")
+        self.good(pod=needs("aws: ['lambda:InvokeFunction']"))
+        self.bad("isn't a usable name", pod=needs("aws: ['*']"))
+        self.bad("isn't a usable name", pod=needs("aws: ['*:*']"))
+        self.bad("1024 to 65535", pod=needs("udp: [53]"))
+        self.good(pod=needs("udp: ['7882-7892', 3478]\n  tcp: [7881]"))
+        self.bad("must be a port", pod=needs("udp: ['7892-7882']"))
+        self.bad("must be a port", pod=needs("tcp: ['8000-8100']"))
+        self.bad("ports are too many", pod=needs("udp: ['10000-20000']"))
+        self.good(pod=needs("certificate: quic.example.com\n  udp: [8781]"))
+        self.bad("exactly one port", pod=needs("certificate: quic.example.com"))
+        self.good(pod=POD.replace("other: []", "other: [redis, clickhouse]"))
+        self.bad("is there twice", pod=needs("postgres_users: [api, hook_api]"))
+        self.assertIn("isn't told the bucket's name", self.good(pod=POD.replace("files: []", "files: [{ name: uploads, holds: Photos }]")))
+
+    def test_old_names_of_accounts(self):
+        for name in ("ACCOUNTS_URL", "ACCOUNTS_BACKEND_URL"):
+            self.bad(f"`{name}` is the old name. Use `SILICON_ACCOUNTS_BACKEND_URL`", pod=POD.replace("SILICON_ACCOUNTS_BACKEND_URL", name))
+
+    def test_calls_and_peers(self):
+        self.good("peers: { tcp: [8090], udp: [8781] }\n")
+        self.bad("List them in needs.tcp and needs.udp", "calls_server: true\n")
+        self.bad("only one program", "calls_server: true\n" + WORKER + ", calls_server: true }\n", POD.replace("  other: []\n", "  other: []\n  udp: [7882]\n"))
+        self.bad("neither in env nor in secrets", "practice_stand_ins: [NOTHING]\n")
+
+    def test_limits(self):
+        self.good("stop_seconds: 660\nmax_request_seconds: 660\nmax_request_mb: 1024\n")
+        self.bad("5 to 660", "stop_seconds: 661\n")
+        self.bad("1 to 900", "max_request_seconds: 901\n")
+        self.bad("1 to 1024", "max_request_mb: 1025\n")
+
+    def test_long_requests(self):
+        self.assertIn("cut off at every update", self.good("max_request_seconds: 120\n"))
+
+
+class Render(Base):
+    def test_values(self):
+        values = self.values(settings=SETTINGS + "scale: { min: 3 }\nsize: { memory: 200Mi }\nsecrets_version: 2\n")
+        self.assertEqual(values["host"], "backend.hook.teamofsilicons.com")
+        self.assertEqual(values["server"]["scale"], {"min": 3, "max": 6, "cpu_percent": 70})
+        self.assertEqual(values["server"]["size"], {"cpu": "100m", "memory": "200Mi", "memory_limit": "256Mi", "tmp": "64Mi"})
+        self.assertEqual(values["image"], {"repository": "silicon/hook", "digest": DIGEST})
+        self.assertEqual(values["secrets"], {"path": "/silicon/production/hook", "version": "2", "shared": ["DATABASE_URL"], "migrate": []})
+
+    def test_practice(self):
+        pod = POD.replace("[DATABASE_URL]", "[DATABASE_URL, TING_KEY]") + "practice_stand_ins: [TING_KEY, SILICON_ACCOUNTS_BACKEND_URL]\n"
+        stand_ins = "practice_stand_ins:\n  TING_KEY: not-a-key\n  SILICON_ACCOUNTS_BACKEND_URL: http://accounts.accounts:8080\n"
+        values = self.values(pod=pod, settings=SETTINGS + "practice: true\n" + stand_ins)
+        self.assertEqual((values["practice"], values["secrets"]["path"], values["secrets"]["shared"]), (True, "/silicon/practice/hook", ["DATABASE_URL"]))
+        self.assertEqual(values["server"]["secrets"], {"DATABASE_URL": "DATABASE_URL"})
+        self.assertEqual(values["settings"], {"TING_KEY": "not-a-key", "SILICON_ACCOUNTS_BACKEND_URL": "http://accounts.accounts:8080"})
+        real = self.values(pod=pod, settings=SETTINGS + "practice: false\n" + stand_ins)
+        self.assertEqual((real["secrets"]["path"], real["server"]["secrets"]["TING_KEY"]), ("/silicon/production/hook", "TING_KEY"))
+        self.assertEqual(real["settings"], {"SILICON_ACCOUNTS_BACKEND_URL": "https://backend.accounts.example.com"})
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("`TING_KEY` needs a harmless value for the practice copy", pod=pod, settings=SETTINGS + "practice: true\n")
+
+    def test_ports_go_to_one_program(self):
+        pod = POD.replace("  other: []\n", "  other: []\n  udp: ['7882-7884']\n  tcp: [7881]\n")
+        self.assertEqual(self.values(pod=pod)["server"]["ports"], {"tcp": [7881], "udp": [7882, 7883, 7884]})
+        values = self.values(pod=pod + WORKER + ", calls_server: true }\n")
+        self.assertEqual((values["server"]["ports"], values["workers"][0]["ports"]["tcp"], values["workers"][0]["callsServer"]), ({"tcp": [], "udp": []}, [7881], True))
+
+    def test_settings_stay_text(self):
+        names = {"A": "yes", "B": "1.10", "C": "007", "D": "'on'", "E": "8080"}
+        pod = POD.replace("secrets: [", "".join(f"  {n}: x\n" for n in names) + "secrets: [")
+        values = self.values(pod=pod, settings=SETTINGS + "".join(f"  {n}: {v}\n" for n, v in names.items()))
+        self.assertEqual({n: values["settings"][n] for n in names}, {"A": "yes", "B": "1.10", "C": "007", "D": "on", "E": "8080"})
+
+    def refused(self, text, **files):
+        folder = self.app(**files)
+        code, said = self.render()
+        self.assertEqual(code, 1)
+        self.assertIn(text, said)
+        self.assertFalse((folder / "values.yaml").exists(), "a values.yaml was written although something is wrong")
+
+    def test_missing_value(self):
+        self.refused("`SILICON_ACCOUNTS_BACKEND_URL` has no value for production", settings="env: {}\n")
+        self.refused("`SILICON_ACCOUNTS_BACKEND_URL` has no value for production", settings="env:\n  SILICON_ACCOUNTS_BACKEND_URL:\n")
+
+    def test_wrong_settings(self):
+        self.refused("is a secret. Its value belongs in the AWS Parameter Store (/silicon/production/hook/DATABASE_URL)", settings=SETTINGS + "  DATABASE_URL: x\n")
+        self.refused("Did you mean `SILICON_ACCOUNTS_BACKEND_URL`?", settings=SETTINGS + "  SILICON_ACCOUNT_BACKEND_URL: x\n")
+        self.refused("an address with a password in it", settings="env:\n  SILICON_ACCOUNTS_BACKEND_URL: postgres://a:b@example.com\n")
+        self.refused("is filled in by the infrastructure", settings=SETTINGS + "  TRUSTED_PROXY_NETWORKS: x\n")
+        self.refused("I don't know `replicas`", settings=SETTINGS + "replicas: 3\n")
+
+    def test_wrong_release(self):
+        self.refused("without the address of the image store", release=RELEASE.replace("silicon/hook", "example.com/silicon/hook"))
+        self.refused("must be sha256:", release=RELEASE.replace(DIGEST, "latest"))
+        self.refused("must be the full commit", release=RELEASE.replace("1" * 40, "abc"))
+        self.refused('must look like "2026-12-26T01:02:03Z"', release=RELEASE + "released_at: yesterday\n")
+        self.refused('must look like "teamofsilicons/silicon-hook"', release=RELEASE + "repo: https://github.com/x/y\n")
+
+    def test_release_time_and_repo_change_nothing(self):
+        first = self.values()
+        self.assertEqual(first, self.values(release=RELEASE + 'released_at: "2026-12-26T01:02:03Z"\nrepo: teamofsilicons/silicon-hook\n'))
+
+    def test_a_commit_of_digits_stays_text(self):
+        self.assertEqual(self.values(release=RELEASE.replace(f"'{'1' * 40}'", "1" * 38 + "e1"))["commit"], "1" * 38 + "e1")
+
+    def test_worker_images(self):
+        pod = POD + WORKER + ", dockerfile: a/Dockerfile }\n"
+        self.refused("the image of the worker `special` is missing", pod=pod)
+        images = f"images: {{ special: {{ repository: silicon/hook-special, digest: '{DIGEST}' }} }}\n"
+        self.assertEqual(self.values(pod=pod, release=RELEASE + images)["workers"][0]["image"]["repository"], "silicon/hook-special")
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("I don't know `special`", release=RELEASE + images)
+
+    def test_env_of_a_worker(self):
+        pod = POD + WORKER + ", env: { SMTP_HOST: Where mail goes, SILICON_ACCOUNTS_BACKEND_URL: Another one } }\n"
+        own = "workers:\n  special:\n    env:\n      SMTP_HOST: 007\n"
+        self.refused("workers.special.env: `SILICON_ACCOUNTS_BACKEND_URL` has no value for production", pod=pod, settings=SETTINGS + own)
+        values = self.values(pod=pod, settings=SETTINGS + own + "      SILICON_ACCOUNTS_BACKEND_URL: https://b.example.com\n")
+        self.assertEqual(values["workers"][0]["settings"], {"SILICON_ACCOUNTS_BACKEND_URL": "https://b.example.com", "SMTP_HOST": "007"})
+        self.assertEqual(values["settings"], {"SILICON_ACCOUNTS_BACKEND_URL": "https://backend.accounts.example.com"})
+        (self.root / "apps/hook/production/values.yaml").unlink()
+        self.refused("is a secret", pod=pod, settings=SETTINGS + own + "      DATABASE_URL: x\n")
+        self.refused("in its env and in its secrets", pod=POD + WORKER + ", env: { DATABASE_URL: x } }\n", needs=False)
+
+    def test_secrets_of_migrate_and_workers(self):
+        pod = POD.replace("secrets: [DATABASE_URL]", "secrets: [DATABASE_URL, KEY]") + "migrate_secrets: [DATABASE_URL, MIGRATOR_URL]\n" + WORKER
+        values = self.values(pod=pod + ", secrets: [KEY] }\n")
+        self.assertEqual(values["secrets"]["migrate"], ["DATABASE_URL", "MIGRATOR_URL"])
+        self.assertEqual(values["server"]["secrets"], {"DATABASE_URL": "DATABASE_URL", "KEY": "KEY"})
+        self.assertEqual(values["workers"][0]["secrets"], {"KEY": "KEY"})
+        self.assertEqual(self.values(pod=pod + ", secrets: [] }\n")["workers"][0]["secrets"], {})
+        self.assertEqual(self.values(pod=pod + " }\n")["workers"][0]["secrets"], values["server"]["secrets"])
+        values = self.values(pod=pod + ", secrets: { DATABASE_URL: WORKER_URL } }\n")
+        self.assertEqual(values["workers"][0]["secrets"], {"DATABASE_URL": "WORKER_URL"})
+        self.assertEqual(values["secrets"]["shared"], ["DATABASE_URL", "KEY", "WORKER_URL"])
+
+    def test_optional_secrets(self):
+        pod = POD.replace("[DATABASE_URL]", "[DATABASE_URL, SENTRY_URL]") + "optional: [SENTRY_URL]\n"
+        self.assertEqual(self.values(pod=pod)["server"]["secrets"], {"DATABASE_URL": "DATABASE_URL"})
+        self.assertIn("SENTRY_URL", self.values(pod=pod, settings=SETTINGS + "optional_secrets: [SENTRY_URL]\n")["server"]["secrets"])
+
+    def test_buckets(self):
+        pod = POD.replace("files: []", "files: [{ name: uploads, holds: Photos, env: HOOK_BUCKET }]").replace("secrets: [", "  HOOK_BUCKET: The bucket\nsecrets: [")
+        self.assertEqual(self.values(pod=pod)["buckets"], [{"name": "uploads", "env": "HOOK_BUCKET"}])
+
+    def test_check_finds_old_files(self):
+        folder = self.app()
+        self.assertEqual(self.render("--check")[0], 1)
+        self.render()
+        self.assertEqual(self.render("--check")[0], 0)
+        (folder / "settings.yaml").write_text(SETTINGS + "scale: { max: 9 }\n")
+        code, said = self.render("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("out of date", said)
+        self.assertEqual(self.run_script("render", "--root", self.root, "--all")[0], 0)
+        self.assertEqual(self.run_script("render", "--root", self.root, "--all", "--check")[0], 0)
+
+    def test_all_goes_on_after_a_missing_file(self):
+        self.app()
+        (self.app(name="ting", pod=POD.replace("name: hook", "name: ting")) / "settings.yaml").unlink()
+        code, said = self.run_script("render", "--root", self.root, "--all")
+        self.assertEqual(code, 1)
+        self.assertIn("this file is missing", said)
+        self.assertTrue((self.root / "apps/hook/production/values.yaml").exists())
+
+
+class Needs(Base):
+    """An app must not be able to give itself rights on AWS."""
+
+    def test_missing_needs(self):
+        self.app(needs=False)
+        code, said = self.render()
+        self.assertEqual(code, 1)
+        self.assertIn("A person writes it once", said)
+
+    def test_asking_for_more_stops(self):
+        extra = {
+            "aws: lambda:InvokeFunction": lambda p: p.replace("  other: []\n", "  other: []\n  aws: ['lambda:InvokeFunction']\n"),
+            "tcp: 7881": lambda p: p.replace("  other: []\n", "  other: []\n  tcp: [7881]\n"),
+            "certificate: quic.example.com": lambda p: p.replace("  other: []\n", "  other: []\n  udp: [8781]\n  certificate: quic.example.com\n"),
+            "calls_server": lambda p: p.replace("  other: []\n", "  other: []\n  udp: [8781]\n") + "calls_server: true\n",
+            "udp: 8781": lambda p: p.replace("  other: []\n", "  other: []\n  udp: [8781]\n"),
+            "postgres_users: hook_worker": lambda p: p.replace("  other: []\n", "  other: []\n  postgres_users: [worker]\n"),
+            "postgres_users: ting_owner": lambda p: p.replace("  other: []\n", "  other: []\n  postgres_users: [ting_owner]\n"),
+            "valkey": lambda p: p.replace("valkey: false", "valkey: true"),
+            "other: clickhouse": lambda p: p.replace("other: []", "other: [clickhouse]"),
+            "files: uploads": lambda p: p.replace("files: []", "files: [{ name: uploads, holds: Photos }]"),
+            "secrets: OTHER_KEY": lambda p: p.replace("[DATABASE_URL]", "[DATABASE_URL, OTHER_KEY]"),
+            "secrets: WORKER_URL": lambda p: p + WORKER + ", secrets: { DATABASE_URL: WORKER_URL } }\n",
+            "migrate_secrets: OWNER_URL": lambda p: p + "migrate_secrets: [OWNER_URL]\n",
+            "images: special": lambda p: p + WORKER + ", dockerfile: a/Dockerfile }\n",
+            "host: `backend.accounts.teamofsilicons.com`": lambda p: p.replace("backend.hook", "backend.accounts"),
+            "group: `core`": lambda p: p.replace("group: app", "group: core"),
+        }
+        folder = self.app()
+        for text, change in extra.items():
+            with self.subTest(text):
+                changed = change(POD)
+                self.assertNotEqual(changed, POD)
+                (folder / "pod.yaml").write_text(changed)
+                code, said = self.render()
+                self.assertEqual(code, 1)
+                self.assertIn("asks for something that isn't allowed yet: " + text, said)
+                self.assertFalse((folder / "values.yaml").exists())
+        (folder / "pod.yaml").write_text(POD)
+        self.assertEqual(self.render()[0], 0)
+
+    def test_a_secret_of_migrate_must_not_reach_the_server(self):
+        folder = self.app(pod=POD + "migrate_secrets: [OWNER_URL]\n")
+        (folder / "pod.yaml").write_text(POD.replace("[DATABASE_URL]", "[DATABASE_URL, OWNER_URL]"))
+        code, said = self.render()
+        self.assertEqual(code, 1)
+        self.assertIn("isn't allowed yet: secrets: OWNER_URL", said)
+
+    def test_browser_access_is_a_right_too(self):
+        def pod(browser):
+            return POD.replace("files: []", f"files: [{{ name: uploads, holds: Photos, env: BUCKET, browser: {browser} }}]")
+        folder = self.app(pod=pod("false"))
+        (folder / "pod.yaml").write_text(pod("true"))
+        self.assertIn("files: uploads with browser: true", self.render()[1])
+
+    def test_asking_for_less_is_fine(self):
+        folder = self.app(pod=POD.replace("  other: []\n", "  other: [clickhouse]\n  aws: ['lambda:InvokeFunction']\n  udp: [8781]\n").replace("valkey: false", "valkey: true"))
+        (folder / "pod.yaml").write_text(POD)
+        self.assertEqual(self.render()[0], 0)
+
+    def test_a_broken_needs_file_allows_nothing(self):
+        self.app()
+        file = self.root / "apps/hook/needs.yaml"
+        for text in (file.read_text().replace("aws: []", "aws: ['*']"), file.read_text().replace("aws: []\n", ""), file.read_text() + "admin: true\n", ""):
+            file_text = file.read_text()
+            file.write_text(text)
+            self.assertEqual(self.render()[0], 1)
+            file.write_text(file_text)
+
+    def test_two_versions(self):
+        """Staging already runs a version without the bucket, production still needs it."""
+        old = POD.replace("files: []", "files: [{ name: uploads, holds: Photos }]")
+        production, staging = self.app(pod=old, env="production"), self.app(env="staging", needs=False)
+        code, said = self.needs("hook", staging / "pod.yaml")
+        self.assertEqual(code, 1)
+        self.assertIn("production runs a version that still needs files: uploads", said)
+        self.assertEqual(self.needs("hook", staging / "pod.yaml", production / "pod.yaml")[0], 0)
+        self.assertEqual(self.render(env="production")[0], 0)
+        self.assertEqual(self.render(env="staging")[0], 0)
+
+    def test_database_users(self):
+        def pod(name, users):
+            return POD.replace("name: hook", f"name: {name}").replace("backend.hook", f"backend.{name}").replace("  other: []\n", f"  other: []\n  postgres_users: {users}\n")
+        self.app(pod=pod("hook", "[worker, silicon_hook_api]"))
+        self.assertEqual(yaml.safe_load((self.root / "apps/hook/needs.yaml").read_text())["postgres_users"], ["hook_worker", "silicon_hook_api"])
+        for users, name in (("[silicon_hook_api]", "ting"), ("[hook_worker]", "ting"), ("[worker]", "hook")):
+            folder = self.app(name=name, pod=pod(name, users), needs=False)
+            code, said = self.needs(name, folder / "pod.yaml")
+            if name == "ting":
+                self.assertEqual(code, 1)
+                self.assertIn("already belongs to the app `hook`", said)
+        # The owner of another app's database counts too: `space-station` owns space_station.
+        self.app(name="space-station", pod=pod("space-station", "[]"))
+        folder = self.app(name="ting", pod=pod("ting", "[space_station]"), needs=False)
+        self.assertIn("already belongs to the app `space-station`", self.needs("ting", folder / "pod.yaml")[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

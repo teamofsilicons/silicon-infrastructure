@@ -1,0 +1,49 @@
+# For the app repos: checks a pull request of a backend. No secrets and no way to AWS, so it is safe for pull requests from strangers.
+name: Check a backend
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - name: Get the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get our scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infrastructure
+          persist-credentials: false
+      - name: Is pod.yaml right?
+        id: plan
+        run: |
+          mv .infrastructure "$RUNNER_TEMP/infrastructure"
+          bash "$RUNNER_TEMP/infrastructure/deploys/check-project.sh"
+          python3 "$RUNNER_TEMP/infrastructure/deploys/images.py" plan --bake "$RUNNER_TEMP/build.json"
+      - name: Prepare the build cache
+        id: builder
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          use: false
+      - name: Build all images for ARM
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          builder: ${{ steps.builder.outputs.name }}
+          files: ${{ runner.temp }}/build.json
+          provenance: false
+      - name: All backend tests with this image
+        timeout-minutes: 30
+        env:
+          IMAGE: ${{ steps.plan.outputs.server_image }}
+        run: bash "$RUNNER_TEMP/infrastructure/deploys/test.sh" "$IMAGE"

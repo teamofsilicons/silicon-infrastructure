@@ -1,0 +1,19 @@
+# Made up for the tests. The real ones are in apps/.
+name: ring
+group: app
+host: backend.ring.teamofsilicons.com
+postgres: true
+postgres_users: []
+files: 
+  - { name: recordings, holds: Recordings of calls, env: RING_RECORDINGS_BUCKET, browser: false }
+aws: ["lambda:InvokeFunction"]
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+calls: [accounts]
+secrets: [DATABASE_URL]
+migrate_secrets: []
+images: []

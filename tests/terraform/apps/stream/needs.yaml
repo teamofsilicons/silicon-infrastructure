@@ -1,0 +1,18 @@
+# Made up for the tests. The real ones are in apps/.
+name: stream
+group: core
+host: backend.stream.teamofsilicons.com
+postgres: true
+postgres_users: []
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: [8781]
+certificate: quic.stream.teamofsilicons.com
+calls_server: false
+calls: [accounts]
+secrets: [DATABASE_URL]
+migrate_secrets: []
+images: []

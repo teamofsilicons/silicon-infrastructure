@@ -1,0 +1,50 @@
+# The sample app uses nearly every line of the format, so that the tests cover them.
+name: sample
+group: app
+host: backend.sample.example.com
+serve: ["/server", "serve"]
+migrate: ["/server", "migrate"]
+port: 8080
+needs:
+  postgres: true
+  files:
+    - name: uploads
+      holds: Nothing, only a test
+      env: SAMPLE_UPLOADS_BUCKET
+      browser: false
+  valkey: false
+  other: []
+env:
+  SAMPLE_GREETING: What the start page says
+  SAMPLE_BREAK: "For the tests. ready: never gets ready. migrate: can't change the database. crash: ends after 60 seconds. errors: / answers 500"
+secrets: [DATABASE_URL]
+migrate_secrets: [SAMPLE_MIGRATOR_DATABASE_URL]
+optional: [SAMPLE_BREAK]
+calls: []
+size: { cpu: 100m, memory: 32Mi, memory_limit: 128Mi, tmp: 16Mi }
+scale: { min: 1, max: 5, cpu_percent: 70 }
+workers:
+  - name: worker
+    command: ["/server", "worker"]
+    size: { cpu: 20m, memory: 32Mi, memory_limit: 128Mi }
+    scale: { min: 1, max: 2, cpu_percent: 70 }
+    health: true
+  - name: renderer
+    command: ["/server", "render"]
+    dockerfile: renderer/Dockerfile
+    size: { cpu: 20m, memory: 32Mi, memory_limit: 128Mi }
+    scale: { min: 1, max: 2, cpu_percent: 70 }
+    health: true
+    reachable: true
+    secrets: []
+    internet: false
+jobs:
+  - name: cleanup
+    schedule: "15 3 * * *"
+    command: ["/server", "cleanup"]
+    max_minutes: 5
+live_connections: false
+max_request_mb: 1
+max_request_seconds: 10
+stop_seconds: 30
+data_today: nothing, it is only a test

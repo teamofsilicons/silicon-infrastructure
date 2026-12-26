@@ -1,0 +1,32 @@
+# Checks this repo: chart, values, Argo CD files, Terraform, scripts and workflows. No secrets and no way to AWS, so it is
+# safe for pull requests from strangers.
+name: Check this repo
+
+on:
+  pull_request:
+    paths-ignore: ["move/**", "costs/**", "**.md"]
+  push:
+    branches: [main]
+    paths-ignore: ["move/**", "costs/**", "**.md", "apps/**"] # apps/: record-release.yml has checked it already
+
+permissions: {}
+
+concurrency:
+  group: self-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the check for private things also looks through the history
+          persist-credentials: false
+      - name: All checks side by side
+        run: |
+          bash deploys/pyyaml.sh
+          .github/scripts/check.sh

@@ -1,0 +1,24 @@
+# The shared parts of the cluster, from the folder platform/. They come before the backends.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/teamofsilicons/silicon-infrastructure.git
+    targetRevision: main
+    path: platform
+    directory: { recurse: true }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false # a person takes shared parts away, never a missing file
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    retry: { limit: 10, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 3m } }

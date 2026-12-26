@@ -1,0 +1,122 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: sample
+environment: production
+group: app
+commit: '0000000000000000000000000000000000000000'
+host: backend.sample.example.com
+practice: false
+image:
+  repository: silicon/sample
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 32Mi
+    memory_limit: 128Mi
+    tmp: 16Mi
+  scale:
+    min: 2
+    max: 5
+    cpu_percent: 70
+  secrets:
+    DATABASE_URL: DATABASE_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /server
+  - worker
+  health: true
+  reachable: false
+  internet: true
+  size:
+    cpu: 20m
+    memory: 32Mi
+    memory_limit: 128Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 2
+    cpu_percent: 70
+  settings: {}
+  secrets:
+    DATABASE_URL: DATABASE_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+- name: renderer
+  command:
+  - /server
+  - render
+  health: true
+  reachable: true
+  internet: false
+  size:
+    cpu: 20m
+    memory: 32Mi
+    memory_limit: 128Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 2
+    cpu_percent: 70
+  settings: {}
+  secrets: {}
+  image:
+    repository: silicon/sample-renderer
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs:
+- name: cleanup
+  command:
+  - /server
+  - cleanup
+  schedule: 15 3 * * *
+  max_minutes: 5
+  size:
+    cpu: 100m
+    memory: 32Mi
+    memory_limit: 128Mi
+    tmp: 16Mi
+  suspend: false
+settings:
+  SAMPLE_GREETING: Hello from production
+buckets:
+- name: uploads
+  env: SAMPLE_UPLOADS_BUCKET
+secrets:
+  path: /silicon/production/sample
+  version: '1'
+  shared:
+  - DATABASE_URL
+  migrate:
+  - SAMPLE_MIGRATOR_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 10
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false

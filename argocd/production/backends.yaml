@@ -1,0 +1,81 @@
+# One Argo CD application for every apps/<app>/production/release.yaml. A new app needs nothing here.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: backends
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    applicationsSync: create-update # a file that disappears never removes a running backend
+    preserveResourcesOnDeletion: true # and if this file goes, the backends keep running
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels: { silicon/environment: production }
+          - git:
+              repoURL: https://github.com/teamofsilicons/silicon-infrastructure.git
+              revision: main
+              requeueAfterSeconds: 60
+              files:
+                - path: apps/*/production/release.yaml
+  template:
+    metadata:
+      name: "{{ index .path.segments 1 }}"
+      labels:
+        silicon/environment: production
+      annotations:
+        # Only for the status on GitHub, see argocd/install/notifications.yaml.
+        silicon/repo: "{{ .repo }}"
+        silicon/commit: "{{ .commit }}"
+        silicon/released-at: "{{ .released_at }}"
+        silicon/digests: '{{ .image.digest }}{{ range (dig "images" (dict) .) }},{{ .digest }}{{ end }}'
+        notifications.argoproj.io/subscribe.release-ready.github: ""
+        notifications.argoproj.io/subscribe.release-failed.github: ""
+        # A release of one app doesn't touch the others: only these folders count for this app.
+        argocd.argoproj.io/manifest-generate-paths: "/chart/backend;/apps/{{ index .path.segments 1 }}/production"
+    spec:
+      project: backends
+      source:
+        repoURL: https://github.com/teamofsilicons/silicon-infrastructure.git
+        targetRevision: main
+        path: chart/backend
+        helm:
+          releaseName: "{{ index .path.segments 1 }}"
+          valueFiles:
+            - "/apps/{{ index .path.segments 1 }}/production/values.yaml"
+          values: |
+            platform:
+              registry: {{ index .metadata.annotations "silicon/registry" | quote }}
+              bucketPrefix: {{ index .metadata.annotations "silicon/bucket-prefix" | quote }}
+              loadBalancerCidrs: {{ index .metadata.annotations "silicon/load-balancer-cidrs" }}
+              dataCidrs: {{ index .metadata.annotations "silicon/data-cidrs" }}
+              s3Cidrs: {{ index .metadata.annotations "silicon/s3-cidrs" }}
+              bucketNames: {{ index .metadata.annotations "silicon/bucket-names" | fromJson | dig (index .path.segments 1) (dict) | toJson }}
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ index .path.segments 1 }}"
+      revisionHistoryLimit: 5
+      syncPolicy:
+        automated:
+          selfHeal: true # a change made by hand in the cluster is put right
+          prune: true # what a release no longer has is taken away, but only after everything else worked
+        syncOptions:
+          - CreateNamespace=true
+          - PruneLast=true
+          - ServerSideApply=true
+          - RespectIgnoreDifferences=true
+        managedNamespaceMetadata:
+          labels:
+            pod-security.kubernetes.io/enforce: restricted # Kubernetes itself refuses programs that want more rights
+        retry:
+          limit: 0 # migrate tries again by itself. More tries here would only run it again and delay the way back
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          jsonPointers: [/spec/replicas] # the HorizontalPodAutoscaler owns the number of copies

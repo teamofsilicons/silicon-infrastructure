@@ -1,0 +1,6 @@
+name: dm
+group: app
+host: backend.dm.teamofsilicons.com
+postgres: true
+secrets: [DATABASE_URL]
+postgres_users: [hook_api]

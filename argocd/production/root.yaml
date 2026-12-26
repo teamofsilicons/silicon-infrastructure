@@ -1,0 +1,21 @@
+# The first thing Argo CD reads. It installs everything else in this folder, and itself. setup.sh starts it once.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/teamofsilicons/silicon-infrastructure.git
+    targetRevision: main
+    path: argocd/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false # taking a file away here never deletes anything in the cluster. A person does that
+    syncOptions: [ServerSideApply=true]
+    retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 3m } }
