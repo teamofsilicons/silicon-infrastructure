@@ -2,6 +2,7 @@
 import contextlib, json, ssl, threading, time, traceback, uuid
 import httpx, websockets.sync.client
 from . import base
+from .mask import mask
 
 TLS = ssl.create_default_context(cafile=base.CA)
 trail = threading.local()  # the exchanges of the running test, for the report
@@ -10,7 +11,7 @@ trail = threading.local()  # the exchanges of the running test, for the report
 def note(line):
     if not hasattr(trail, "items"):
         trail.items = []
-    trail.items.append(line)
+    trail.items.append(mask(line))  # before anybody shortens it: the rest of a token doesn't look like one
 
 
 def short(x, n=700):
