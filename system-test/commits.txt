@@ -13,7 +13,7 @@ stream         bcf6670d776f75c5fee2d8d68d779202c09c86d7  ready
 hook           0d055417c2d6fd10960c3a655a9cbcca3d5011a3  ready
 remind         e602023dcc87826113a41c0192869935379c84f9  ready
 commit         e45c2f27cc7d41f98eb0c5ad9a656c20c5defa3d  ready
-dm             cf279ef7bf69b47d2e6dde4a132409cada2695dd  ready
+dm             2bd757c7e4ff47f3786b0df942b8c7428d83dd09  ready
 write          db0dec99a7d9b3212f013b06256a6b56c60dc591  ready
 waveform       8f28b127a0caab7fcd496a14267c56d2447c9ab3  ready
 calc           334dbe3021a075773604635acf426dff46cc32e9  ready

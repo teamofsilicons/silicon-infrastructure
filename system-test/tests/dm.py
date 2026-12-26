@@ -101,6 +101,30 @@ def once(w):
     assert (len(found), n) == (1, 1), f"{len(found)} messages and {n} tings"
 
 
+@test("One process of DM loses Ting: the others send the tings at once, and each once", needs=["accounts", "ting"])
+def cut_off(w):
+    from st import stack
+    ada, scout = w.carbon("ada"), w.silicon("scout")
+    lets_dm_ting(scout)
+    # Server and worker take tings from the same queue. This helper is the worker's only way to Ting.
+    worker = sorted(c.name for c in stack.mine("dm") if c.labels.get("part") == "worker")[0]
+    way, ws, waits, sent = stack.get(worker + "-side"), base.module("tests", "ting").listen(w, scout), [], []
+    way.stop(timeout=1)
+    try:
+        time.sleep(2)
+        for i in range(8):
+            t = time.time()
+            sent.append(write(ada.app("dm"), scout, f"Number {i} {secrets.token_hex(3)}"))
+            ws.wait(lambda _: about(ws, sent[-1]), 60, f"ting {i}, while {worker} can't reach Ting,"); waits.append(time.time() - t)
+    finally:
+        way.start()
+    time.sleep(3)
+    n = [len(about(ws, m)) for m in sent]; ws.close()
+    assert n == [1] * 8, f"the tings came {n} times"
+    assert max(waits) < 5, f"{worker} couldn't reach Ting, and that held up the others: seconds until each ting {[round(x, 1) for x in waits]}"
+    return f"the slowest ting took {max(waits):.1f} s"
+
+
 @test("access 37: Who lets only their contacts write hears from a stranger only after saving them in Contacts", needs=["accounts", "contacts"])
 def contacts_only(w):
     ben, dan = w.carbon("ben"), w.carbon("dan")
