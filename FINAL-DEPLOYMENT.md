@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 17:29 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 17:34 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai. Extend may start later (step 14).
@@ -19,24 +19,34 @@ More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact co
 **The move doesn't wait for Extend (CTO, 26 December).** If Extend is on `main` with all tests green before the pause, it goes along with the others.
 If not, it is stopped and copied together with them, its devices wait, and step 14 starts it on its own. The other 21 apps don't need it.
 
-## All steps at a glance
+## The whole move on one page
 
-| Step | What | Who | Time (estimate) | Apps off? | Can we go back? |
+**Before the pause: one working day, 6 to 8 hours. Nobody notices anything, and we can stop at any time.**
+
+| Step | What | Who | Time |
+|---|---|---|---|
+| 1 | Do what can't wait | AWS manager, co-CTO | 1 hour |
+| 2 | Finish AWS in Mumbai | AWS manager | 1 to 2 hours |
+| 3 | Everything is in `main`; GitHub builds all images | app managers, co-CTO | 1 hour |
+| 4 | Start the servers, store settings and keys | AWS manager, Websites manager | 1 hour |
+| 5 | Rehearsal with copies | AWS manager, infrastructure manager | 2 to 3 hours |
+
+**The day itself, if we begin at 09:00**
+
+| Clock | Step | What | Who | Time | Can we go back? |
 |---|---|---|---|---|---|
-| 1 | Do what can't wait | AWS manager, co-CTO | 1 hour | no | yes |
-| 2 | Finish AWS in Mumbai | AWS manager, infrastructure manager | 1 hour | no | yes |
-| 3 | Merge everything into `main` (has begun), then GitHub builds all images | app managers, co-CTO | merges: today; images: 1 hour | no | yes |
-| 4 | Start the servers, store the settings and keys | AWS manager, Websites manager | 1 hour | no | yes |
-| 5 | Rehearsal | AWS manager, infrastructure manager | 2 to 3 hours | no | yes |
-| 6 | **"We'll be back soon"**, then stop all old apps | co-CTO, AWS manager | 35 min | **yes** | yes |
-| 7 | Copy and compare | AWS manager | 30 min | **yes** | yes |
-| 8 | Put the data in place | infrastructure manager, AWS manager | 45 min | **yes** | yes |
-| 9 | Change what must be different in the copy | Accounts and Waveform managers | 15 min | **yes** | yes |
-| 10 | Start 17 apps (18 with Extend) and try each one | all managers | 90 min | **yes** | yes |
-| 11 | **Switch:** backends, then websites, then visitors come back | co-CTO, Websites manager | 45 min | **yes**, until this is done | only in the first minutes |
-| 12 | Start the last 4 apps | their managers | 30 min | only these 4 | no |
-| 13 | Watch | all | 1 hour | no | one app at a time |
-| 14 | **Extend on its own,** if it wasn't ready for the pause | Extend manager, AWS manager, co-CTO | 1 hour | only Extend, since step 6 | until its addresses change |
+| 09:00 | 6 | **The CTO says "go".** "We'll be back soon", then all old apps stop | co-CTO, AWS manager | 35 min | yes |
+| 09:35 | 7 | Copy everything and compare every row | AWS manager | 30 min | yes |
+| 10:05 | 8 | Put the data in place | AWS manager, infrastructure manager | 45 min | yes |
+| 10:50 | 9 | Change what must be different in the copy | AWS manager, Accounts and Waveform managers | 15 min | yes |
+| 11:05 | 10 | Start 17 apps (18 with Extend) and try each one | infrastructure manager, all app managers | 90 min | yes |
+| 12:35 | 11 | **The CTO sees the results and says yes.** Backends, then websites, then the visitors come back | co-CTO, Websites manager | 45 min | only in the first minutes |
+| 13:20 | 12 | Start Payments, DM, Commit and Remind | their managers | 30 min | no |
+| 13:50 | 13 | Watch | all | 1 hour | one app at a time |
+| later | 14 | Extend, if it wasn't ready in the morning | Extend manager, AWS manager, co-CTO | 1 hour | until its addresses change |
+
+**The CTO is needed twice:** at 09:00 and at about 12:35.
+**What can take longest:** repairs in step 10, and Apps' files in step 8 (10 GB through our own internet line). If we aren't done after 12 hours, we decide: go on, or start the old apps.
 
 **Where the times come from.** Measured on 26 December: the backup of everything took 20 minutes, and GitHub needed 4 to 12 minutes to build and test the image of one app on `main`.
 In a test cluster a new app was live after about 2 minutes. The rest is estimated.
@@ -54,12 +64,16 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 | All 21 apps are in `main`. Not every one of these versions has passed all its tests there yet. Extend is still missing, but the move doesn't wait for it | app managers |
 | 19 of 22 certificates still need their record at Namecheap (step 1). Extend also gets a new one, with its two addresses | co-CTO |
 | Vercel: 13 new projects (ten websites, three documentation sites). The sign-in tables of step 2 need their names | CTO, then Websites manager |
+| How the copy tool reaches the old databases and the new ones at the same time. Found on 26 December, when we walked through this page on paper | AWS manager, infrastructure manager |
+| One line in Accounts' `deploy/pod.yaml` (`ACCOUNTS_REPORT_RECIPIENTS` is optional), or its release is refused | Accounts manager |
 | Two new keys must have the same value at AWS and at Vercel. How they get there without anybody seeing them isn't decided | AWS manager, Websites manager |
 | The test of all apps together, with their final versions | system test |
 
 ## Before the pause: nobody notices anything
 
 ### Step 1. Do what can't wait
+**Who:** AWS manager (copies), co-CTO (Namecheap, mail). **Time:** 1 hour of work, spread until the day before the pause.
+
 - **Stream:** copy its file with the rooms (`rooms.json`) into the private backup, **before anybody does anything else on that server.** Stream has no regular backup. We have a copy from 26 December, 07:22 IST, but the file has changed since.
 - **Ring:** copy the files of its calls once more **before 27 December, 05:30 IST.** After that the old storage archives them.
 - **Browser:** copy its new recordings from the evening of 27 December on, once a day. The old storage deletes them after two days.
@@ -72,15 +86,22 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 **If it fails:** nothing is lost, because we only read and add. If Ring's date is missed, AWS needs up to 12 hours to bring a file back.
 
 ### Step 2. Finish AWS in Mumbai
-- Apply the newest Terraform, with this computer's address and GitHub's right to upload images. It may only add things, apart from who may reach the cluster and which websites may use the file buckets.
-- Make the two functions, for Briefcase's previews and Browser's videos (`terraform/production/5-functions`). Then put their addresses into `1-base`.
-- Make the 13 sign-in tables for the websites (`terraform/production/6-sign-ins`). The code is ready and off. It needs the name of each project at Vercel, so the projects come first. The websites are built with the tables' names, so the tables must exist before step 4.
-- Switch on the page "We'll be back soon" (`page_certificate` in `1-base`, then `back_soon_page` in `2-cluster`). The code is ready and off. Its certificate needs one more record at Namecheap. No visitor sees the page before step 6.
+**Who:** AWS manager; infrastructure manager reads each plan; co-CTO adds two records. **Time:** about 1 hour, and up to 1 more until AWS accepts the certificates.
+
+In this order, because each part needs the one before:
+
+1. **`1-base`:** buckets, rights, GitHub's right to upload images, and the certificate for the page "We'll be back soon" (`page_certificate`). It may only add things, apart from who may reach the cluster and which websites may use the file buckets.
+2. **The co-CTO adds the two new certificate records** at Namecheap: Extend's and the page's.
+3. **`5-functions`:** the two small programs for Briefcase's previews and Browser's videos. Their addresses then go into `1-base`.
+4. **`6-sign-ins`:** the 13 sign-in tables. It needs the name of each project at Vercel, so the projects come first. The websites are built with the tables' names, so the tables must exist before step 4.
+5. **`1-base` once more,** when AWS has accepted the certificates. **Then `2-cluster`,** with this computer's address and `back_soon_page`. No visitor sees that page before step 6.
 
 **Good when:** a second plan shows no changes.
 **If it fails:** nobody uses it yet. We repair it, or take it away again.
 
 ### Step 3. Everything is in `main`, and GitHub builds the images
+**Who:** app managers merge; co-CTO sets the switch and starts the runs. **Time:** 15 minutes for the first app alone, then about 45 for the others.
+
 **First the merges. They are done early and deploy nothing.** Each app's manager merges `next/pods` into `main` (steps in `MERGE.md`, private). From then on the commit on `main` counts.
 - On `main`, GitHub builds the image, runs all backend tests with it, and then stops at the switch `SILICON_DEPLOYS`. Nothing reaches AWS.
   Checked on 26 December in the runs of seven apps: the sign-in to AWS, the upload and the release were skipped.
@@ -88,16 +109,18 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 - `SILICON_DEPLOYS` stays unset until the CTO and the co-CTO start this deployment.
 
 **Then the images, when the deployment begins:**
-1. We protect `main` of this repo, and people from outside need our yes before their tests run.
+1. We protect `main` of this repo, and people from outside need our yes before their tests run. **Whoever runs `deploys/by_hand.py` must be allowed to push there,** or steps 8 and 10 stop. The sample app in step 5 proves it.
 2. An admin of our GitHub organization sets the region (`SILICON_AWS_REGION`), the account number as a secret (`SILICON_AWS_ACCOUNT`) and then `SILICON_DEPLOYS` = `images`. That means: upload, but put nothing live.
 3. In each app's repo, open the newest run of "Backend" on `main` and choose "Re-run all jobs". It builds and tests the image again and uploads it, 4 to 12 minutes per app, up to 20 at the same time.
    **Not tried yet:** whether a repeated run sees the new value of the switch. So one app goes first. If it doesn't, a small new commit on `main` starts a fresh run.
-4. DM, Present and Waveform build no image when only texts changed. Then step 8 names the last commit with an image: `deploys/by_hand.py release dm@COMMIT`.
+4. Some apps build no image when only texts changed, for example DM and Present. Then step 8 names the last commit with an image: `deploys/by_hand.py release dm@COMMIT`.
 
 **Good when:** every app has its image in our image store, and all old apps and websites still run.
 **If it fails:** `SILICON_DEPLOYS` = `off`. Nothing uses these images yet. One bad app is repaired on `main`; the others go on.
 
 ### Step 4. Start the servers, store the settings and keys
+**Who:** AWS manager (servers, keys), Websites manager (Vercel). **Time:** 1 hour, both at the same time.
+
 - `argocd/install/setup.sh` starts the servers and Argo CD, the program that puts new versions live.
 - A program copies today's settings and keys inside AWS into the new store. Nobody sees a value. It makes the few new ones and compares the names.
 - The Websites manager puts the settings of the websites into Vercel and builds all of them once more from `main`, still hidden. A website keeps the settings it was built with. After that nobody builds an old one again.
@@ -107,10 +130,12 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 **If it fails:** we remove them, and the costs stop.
 
 ### Step 5. Rehearsal
+**Who:** AWS manager, infrastructure manager. **Time:** 2 to 3 hours.
+
 1. **Sample app:** start it, open it, then pause it. Paused, its address must answer 503, **never 404.** Extend's devices delete their pairing after a 404.
    **"We'll be back soon":** ask the load balancer directly for all 23 page addresses. Each must answer 503 with the page. AWS doesn't say whether our kind of cluster allows this rule, so we try it here. If not, a tiny program shows the page.
 2. **Databases:** copy all of them while people work, and compare every row.
-3. **Files:** copy those of Briefcase, Browser and Ring to their new buckets now. In the pause we then only copy what changed. Also measure how long Apps' files take (10 GB). They come from a server and not from a file storage, so they are the slowest.
+3. **Files:** copy those of Briefcase, Browser and Ring to their new buckets now. In the pause we then only copy what changed. **Apps' files (10 GB) are the slowest:** they come from a server and go through our own internet line, about 15 to 20 minutes in each direction. So we fetch their backup now, and in the pause only what is new. Measure the way to Mumbai.
 4. **Inner addresses** (`terraform/production/3-names`): inside Mumbai the apps now find each other there. Everybody else still reaches the old servers.
 5. **Practice copies** of Contacts, Accounts and Interfaces, without any real key and without Ting.
 6. Clean up: delete the practice copies and their databases. Make the empty real ones with `move/new-databases.sh`.
@@ -121,6 +146,8 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 ## The pause: all apps are off
 
 ### Step 6. "We'll be back soon", then stop all old apps
+**Who:** co-CTO (Namecheap, 5 minutes), then AWS manager (30 minutes, 20 of them waiting for recordings and calls).
+
 **The CTO says "go".** From now on nobody releases anything the old way, because that would start an old app again.
 
 **Only one person changes addresses at Namecheap, always as a whole list.** Two at once undo each other. The one-by-one command would delete an address first, and many computers then remember for an hour that it doesn't exist.
@@ -144,6 +171,8 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **If it fails:** start the old programs again, in the order of step 10, then send the way-back list for the pages to Namecheap. About 25 minutes.
 
 ### Step 7. Copy and compare
+**Who:** AWS manager. **Time:** 30 minutes; databases and files run at the same time.
+
 - **Databases:** `move/all.sh` copies all of them from the same moment and compares every row. It refuses to start while anybody is still connected. Extend's is among them, even if Extend starts later.
 - **Files:** Briefcase, Browser and Ring, only what changed since step 5. Browser's recordings at the earliest 15 minutes after its stop.
 - **Before step 8 changes anything:** Commit, Payments and Write do their own check on the copy.
@@ -152,6 +181,8 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **If it fails:** one difference is enough, and we don't go on. Copy that database again into a new, empty one. If it happens twice, we start the old apps and look for the reason in peace.
 
 ### Step 8. Put the data in place
+**Who:** AWS manager; infrastructure manager reads the results. **Time:** 45 minutes, three apps at a time. Apps starts first, because it takes longest.
+
 - `deploys/by_hand.py release <apps>` records the 21 apps, still off, and Extend if it goes along. The cluster brings each database to the new version.
 - `move/send-files.sh <app>` brings the old files of Apps, Browser, Calc, Connect, Interfaces, Present, Ring, Starter, Stream, Ting and Write. Each app's own program compares every file and row.
 - Briefcase reads every copied file and compares it with its database. Remind's script sets the rights of its database users.
@@ -160,6 +191,8 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **If it fails:** that app stays off, and its message says why. Repair it, then `deploys/by_hand.py again <app>`, and send the files again. The old side was only read.
 
 ### Step 9. Change what must be different in the copy
+**Who:** AWS manager, with the lists of the Accounts and Waveform managers, who check the result. **Time:** 15 minutes.
+
 - **Accounts:** the addresses to which it reports to other apps, and the return addresses for sign-ins. We change them and never remove them, or waiting messages are lost.
 - **Waveform:** recordings that wait for Briefcase are kept longer, by the length of the pause.
 
@@ -167,6 +200,8 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **If it fails:** the old data still has the old addresses. Correct the line, or go back as in step 6.
 
 ### Step 10. Start 17 apps and try each one
+**Who:** infrastructure manager starts, each app's manager tries it. **Time:** 90 minutes: the first seven one after the other, the rest five at a time.
+
 `deploys/by_hand.py start <app>`, in this order:
 **Accounts, Organizations, Contacts, Apps, Interfaces, Ting, Hook, Briefcase, Starter, Stream, Ring, Browser, Calc, Connect, Present, Waveform, Write.** If Extend goes along, it comes after Stream.
 
@@ -182,6 +217,8 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 ## The switch
 
 ### Step 11. Backends, then websites, then the visitors
+**Who:** CTO says yes; co-CTO sends the lists; Websites manager puts the websites online. **Time:** 45 minutes.
+
 1. Ask every old database once more whether anybody wrote since the copy.
 2. **The CTO says yes.** With the next line installed programs come back and save new things, so this is the last moment to go back without losing anything.
 3. **Backends:** send the list that points the `backend.` addresses to Mumbai (not Extend's two), and Stream's own one. Each must answer; the four that are still off say 503.
@@ -194,6 +231,8 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **If it fails:** one app: its page stays on "We'll be back soon" while we repair it, and the others open. All of them: only in the first minutes, before anybody saved something, we go back. Pause the new apps, start the old ones, then the way-back lists and the old websites.
 
 ### Step 12. Start the last four apps
+**Who:** infrastructure manager starts; the managers of the four apps try them. **Time:** 30 minutes.
+
 1. **Payments:** somebody who was signed in before still gets in, and its log names no value that can't be opened. Otherwise stop it at once. Then compare every day of the pause with Razorpay, and look there: is the webhook on?
 2. **DM and Remind:** register their types of messages at Ting first.
 3. Start **DM**, then **Commit**, and **Remind** last. Each page opens when its app works.
@@ -202,12 +241,16 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **If it fails:** `deploys/by_hand.py pause` for the one that makes trouble. The others go on. **None of the four ever goes back to its old server** once it has charged or sent something, or the same thing happens twice.
 
 ### Step 13. Watch for an hour
+**Who:** all managers. **Time:** 1 hour.
+
 Errors, sign-ins, waiting messages. Switch on the two alarms of the load balancer. Leave `SILICON_DEPLOYS` at `images`.
 
 **Good when:** an hour passes without a new kind of error.
 **If one app fails:** `deploys/by_hand.py back <app> <version>`, or repair it and `release` again.
 
 ### Step 14. Extend on its own, if it wasn't ready for the pause
+**Who:** infrastructure manager starts, Extend manager tries it, AWS manager checks the data, co-CTO sends the list. **Time:** 1 hour.
+
 **When:** any time after step 11, best within two days. Its devices come back by themselves, also after days. But Accounts reports signed-out and deleted people to it for only 72 hours, and pairings that nobody uses can expire while it is off.
 **First:** Extend is in `main` with all tests green, and its image is in our image store (step 3). Its certificate, sign-in table and settings were made with the others in steps 2 and 4.
 

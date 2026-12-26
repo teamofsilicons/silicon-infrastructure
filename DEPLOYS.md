@@ -156,7 +156,8 @@ The shared parts are in `platform/` and `argocd/production/platform.yaml`, each 
 
 **This repo is public.** These settings make that safe:
 
-1. **Rule for `main`** (Settings, Rules): only through a pull request with one approval, no force push, no deletion. On the bypass list: **deploy keys**, nothing else. Allow only squash
+1. **Rule for `main`** (Settings, Rules): only through a pull request with one approval, no force push, no deletion. On the bypass list: **deploy keys**, nothing else. As long as somebody
+   releases with `deploys/by_hand.py`, that person must be on it too, because the script pushes to `main` directly. Allow only squash
    merging, because Argo CD compares the times of commits and a rebased commit keeps its old one. Don't make `check` a required check: it doesn't run for changes of texts only, and would then block them for ever.
 2. **Actions, General**: approval for **all external contributors**; the workflow token may only read; actions must be pinned to a full commit.
 3. **Who may start a workflow**: GitHub allows it to people and Apps with write access. So keep that list short. Even they get nothing from AWS on another branch than `main`.
