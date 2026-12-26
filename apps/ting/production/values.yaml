@@ -1,0 +1,89 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: ting
+environment: production
+group: core
+commit: a589182d75eb58bfa39fdc0f837c47b1b02efc87
+host: backend.ting.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/ting
+  digest: sha256:446b3316d1e13d44348fc4fd6fa2dcc303f4e2b184b6b74aac8b38ecbe012bc3
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 8Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    DATABASE_URL: DATABASE_URL
+    TING_ACCOUNTS_APP_SECRET: TING_ACCOUNTS_APP_SECRET
+    TING_ACCOUNTS_WEBHOOK_SECRET: TING_ACCOUNTS_WEBHOOK_SECRET
+    TING_ENCRYPTION_KEY: TING_ENCRYPTION_KEY
+    TING_BROWSER_ORIGINS: TING_BROWSER_ORIGINS
+    TING_TYPE_PREFIX_ALIASES: TING_TYPE_PREFIX_ALIASES
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+moveData:
+  commands:
+  - - /move-data
+    - --from
+    - /old/ting.sqlite
+  settings: {}
+  secrets: {}
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 256Mi
+    memory_limit: 1Gi
+    tmp: 8Mi
+  room: 2Gi
+workers: []
+jobs: []
+settings: {}
+buckets: []
+secrets:
+  path: /silicon/production/ting
+  version: '1'
+  shared:
+  - DATABASE_URL
+  - TING_ACCOUNTS_APP_SECRET
+  - TING_ACCOUNTS_WEBHOOK_SECRET
+  - TING_ENCRYPTION_KEY
+  - TING_BROWSER_ORIGINS
+  - TING_TYPE_PREFIX_ALIASES
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 60
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
