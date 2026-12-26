@@ -1,0 +1,115 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: dm
+environment: production
+group: app
+commit: cf279ef7bf69b47d2e6dde4a132409cada2695dd
+host: backend.dm.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/dm
+  digest: sha256:ea5169e43648d271d28e1904ccfeea071ffaaf97f7e8cc45a349126fa6c7a175
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    DM_ACCOUNTS_WEBHOOK_SECRET: DM_ACCOUNTS_WEBHOOK_SECRET
+    DM_APP_SECRET: DM_APP_SECRET
+    DM_DATABASE_URL: DM_DATABASE_URL
+    DM_DATA_KEY: DM_DATA_KEY
+    DM_DEEPGRAM_API_KEY: DM_DEEPGRAM_API_KEY
+    DM_GIPHY_API_KEY: DM_GIPHY_API_KEY
+    DM_POSTMARK_SERVER_TOKEN: DM_POSTMARK_SERVER_TOKEN
+    DM_PROOF_ISSUERS: DM_PROOF_ISSUERS
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /server
+  - worker
+  health: true
+  reachable: false
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 50m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 3
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
+  settings: {}
+  secrets:
+    DM_DATABASE_URL: DM_DATABASE_URL
+    DM_APP_SECRET: DM_APP_SECRET
+    DM_ACCOUNTS_WEBHOOK_SECRET: DM_ACCOUNTS_WEBHOOK_SECRET
+    DM_DATA_KEY: DM_DATA_KEY
+    DM_GIPHY_API_KEY: DM_GIPHY_API_KEY
+    DM_DEEPGRAM_API_KEY: DM_DEEPGRAM_API_KEY
+    DM_POSTMARK_SERVER_TOKEN: DM_POSTMARK_SERVER_TOKEN
+    DM_PROOF_ISSUERS: DM_PROOF_ISSUERS
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  DM_ENVIRONMENT: production
+buckets: []
+secrets:
+  path: /silicon/production/dm
+  version: '1'
+  shared:
+  - DM_ACCOUNTS_WEBHOOK_SECRET
+  - DM_APP_SECRET
+  - DM_DATABASE_URL
+  - DM_DATA_KEY
+  - DM_DEEPGRAM_API_KEY
+  - DM_GIPHY_API_KEY
+  - DM_POSTMARK_SERVER_TOKEN
+  - DM_PROOF_ISSUERS
+  migrate:
+  - DM_MIGRATOR_DATABASE_URL
+  - DM_PROOF_ISSUERS
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 610
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false

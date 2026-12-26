@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/dm
+  digest: sha256:ea5169e43648d271d28e1904ccfeea071ffaaf97f7e8cc45a349126fa6c7a175
+commit: cf279ef7bf69b47d2e6dde4a132409cada2695dd
+repo: teamofsilicons/silicon-dm
+released_at: '2026-12-26T14:47:41Z'
