@@ -1,20 +1,10 @@
 # What the system test runs: app, commit, state. "ready" = the app's own tests passed for exactly this commit.
 # These are the commits of each app's main.
+accounts       1d2af1d17c8a4bd2e8a0efcf584a1a341fcc9b4d  ready
 apps           a12dc02068414500f70e18b88a026fd5696665f9  ready
-ting           24ddab018ff8cd9bea42ec1b5ae7d3171ee946ae  ready
+ting           a589182d75eb58bfa39fdc0f837c47b1b02efc87  ready
+organizations  291d0e0962cbf5bea7de3310f72fb375696ae2c9  ready
+contacts       25790199cae1860e7b2b576812402ad6110893dc  ready
 payments       132fa98822edafd63669c8baef2262524615439b  ready
-briefcase      45b5d999364d54d9f5a27938a5979f1509283db1  ready
-starter        7e5058e2ace51297f25a65b44cd8a74cfdb3abb6  ready
-stream         dc58814e34aa0954b7f0b3027f07d073d553e6c8  ready
-hook           662cfb7285a0b6f513e5bc6cba4d7ce4aa1bea83  ready
-remind         b0ec1d3111da332a1ad4fbade6f451c91642f4d0  ready
-commit         993dc356360fb251592c0ae48cf3d355f7e07e1a  ready
-dm             93f807484541862d5b42b0a72cba30eda5f4ab25  ready
-write          db0dec99a7d9b3212f013b06256a6b56c60dc591  ready
-waveform       e87a3ce005678f3bb1e746e3b202993460172a12  ready
-calc           1a40983b45740ef03977524d2c6913ff468b325b  ready
-present        32f208923f10d79991142447363d59fb44163f0b  ready
-browser        5134885ba73fc0b4cd131a0c2e90d2ef83aaec98  ready
-connect        0cea827c04bdb5b5fc052eee2746c7699066b3b6  ready
-extend         159eeaf36ef1148e0f0a648ecb1de8d6bf07ccdc  ready
-ring           a98e56d297092552cea1adcf1685702374caff77  ready
+interfaces     4facbd6bb45b0df46e60385beb7df4cdf67f8897  ready
+stream         bcf6670d776f75c5fee2d8d68d779202c09c86d7  ready
