@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/accounts
+  digest: sha256:06f2d68ad546525ad6ba7320dde904156633b77c3e5a1c8629af827352c49b4c
+commit: 1d2af1d17c8a4bd2e8a0efcf584a1a341fcc9b4d
+repo: teamofsilicons/silicon-accounts
+released_at: '2026-12-26T13:38:22Z'
