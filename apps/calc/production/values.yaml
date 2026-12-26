@@ -6,7 +6,7 @@ commit: 334dbe3021a075773604635acf426dff46cc32e9
 host: backend.calc.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/calc
   digest: sha256:2f40422d82eb477bd655376660dbecd7e8c4f7c8db6d0a3dcf7f3e47a2ce1657
@@ -38,20 +38,6 @@ migrate:
   command:
   - /server
   - migrate
-moveData:
-  commands:
-  - - /server
-    - move-data
-    - /old
-  settings: {}
-  secrets: {}
-  beforeMigrate: false
-  size:
-    cpu: 250m
-    memory: 256Mi
-    memory_limit: 1Gi
-    tmp: 3Gi
-  room: 2Gi
 workers: []
 jobs: []
 settings: {}
