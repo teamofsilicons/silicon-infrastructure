@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/core
+  digest: sha256:359ae9d91a2a6f715cbf875ebb9be27a1b21540aa63210258b85329d05dfc9bc
+commit: f5d7e7636f85ab2ab197fcc864765f421a874f91
+repo: teamofsilicons/silicon-core-mcp
+released_at: '2026-12-26T19:48:43Z'

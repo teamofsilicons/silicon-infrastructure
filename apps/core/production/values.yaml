@@ -1,0 +1,69 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: core
+environment: production
+group: app
+commit: f5d7e7636f85ab2ab197fcc864765f421a874f91
+host: backend.core.teamofsilicons.com
+alsoHosts:
+- core.teamofsilicons.com
+practice: false
+paused: true
+image:
+  repository: silicon/core
+  digest: sha256:359ae9d91a2a6f715cbf875ebb9be27a1b21540aa63210258b85329d05dfc9bc
+cpuRequest: ''
+server:
+  command:
+  - /nodejs/bin/node
+  - /app/server.js
+  - serve
+  size:
+    cpu: 50m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: stop_first
+  secrets:
+    DATABASE_URL: DATABASE_URL
+    MCP_STORAGE_KEY: MCP_STORAGE_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /nodejs/bin/node
+  - /app/server.js
+  - migrate
+workers: []
+jobs: []
+settings: {}
+buckets: []
+secrets:
+  path: /silicon/production/core
+  version: '1'
+  shared:
+  - DATABASE_URL
+  - MCP_STORAGE_KEY
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 60
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
