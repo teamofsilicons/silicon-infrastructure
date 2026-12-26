@@ -2,14 +2,14 @@
 app: connect
 environment: production
 group: app
-commit: 0cea827c04bdb5b5fc052eee2746c7699066b3b6
+commit: dcb1c57e91f9d17dfbdee6113d7b477eb169f91a
 host: backend.connect.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/connect
-  digest: sha256:5868831ae0833815e1fa00c601194f911faec35574fb2281825a1c3e1d3f3b65
+  digest: sha256:e856074090369ab98704717bef6afbc1322d6dada2daa8a9a0a4fbde263ec060
 cpuRequest: ''
 strictSpread: false
 server:
