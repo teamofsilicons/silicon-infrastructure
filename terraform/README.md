@@ -16,6 +16,8 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/8-small-server` | One small server for older programs of ours outside the cluster, on the shared Postgres | about $13 a month |
 | `production/9-checker` | The server that checks Linux packages for Apps, locked away in a network of its own. It takes the place of `4-checker` | about $15 a month |
 | `production/10-beetle` | Beetle's server, made from an image of its old one. Users' AIs run programs on it, so it can't reach our private network | about $62 a month with 200 GB and `m6a.large` |
+| `production/11-uploads` | Where the website for developers puts large files for a day, until Apps has them | cents |
+| `backups` | One private bucket for copies that stay. Used twice: `purpose` says what for, and each has its own state | 2.5 cents a GB |
 | `modules/` | The building blocks of the folders above | |
 
 The servers themselves and the load balancers are not here. The cluster makes them, after the settings in `platform/`.

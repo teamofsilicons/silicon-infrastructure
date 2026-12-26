@@ -25,16 +25,17 @@ one() { # $1 name, $2 folder, $3 command after init
 }
 # First and alone, because it fills the shared provider cache. The others then only read it.
 one state-bucket terraform/state-bucket "terraform validate -no-color"; started=$((started + 1))
+one backups terraform/backups "terraform validate -no-color"; started=$((started + 1))
 cp terraform/state-bucket/.terraform.lock.hcl tests/terraform/
-[ "${LOCKS:-}" = 1 ] && for r in 1-base 2-cluster 3-names 4-checker 5-functions 6-sign-ins 7-helper 8-small-server 9-checker 10-beetle; do cp terraform/state-bucket/.terraform.lock.hcl "terraform/production/$r/" 2>/dev/null; done
-for r in 1-base 2-cluster 3-names 4-checker 5-functions 6-sign-ins 7-helper 8-small-server 9-checker 10-beetle; do
+[ "${LOCKS:-}" = 1 ] && for r in 1-base 2-cluster 3-names 4-checker 5-functions 6-sign-ins 7-helper 8-small-server 9-checker 10-beetle 11-uploads; do cp terraform/state-bucket/.terraform.lock.hcl "terraform/production/$r/" 2>/dev/null; done
+for r in 1-base 2-cluster 3-names 4-checker 5-functions 6-sign-ins 7-helper 8-small-server 9-checker 10-beetle 11-uploads; do
   [ -f "terraform/production/$r/main.tf" ] || continue
   one $r "terraform/production/$r" "terraform validate -no-color" & started=$((started + 1))
 done
 one tests tests/terraform "terraform test -no-color" & started=$((started + 1))
 wait
 if [ "${LOCKS:-}" = 1 ]; then
-  for r in state-bucket production/1-base production/2-cluster production/3-names production/4-checker production/5-functions production/6-sign-ins production/7-helper production/8-small-server production/9-checker production/10-beetle; do
+  for r in state-bucket production/1-base production/2-cluster production/3-names production/4-checker production/5-functions production/6-sign-ins production/7-helper production/8-small-server production/9-checker production/10-beetle production/11-uploads; do
     [ -f "terraform/$r/main.tf" ] || continue
     n=$(basename $r)
     ( cd "terraform/$r" && terraform providers lock -platform=linux_arm64 -platform=linux_amd64 -platform=darwin_arm64 -no-color ) > "$out/lock-$n.txt" 2>&1 \

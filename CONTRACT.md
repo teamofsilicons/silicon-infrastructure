@@ -26,6 +26,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 | `terraform/production/8-small-server` | One small server for older programs outside the cluster. It reaches the shared Postgres |
 | `terraform/production/9-checker` | Apps' package checker, in a network of its own. Only Apps reaches it, on 4312 |
 | `terraform/production/10-beetle` | Beetle's server, in the cluster's network, but without a way into it |
+| `terraform/production/11-uploads` | Bucket and role for large files on their way from the website for developers to Apps |
 | `.github/workflows/` | `deploy.yml` and `check.yml`, which every app repo calls; `record-release.yml`; this repository's own checks |
 | `deploys/` | Scripts of the deploy workflow |
 | `move/` | Copying and comparing databases |

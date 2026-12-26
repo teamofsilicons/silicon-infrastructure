@@ -1,5 +1,7 @@
-# The bucket for the backups made before the move to pods. Made once, used by nothing else.
-# Nothing in it is ever deleted by itself. Two weeks after everything is live, a person decides.
+# A private bucket for copies that only a few people may read. Nothing in it is ever deleted by itself.
+# Used twice, each with its own settings and its own state (`-backend-config="key=..."`):
+# - "before-pods": the backups made before the move to pods. Two weeks after everything is live, a person decides.
+# - "kept-for-good": what we never delete.
 
 terraform {
   required_version = ">= 1.11, < 2.0"
@@ -21,6 +23,16 @@ variable "bucket" {
 variable "region" {
   type    = string
   default = "us-east-1" # where most of the old servers are. One bucket for all regions
+}
+
+variable "purpose" {
+  description = "Label of the bucket: before-pods for the backups of the move, kept-for-good for what is never deleted"
+  type        = string
+  default     = "before-pods"
+  validation {
+    condition     = contains(["before-pods", "kept-for-good"], var.purpose)
+    error_message = "before-pods or kept-for-good."
+  }
 }
 
 variable "account_id" {
@@ -47,7 +59,7 @@ provider "aws" {
   region              = var.region
   allowed_account_ids = [var.account_id]
   default_tags {
-    tags = { "project" = "silicon-pods", "purpose" = "before-pods", "managed-by" = "terraform" }
+    tags = { "project" = "silicon-pods", "purpose" = var.purpose, "managed-by" = "terraform" }
   }
 }
 
