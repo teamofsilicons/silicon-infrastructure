@@ -7,7 +7,7 @@ host: backend.extend.teamofsilicons.com
 alsoHosts:
 - api.extend.teamofsilicons.com
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/extend
   digest: sha256:b9d3a90dff0648a83f1e68b25601937ebeec49e803d025dca6330fcfb60eea05
