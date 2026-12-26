@@ -51,7 +51,7 @@ template:
       - name: script
         configMap: { name: {{ .Values.app }}-watch }
 {{- end }}
-{{- if eq .Values.installer "argocd" }}
+{{- if and (eq .Values.installer "argocd") (not .Values.paused) }}
 {{- $name := printf "%s-watch" .Values.app }}
 {{- $labels := include "backend.labels" (list $ "watch") }}
 {{- $first := include "backend.order" (list $ "1" "") }}
