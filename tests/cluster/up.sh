@@ -65,7 +65,7 @@ case "$parts" in *" certificates "*)
   issuer() { printf 'apiVersion: cert-manager.io/v1\nkind: ClusterIssuer\nmetadata: { name: letsencrypt }\nspec: { ca: { secretName: trial-ca } }\n' | kube apply -f -; }
   until_true 60 "cert-manager" issuer; say "cert-manager runs";;
 esac
-kube -n trial rollout status deployment --timeout=180s >/dev/null
+kube -n trial wait --for=condition=Available deployment --all --timeout=180s >/dev/null
 for part in coredns metrics-server; do   # they stay on the first server, so that a test may stop the others. The restart also loads our names
   kube -n kube-system patch deployment "$part" -p '{"spec":{"template":{"spec":{"nodeSelector":{"node-role.kubernetes.io/control-plane":"true"}}}}}' >/dev/null
   kube -n kube-system rollout status deployment "$part" --timeout=120s >/dev/null
