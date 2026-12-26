@@ -10,7 +10,8 @@ files:
 - name: audio
   holds: Recordings of calls, voicemail and greetings
   browser: true
-aws: []
+aws:
+- s3:RestoreObject
 valkey: true
 other: []
 tcp:
