@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 16:42 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 16:44 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai.
@@ -123,6 +123,7 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 **The CTO says "go".** From now on nobody releases anything the old way, because that would start an old app again.
 
 **Only one person changes addresses at Namecheap, always as a whole list.** Two at once undo each other. The one-by-one command would delete an address first, and many computers then remember for an hour that it doesn't exist.
+The way back is a list too, made fresh from what is there at that moment. **Never send an old saved list:** it would delete newer records, for example those of our certificates.
 
 **First the visitors:** the co-CTO sends the list "closed" to Namecheap. All 23 page addresses (22 apps and Developers) then lead to the new load balancer, which shows "We'll be back soon" with 503.
 After 2 to 5 minutes a script asks all 23. Only when each one shows the page, we stop the apps:
@@ -138,7 +139,7 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 **The old addresses may only say "away" (502 or 503) or nothing.** Never "OK": Razorpay would think its message arrived. Never "not found": installed programs would throw away their sign-in.
 
 **Good when:** no program is connected to any old database, and every old address says "away".
-**If it fails:** start the old programs again, in the order of step 10, then send today's saved list of addresses to Namecheap. About 25 minutes.
+**If it fails:** start the old programs again, in the order of step 10, then send the way-back list for the pages to Namecheap. About 25 minutes.
 
 ### Step 7. Copy and compare
 - **Databases:** `move/all.sh` copies all of them from the same moment and compares every row. It refuses to start while anybody is still connected.
@@ -167,13 +168,14 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 `deploys/by_hand.py start <app>`, in this order:
 **Accounts, Organizations, Contacts, Apps, Interfaces, Ting, Hook, Briefcase, Starter, Stream, Extend, Ring, Browser, Calc, Connect, Present, Waveform, Write.**
 
-- Try each app directly at the new load balancer, with a test account: read something old, open something encrypted, save something new.
+- **Nobody opens a `backend.` address by name yet.** Ten of them don't exist before step 11, and a network that asks too early can remember "no such name" for up to an hour. Ask the load balancer directly (`curl --connect-to`).
+- Try each app that way, with a test account: read something old, open something encrypted, save something new.
 - **Payments, DM, Commit and Remind stay off,** because they charge or send by themselves.
 - The websites can't be tried yet. They need the addresses of step 11.
 
 **Good when:** `/readyz` is good, and each app's manager says yes.
 **If it fails:** one app: `deploys/by_hand.py pause <app>`, repair, start again. Without Accounts nothing works: if it can't be repaired, we go back.
-**All the way back:** pause all apps, wait until nothing runs in Mumbai, start the old ones, then send today's saved list of addresses. What we saved as a test is gone. A few emails and messages may arrive twice.
+**All the way back:** pause all apps, wait until nothing runs in Mumbai, start the old ones, then send the way-back list for the pages. What we saved as a test is gone. A few emails and messages may arrive twice.
 
 ## The switch
 
@@ -187,7 +189,7 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 7. **At the very end:** new websites may publish themselves again. Then the co-CTO sends the list "open", and the visitors come back. Payments, DM, Commit and Remind keep the page until step 12.
 
 **Good when:** every address answers from Mumbai or Vercel, and a person can sign in on each website.
-**If it fails:** one app: its page stays on "We'll be back soon" while we repair it, and the others open. All of them: only in the first minutes, before anybody saved something, we go back. Pause the new apps, start the old ones, old addresses, old websites.
+**If it fails:** one app: its page stays on "We'll be back soon" while we repair it, and the others open. All of them: only in the first minutes, before anybody saved something, we go back. Pause the new apps, start the old ones, then the way-back lists and the old websites.
 
 ### Step 12. Start the last four apps
 1. **Payments:** somebody who was signed in before still gets in, and its log names no value that can't be opened. Otherwise stop it at once. Then compare every day of the pause with Razorpay, and look there: is the webhook on?
