@@ -430,7 +430,7 @@ def one_copy_goes(w):
     finally:
         busy.end()
 
-    cost = Counter()
+    cost, since_door = Counter(), {a: [] for a in faults}
     for app, t0, t1, what, text in sorted(busy.bad, key=lambda x: x[1]):
         broken = not isinstance(what, int) and what != "wrong" or isinstance(what, int) and what >= 500
         killed = next((a for a, how, x, y in changes if how == "killed" and t0 <= y and t1 >= x), None)
@@ -440,6 +440,7 @@ def one_copy_goes(w):
             cost[(app, "the door")] += 1; continue
         near = next((f"{a} was {how}" for a, how, x, y in reversed(changes) if t0 >= x - 1), "before the first stop")
         door = min((t1 - x for x in stack.turned if t1 >= x), default=0)
+        since_door[app].append(door)
         near += f", {time.strftime('%H:%M:%S', time.gmtime(t1))} UTC, {door:.2f} s after the door got new settings"
         faults[app].append(f"{'a wrong answer' if what == 'wrong' else what} while {near}: {text}")
 
@@ -483,6 +484,9 @@ def one_copy_goes(w):
         near = [min((t - x for x in stack.turned if t >= x), default=0) for t in repeats]
         print(f"copies | ting asked Accounts or Apps once more {len(repeats)} times, {sum(x < 2 for x in near)} of them within 2 s after the door got new settings; seconds: "
               + " ".join(f"{x:.1f}" for x in near[:40]))
+    for a, x in since_door.items():
+        if x:
+            print(f"copies | {a}: {len(x)} wrong answers or errors, seconds after the door got new settings: " + " ".join(f"{s:.2f}" for s in x[:60]))
     wrong = {a: x for a, x in faults.items() if x}
     assert not wrong, "\n      ".join(f"{a}: {len(x)} faults. " + " ;; ".join(dict.fromkeys(x[:4])) for a, x in wrong.items())
     return f"{len(apps)} backends, {sum(r[0] for r in rows.values() if r[0] != '-')} saved things, {sum(cost.values()) - door} requests repeated after a kill"

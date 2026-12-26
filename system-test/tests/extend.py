@@ -212,3 +212,83 @@ def copy_stops(w):
         stack.get(one).start()
         stack.ready(one, 60)
     p.close()
+
+
+def box(who):
+    """Everything in this person's inbox: [(kind, data as text)]"""
+    return [(t["type"], str(t["data"])) for t in base.module("tests", "trouble").everything(who)]
+
+
+@test("The copy that does the timed work goes away while all four kinds of ting wait: the other copy sends them, each once", needs=["ting"], last=True)
+def timed_work(w):
+    from st import stack
+    from st.people import Carbon, Silicon
+    db, lasts = base.app_id(APP).replace("-", "_"), []
+
+    def ask(query, *values):
+        with stack.pg(db) as c:
+            r = c.execute(query, values).fetchone()
+        return r and r[0]
+    holder = lambda: ask("select copy_id from extend_global.leases where name = 'timed-work' and expires_at > now()")
+
+    for how in ("stopped", "killed"):
+        # New people each time: Extend sends a Carbon at most six tings about waking in an hour.
+        ada = Carbon("tara"); scout, helper = Silicon("sam", ada), Silicon("hugo", ada)
+        phones = {x: new_phone(ada, scout, helper) for x in ("used", "woken", "declined", "asleep")}
+        names = (w.copies(APP) * 2)[:2]
+        first = Phone(phones["used"][1], names[0]); ready(w, ada, phones["used"][0])
+        here = until("the database knows the phone", lambda: ask("select copy_id from extend_global.connections where device_id = %s", phones["used"][0]), 10)
+        had = until("a copy does the timed work", holder, 45)
+        one, two = names if had == here else names[::-1]
+        first.close()
+        live = [Phone(credential, two) for _, credential in phones.values()]
+        [ready(w, ada, device) for device, _ in phones.values()]
+        at_two = lambda who: w.direct(two, bearer=who.token(APP))
+
+        def wake_up(x):
+            return at_two(scout).post(f"/api/v2/devices/{phones[x][0]}/wake-requests", {"type": "wake_request", "data": {"reason": "An OTP please " + secrets.token_hex(3)}}, expect=201, key=True)["data"]["wake_id"]
+        until("Extend may notify the Carbon", lambda: at_two(ada).get("/api/v2/ting-registration")["data"]["status"] == "on", 20)
+        start(at_two(scout), phones["used"][0])
+        asked = {x: wake_up(x) for x in ("woken", "declined")}
+        until("the Carbon hears of both", lambda: all(any(k == "extend.deviceWakeRequested" and i in d for k, d in box(ada)) for i in asked.values()), 40, 2)
+        until("Extend may write to the Silicon", lambda: any(s["app_id"] == base.app_id(APP) and s["active"] for s in scout.app("ting").get("/v1/subscriptions")["items"]), 30)
+
+        # Ting is away. Every first try fails now, and only the copy with the timed work tries again.
+        tings, reason = stack.copies("ting"), "Two minutes please " + secrets.token_hex(3)
+        try:
+            for n in tings:
+                stack.get(n).stop(timeout=35)
+            r = at_two(helper).post(f"/api/v2/devices/{phones['used'][0]}/requests", {"type": "request", "data": {"reason": reason}}, expect=201, key=True)["data"]
+            for x in asked:
+                at_two(ada).post(f"/api/v2/devices/{phones[x][0]}/wake-requests/answer", {"type": "wake_answer", "data": {"answer": x}}, key=True)
+            want = [(scout, "extend.deviceRequested", reason), (ada, "extend.deviceWakeRequested", wake_up("asleep")),
+                    (scout, "extend.deviceWoken", asked["woken"]), (scout, "extend.deviceWakeDeclined", asked["declined"])]
+            state = next(x["delivery"] for x in at_two(helper).get("/api/v2/requests")["data"]["items"] if x["request_id"] == r["request_id"])
+            assert state == "pending", f"Ting was away, and still the request is {state}"
+            assert holder() == had, "the timed work moved before the test took its copy away"
+            c = stack.get(one)
+            c.kill() if how == "killed" else c.stop(timeout=90)
+            gone = time.time()
+            c.reload()
+            assert how == "killed" or c.attrs["State"]["ExitCode"] == 0, f"{one} was asked to stop and ended with {c.attrs['State']['ExitCode']}"
+        finally:
+            for n in tings:
+                stack.start_again(n)
+            if one == two:  # production runs one copy for now, so the same one comes back
+                stack.start_again(one, 60)
+        there = lambda: [sum(k == kind and what in d for k, d in box(who)) for who, kind, what in want]
+        missing = lambda: [kind for n, (_, kind, _) in zip(there(), want) if not n]
+        try:
+            try:
+                until("all four tings", lambda: not missing(), 150, 3)
+            except AssertionError:
+                raise AssertionError(f"{one} was {how}, and 150 s after Ting was back these have not come: {', '.join(missing())}") from None
+            lasts.append(f"{how}: all four after {time.time() - gone:.0f} s")
+            assert holder() not in (None, had), "nobody else took over the timed work"
+        finally:
+            if one != two:
+                stack.start_again(one, 60)
+        time.sleep(5)
+        assert there() == [1, 1, 1, 1], f"{one} was {how}: the four tings came {there()} times"
+        [p.close() for p in live]
+    return "; ".join(lasts)
