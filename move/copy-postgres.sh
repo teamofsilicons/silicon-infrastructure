@@ -83,7 +83,8 @@ put() {
 }
 
 rights_back() {
-  rights "$NEW_URL" > "$d/new.rights"; local gone; gone=$(comm -23 <(sort "$d/old.rights") <(sort "$d/new.rights"))
+  rights "$NEW_URL" > "$d/new.rights"; local gone me; me=$(sql -d "$NEW_URL" -c 'select pg_get_userbyid(datdba) from pg_database where datname = current_database()')
+  gone=$(comm -23 <(sort "$d/old.rights") <(sort "$d/new.rights") | awk -F'\t' -v me="$me" '$3 != me') # the owner has every right anyway
   [ -z "$gone" ] && { echo "All $(wc -l < "$d/old.rights" | tr -d ' ') old rights are there."; return 0; }
   echo "MISSING RIGHTS (thing, name, user, right, may pass it on):"; head -20 <<< "$gone"; return 1
 }
