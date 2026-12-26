@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 17:34 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 17:35 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai. Extend may start later (step 14).
@@ -28,7 +28,7 @@ If not, it is stopped and copied together with them, its devices wait, and step 
 | 1 | Do what can't wait | AWS manager, co-CTO | 1 hour |
 | 2 | Finish AWS in Mumbai | AWS manager | 1 to 2 hours |
 | 3 | Everything is in `main`; GitHub builds all images | app managers, co-CTO | 1 hour |
-| 4 | Start the servers, store settings and keys | AWS manager, Websites manager | 1 hour |
+| 4 | Start the servers, store settings and keys | AWS manager, Websites manager; the CTO starts one command | 1 hour |
 | 5 | Rehearsal with copies | AWS manager, infrastructure manager | 2 to 3 hours |
 
 **The day itself, if we begin at 09:00**
@@ -45,7 +45,7 @@ If not, it is stopped and copied together with them, its devices wait, and step 
 | 13:50 | 13 | Watch | all | 1 hour | one app at a time |
 | later | 14 | Extend, if it wasn't ready in the morning | Extend manager, AWS manager, co-CTO | 1 hour | until its addresses change |
 
-**The CTO is needed twice:** at 09:00 and at about 12:35.
+**The CTO is needed three times:** for one command in step 4, and on the day at 09:00 and at about 12:35.
 **What can take longest:** repairs in step 10, and Apps' files in step 8 (10 GB through our own internet line). If we aren't done after 12 hours, we decide: go on, or start the old apps.
 
 **Where the times come from.** Measured on 26 December: the backup of everything took 20 minutes, and GitHub needed 4 to 12 minutes to build and test the image of one app on `main`.
@@ -66,7 +66,7 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 | Vercel: 13 new projects (ten websites, three documentation sites). The sign-in tables of step 2 need their names | CTO, then Websites manager |
 | How the copy tool reaches the old databases and the new ones at the same time. Found on 26 December, when we walked through this page on paper | AWS manager, infrastructure manager |
 | One line in Accounts' `deploy/pod.yaml` (`ACCOUNTS_REPORT_RECIPIENTS` is optional), or its release is refused | Accounts manager |
-| Two new keys must have the same value at AWS and at Vercel. How they get there without anybody seeing them isn't decided | AWS manager, Websites manager |
+| The websites' keys must get from our store at AWS to Vercel. The program for it is ready and tested with made-up values, never with the real Vercel. The CTO starts it in step 4, because it hands keys to another company | CTO, AWS manager |
 | The test of all apps together, with their final versions | system test |
 
 ## Before the pause: nobody notices anything
@@ -119,11 +119,12 @@ In this order, because each part needs the one before:
 **If it fails:** `SILICON_DEPLOYS` = `off`. Nothing uses these images yet. One bad app is repaired on `main`; the others go on.
 
 ### Step 4. Start the servers, store the settings and keys
-**Who:** AWS manager (servers, keys), Websites manager (Vercel). **Time:** 1 hour, both at the same time.
+**Who:** AWS manager (servers, keys), CTO (one command), Websites manager (Vercel). **Time:** 1 hour.
 
 - `argocd/install/setup.sh` starts the servers and Argo CD, the program that puts new versions live.
 - A program copies today's settings and keys inside AWS into the new store. Nobody sees a value. It makes the few new ones and compares the names.
-- The Websites manager puts the settings of the websites into Vercel and builds all of them once more from `main`, still hidden. A website keeps the settings it was built with. After that nobody builds an old one again.
+- **The CTO starts one command** that brings the websites' keys from that store to Vercel. Nobody sees them, but they pass through the memory of this Mac for a moment.
+- Then the Websites manager puts the other settings of the websites into Vercel and builds all of them once more from `main`, still hidden. A website keeps the settings it was built with. After that nobody builds an old one again.
 - The three documentation sites need no backend and can move now.
 
 **Good when:** four parts say "Healthy", no name is missing, and every website has a finished build. From now on we also pay for the servers.
@@ -156,7 +157,7 @@ The way back is a list too, made fresh from what is there at that moment. **Neve
 **First the visitors:** the co-CTO sends the list "closed" to Namecheap. All 23 page addresses (22 apps and Developers) then lead to the new load balancer, which shows "We'll be back soon" with 503.
 After 2 to 5 minutes a script asks all 23. Only when each one shows the page, we stop the apps:
 
-1. **Look first.** Payments: no payment or refund is running, and no bank transfer is under way. Connect: its program reads a fresh backup without an error.
+1. **Look first.** Payments: no payment or refund is running, and no bank transfer is under way. Connect: its program reads a fresh backup without an error. **All settings and keys are compared once more** with those of step 4, in case somebody changed one since.
 2. **No new work:** Browser, Waveform and Ring take nothing new and finish what runs, at most 20 minutes.
 3. **Everything that starts an old app by itself:** the backup timers. The AWS group that replaces Briefcase's server has been paused since 26 December; check that it still is.
 4. **Remind, Commit, Payments and DM.** Remind's sender must stop before Ting, Accounts and Hook, or it gives up reminders.
@@ -251,18 +252,20 @@ Errors, sign-ins, waiting messages. Switch on the two alarms of the load balance
 ### Step 14. Extend on its own, if it wasn't ready for the pause
 **Who:** infrastructure manager starts, Extend manager tries it, AWS manager checks the data, co-CTO sends the list. **Time:** 1 hour.
 
-**When:** any time after step 11, best within two days. Its devices come back by themselves, also after days. But Accounts reports signed-out and deleted people to it for only 72 hours, and pairings that nobody uses can expire while it is off.
+**When:** any time after step 11, **at most two days after the stop.** Its manager read the code of every released version: while the address answers 502 or 503, devices keep their pairing and try again at least once a minute.
+But Accounts reports signed-out and deleted people to it for only 72 hours, and pairings that nobody uses go on running out while it is off.
 **First:** Extend is in `main` with all tests green, and its image is in our image store (step 3). Its certificate, sign-in table and settings were made with the others in steps 2 and 4.
 
 1. **Data:** ask its old database whether anybody wrote since step 7 (`move/copy-postgres.sh still`). If somebody did, copy it once more into a new, empty database.
-2. `deploys/by_hand.py release extend`, then `start extend`. No address leads there yet, so ask the load balancer directly, as in step 10. The new database must hold as many paired devices as the old one.
-3. The co-CTO sends the list with **Extend's two addresses.** A device that was paired before must come back online by itself.
-4. Put its new website online and sign in once. Then its page opens for visitors.
-5. If more than 72 hours have passed: Accounts sends its failed reports to Extend once more.
+2. **Pairings that ran out during the pause** would end within seconds of the start. Count them on the copy. One line can give all pairings the time of the pause back; the co-CTO decides that. The same goes for step 9, if Extend goes along.
+3. `deploys/by_hand.py release extend`, then `start extend`. No address leads there yet, so ask the load balancer directly, as in step 10. The new database must hold as many paired devices as the old one.
+4. The co-CTO sends the list with **Extend's two addresses.** A device that was paired before must come back online by itself.
+5. Put its new website online and sign in once. Then its page opens for visitors.
+6. If more than 72 hours have passed: Accounts sends its failed reports to Extend once more.
 
 **Good when:** an old pairing works again, and a new one too.
-**If it fails before point 3:** `deploys/by_hand.py pause extend` and repair. The devices keep waiting, and nothing is lost.
-**After point 3 we only repair.** The old server never starts again on its old data: it wouldn't know new pairings, and those devices would lose them.
+**If it fails before point 4:** `deploys/by_hand.py pause extend` and repair. The devices keep waiting, and nothing is lost.
+**After point 4 we only repair.** The old server never starts again on its old data: it wouldn't know new pairings, and those devices would lose them.
 
 ## If something goes wrong
 - **An app must stop at once:** `kubectl -n <app> scale deployment --all --replicas=0`. Then `deploys/by_hand.py pause <app>`, so that it stays off.
