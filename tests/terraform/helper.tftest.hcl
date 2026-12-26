@@ -87,6 +87,20 @@ run "keys_only_when_named" {
   }
 }
 
+run "no_secret_unless_named" {
+  command = plan
+  module {
+    source = "../../terraform/production/7-helper"
+  }
+  variables {
+    secret_arns = []
+  }
+  assert {
+    condition     = [for s in jsondecode(aws_iam_role_policy.helper.policy).Statement : s.Sid] == ["Copies", "NoOtherSettings"]
+    error_message = "Without a named secret it only adds copies."
+  }
+}
+
 run "refuses_all_secrets_at_once" {
   command = plan
   module {

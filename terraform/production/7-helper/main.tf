@@ -46,10 +46,11 @@ variable "firewall_groups" {
 }
 
 variable "secret_arns" {
-  description = "The secrets with the old databases' main passwords. It may read these and no others"
+  description = "The secrets with the old databases' main passwords. It may read these and no others. Empty: no secret at all"
   type        = list(string)
+  default     = []
   validation {
-    condition     = length(var.secret_arns) > 0 && alltrue([for a in var.secret_arns : can(regex("^arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[^*?]+$", a))])
+    condition     = alltrue([for a in var.secret_arns : can(regex("^arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[^*?]+$", a))])
     error_message = "Name every secret with its whole ARN, without * or ?."
   }
 }
@@ -137,9 +138,10 @@ resource "aws_iam_role_policy" "helper" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat([
-      { Sid = "Passwords", Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = var.secret_arns },
       { Sid = "Copies", Effect = "Allow", Action = ["s3:PutObject", "s3:AbortMultipartUpload"], Resource = ["arn:aws:s3:::${var.bucket}/${var.folder}/*"] },
       { Sid = "NoOtherSettings", Effect = "Deny", Action = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"], Resource = ["*"] },
+      ], length(var.secret_arns) == 0 ? [] : [
+      { Sid = "Passwords", Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = var.secret_arns },
       ], length(var.key_arns) == 0 ? [] : [
       { Sid = "Keys", Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey"], Resource = var.key_arns },
     ])
