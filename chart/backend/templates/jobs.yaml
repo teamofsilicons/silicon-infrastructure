@@ -1,0 +1,25 @@
+{{- range $job := ternary list .Values.jobs .Values.practice }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $.Values.app }}-{{ $job.name }}
+  labels: {{- include "backend.labels" (list $ $job.name) | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "1" "") | nindent 4 }}
+spec:
+  schedule: {{ $job.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid        # never twice at the same time
+  startingDeadlineSeconds: 600     # missed by more than 10 minutes: skip this one
+  suspend: {{ $job.suspend | default false }}
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels: {{- include "backend.labels" (list $ $job.name) | nindent 8 }}
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ mul $job.max_minutes 60 }}
+      template: {{- include "backend.pod" (dict "root" $ "component" $job.name "command" $job.command "image" $.Values.image
+          "size" $job.size "secrets" $.Values.server.secrets "stop" $.Values.stop.seconds "restart" "Never") | nindent 8 }}
+{{- end }}

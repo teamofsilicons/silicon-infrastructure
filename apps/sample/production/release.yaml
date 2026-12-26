@@ -1,0 +1,11 @@
+# Written by the deploy workflow. This one is made up: the sample app is never deployed.
+image:
+  repository: silicon/sample
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+images:
+  renderer:
+    repository: silicon/sample-renderer
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+commit: "0000000000000000000000000000000000000000"
+released_at: "2026-12-26T00:00:00Z"
+repo: example/sample

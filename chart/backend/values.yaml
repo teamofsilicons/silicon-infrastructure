@@ -1,0 +1,91 @@
+# Every value the chart knows, with its default.
+# Nobody writes these by hand: scripts/pod_values.py makes apps/<app>/<env>/values.yaml from pod.yaml, settings.yaml and release.yaml.
+# Only `platform` comes from somewhere else: Argo CD passes it in, because it holds names that don't belong in this repository.
+
+platform:
+  registry: ""             # address of the image store (ECR), for example 000000000000.dkr.ecr.example.amazonaws.com
+  bucketPrefix: ""         # first part of every S3 bucket's name
+  bucketNames: {}          # only for buckets that exist already: short name in pod.yaml: full name. Never used in practice mode
+  loadBalancerCidrs: []    # the load balancer's own networks. Only they reach a server from outside. ["0.0.0.0/0"] means everybody
+  loadBalancers: [public, internal]   # public: from the internet. internal: our own backends ask each other
+  dataCidrs: []            # the private networks of Postgres, Valkey and ClickHouse. Empty: every private address. Practice mode needs them
+  s3Cidrs: []              # the addresses of S3 in our region, from AWS's prefix list. Only for practice mode
+  s3Port: 443
+  cpuRequest: 25m          # what every program reserves. It may always use more
+  scaleAtCpu: 200m         # more copies only when the average copy uses more than this
+  deadServerSeconds: 30    # how long pods stay on a server that doesn't answer, before they start elsewhere
+  certificateIssuer: letsencrypt   # cert-manager's ClusterIssuer
+  watch:                   # the job that watches a new release (watch.yaml)
+    minutes: 15
+    errorsFrom: cloudwatch
+
+installer: argocd          # argocd, or helm for a plain `helm install` (see chart/README.md)
+practice: false            # true: a practice copy that can't reach anything real
+
+app: ""                    # name in pod.yaml. Also the name of the namespace
+environment: ""            # production (staging may come later)
+group: app                 # core or app
+commit: ""                 # commit of the project the image was built from
+host: ""                   # public address
+
+image:
+  repository: ""           # silicon/<app>
+  digest: ""               # sha256:...
+
+cpuRequest: ""             # only if this app needs another one than platform.cpuRequest
+server:
+  command: []
+  size: { cpu: 100m, memory: 128Mi, memory_limit: 256Mi, tmp: 64Mi }
+  scale: { min: 1, max: 6, cpu_percent: 70 }
+  secrets: {}              # name the program reads: name of the stored secret
+  ports: { tcp: [], udp: [] }   # open to the public, besides 8080
+  callsServer: false       # runs on the separate servers for live calls, with these ports open on the server itself
+
+migrate:
+  command: []              # empty: this app has no database changes to run
+  maxMinutes: 15
+  retries: 2
+
+workers: []                # name, command, size, scale, health, reachable, internet, secrets, ports, callsServer, image (only if it has its own)
+jobs: []                   # name, command, schedule, max_minutes, size, suspend
+
+settings: {}               # settings that are not secret, name: value
+buckets: []                # name, env: the setting through which the program gets the bucket's name
+
+secrets:
+  source: external         # external: from AWS through the External Secrets Operator. existing: a Kubernetes Secret that is already there (tests)
+  store: aws               # ClusterSecretStore for the SSM Parameter Store
+  path: ""                 # /silicon/<env>/<app>, one parameter per name. In practice mode /silicon/practice/<app>
+  refreshInterval: 1h0m0s
+  version: "1"             # raise it after changing a secret's value, so that new copies start with it
+  shared: []               # stored names for the server, workers and jobs
+  migrate: []              # stored names for the migrate job, when it gets others than the server. Then it gets only these
+  existingName: ""         # only for source: existing
+  existingMigrateName: ""
+
+privateAccess:             # what the app may reach inside our own network. The internet is always allowed, except for workers with internet: false
+  postgres: false
+  valkey: false
+  otherPorts: []           # for example 9440 for ClickHouse
+
+peers: { tcp: [], udp: [] }   # ports on which the copies of the server reach each other
+certificate: ""            # name on the certificate that the pod gets as files (Stream)
+
+stop:
+  waitSeconds: 10          # keeps working this long, so that the load balancer can stop sending first
+  seconds: 30              # then this long to finish
+
+maxRequestSeconds: 30
+progressDeadlineSeconds: 300   # an update without progress for this long counts as failed
+
+ingress:
+  # The class: `alb` for the public load balancer, `alb-internal` for the one inside our network. The shared groups ("silicon" and
+  # "silicon-internal"), the certificate and everything else about a load balancer itself is in the IngressClassParams of its class
+  # (folder platform/). EKS Auto Mode doesn't accept the group here. These lines must be the same for every backend.
+  annotations:
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+
+publicPorts:               # server.ports reach the internet through a second load balancer (NLB). It costs extra
+  enabled: false
+  loadBalancerClass: eks.amazonaws.com/nlb   # EKS Auto Mode. With the separately installed controller: service.k8s.aws/nlb

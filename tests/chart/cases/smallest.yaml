@@ -1,0 +1,8 @@
+# The least a backend can have: a server and nothing else.
+app: tiny
+environment: production
+host: backend.tiny.example.com
+commit: "0000000000000000000000000000000000000000"
+image: { repository: silicon/tiny, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+server: { command: ["/server", "serve"] }
+platform: { registry: registry.example.com, loadBalancerCidrs: ["10.0.0.0/20"] }

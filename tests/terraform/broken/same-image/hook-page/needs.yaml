@@ -1,0 +1,5 @@
+name: hook-page
+group: app
+host: backend.hook-page.teamofsilicons.com
+postgres: false
+secrets: []

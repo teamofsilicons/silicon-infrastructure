@@ -1,0 +1,84 @@
+# Records a release, or puts an earlier one back. The apps' workflows start it. A person starts it with deploys/back.sh, or here
+# with "Run workflow". It never starts by itself, and does nothing while the variable SILICON_DEPLOYS isn't `on`.
+name: Record a release
+run-name: ${{ inputs.action }} ${{ inputs.app }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "back = put an earlier release back. release = what the apps' workflows do"
+        type: choice
+        options: [back, release]
+        required: true
+      app:
+        description: Name of the app, for example hook
+        type: string
+        required: true
+      commit:
+        description: "back: the version you want, or empty for the last good one"
+        type: string
+      digest:
+        description: "Only for release: the image, sha256:..."
+        type: string
+      worker_digests:
+        description: "Only for release: images of special workers, as JSON"
+        type: string
+        default: "{}"
+      failed_commit:
+        description: "Only for the apps' workflows: go back only if this version is still there"
+        type: string
+
+permissions: {}
+
+# One at a time for each app. Different apps don't wait for each other.
+concurrency:
+  group: record-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write # commits the release
+      id-token: write # may only look at images
+    steps:
+      - name: Are deploys switched on?
+        env:
+          SILICON_DEPLOYS: ${{ vars.SILICON_DEPLOYS }}
+        run: |
+          [ "$SILICON_DEPLOYS" = on ] || { echo "::error::Deploys are switched off (variable SILICON_DEPLOYS)."; exit 1; }
+      - name: Get this repo with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+      - name: Sign in to AWS, only to look at images
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.SILICON_AWS_ACCOUNT }}:role/silicon-record-release
+          aws-region: ${{ vars.SILICON_AWS_REGION }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+      - name: Check everything, then record it
+        id: record
+        env:
+          ACTION: ${{ inputs.action }}
+          APP: ${{ inputs.app }}
+          COMMIT: ${{ inputs.commit }}
+          DIGEST: ${{ inputs.digest }}
+          WORKER_DIGESTS: ${{ inputs.worker_digests }}
+          FAILED_COMMIT: ${{ inputs.failed_commit }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          bash deploys/pyyaml.sh
+          python3 deploys/record_release.py
+      - name: Leave the answer as the name of a file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.record.outputs.answer }}
+          path: deploys/known-apps.json
+          retention-days: 1

@@ -1,0 +1,84 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: connect
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.connect.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/connect
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    CONNECT_APP_SECRET: CONNECT_APP_SECRET
+    CONNECT_MASTER_KEY: CONNECT_MASTER_KEY
+    DATABASE_URL: DATABASE_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  CONNECT_ADMINS: example
+  CONNECT_APP_ID: example
+  CONNECT_BIND: example
+  CONNECT_DATABASE_CONNECTIONS: example
+  CONNECT_REPORT_FROM: example
+  CONNECT_REPORT_TO: example
+  CONNECT_STOP_SECONDS: example
+  CONNECT_THREADS: example
+  DATABASE_CA_FILE: example
+  RUST_LOG: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_APPS_URL: example
+  SILICON_CONNECT_BACKEND_URL: example
+  SILICON_CONNECT_URL: example
+  SILICON_CONTACTS_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_BACKEND_URL: example
+  SILICON_TING_BACKEND_URL: example
+  SILICON_TING_URL: example
+buckets: []
+secrets:
+  path: /silicon/production/connect
+  version: '1'
+  shared:
+  - CONNECT_APP_SECRET
+  - CONNECT_MASTER_KEY
+  - DATABASE_URL
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 600
+maxRequestSeconds: 620
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

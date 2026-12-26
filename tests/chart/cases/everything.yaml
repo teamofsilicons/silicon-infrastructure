@@ -1,0 +1,47 @@
+# Every optional part at once, except the ones in calls.yaml and practice.yaml.
+app: every-thing
+environment: production
+group: core
+host: backend.every.example.com
+commit: "1111111111111111111111111111111111111111"
+image: { repository: silicon/every-thing, digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111" }
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  bucketNames: { old-photos: a-bucket-from-before }
+  loadBalancerCidrs: ["10.0.0.0/20", "10.0.16.0/20"]
+server:
+  command: ["/server", "serve"]
+  size: { cpu: "1", memory: 512Mi, memory_limit: 1Gi, tmp: 256Mi }
+  scale: { min: 2, max: 10, cpu_percent: 60 }
+  ports: { tcp: [8090], udp: [8781] }
+  secrets: { DATABASE_URL: DATABASE_URL, SHARED_KEY: SHARED_KEY }
+migrate: { command: ["/server", "migrate"] }
+workers:
+  - { name: plain, command: ["/worker"], health: false, reachable: false, internet: true, secrets: { DATABASE_URL: DATABASE_URL },
+      size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi }, scale: { min: 1, max: 1, cpu_percent: 70 } }
+  - { name: other-values, command: ["/worker", "two"], health: true, reachable: false, internet: true, secrets: { DATABASE_URL: WORKER_DATABASE_URL },
+      size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi }, scale: { min: 2, max: 4, cpu_percent: 70 } }
+  - { name: renderer, command: ["node", "server.js"], health: true, reachable: true, internet: false, secrets: {}, ports: { tcp: [], udp: [] }, callsServer: false,
+      image: { repository: silicon/every-thing-renderer, digest: "sha256:2222222222222222222222222222222222222222222222222222222222222222" },
+      size: { cpu: 200m, memory: 256Mi, memory_limit: 1Gi, tmp: 512Mi }, scale: { min: 1, max: 3, cpu_percent: 70 } }
+jobs:
+  - { name: cleanup, command: ["/server", "cleanup"], schedule: "15 3 * * *", max_minutes: 10, suspend: false,
+      size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi } }
+  - { name: letters, command: ["/server", "letters"], schedule: "*/5 8-18 * * 1-5", max_minutes: 4, suspend: true,
+      size: { cpu: 50m, memory: 64Mi, memory_limit: 128Mi, tmp: 64Mi } }
+settings: { TEXT: "with \"quotes\", a : colon and $(NOT_REPLACED)", NUMBER: "007", YES: "yes" }
+buckets:
+  - { name: uploads, env: UPLOADS_BUCKET }
+  - { name: old-photos, env: PHOTOS_BUCKET }
+secrets:
+  path: /silicon/production/every-thing
+  version: "3"
+  shared: [DATABASE_URL, SHARED_KEY, WORKER_DATABASE_URL]
+  migrate: [DATABASE_URL, MIGRATOR_DATABASE_URL]
+privateAccess: { postgres: true, valkey: true, otherPorts: [9440] }
+stop: { seconds: 630 }
+maxRequestSeconds: 60
+peers: { tcp: [8090], udp: [8781] }
+certificate: quic.every.example.com
+publicPorts: { enabled: true }

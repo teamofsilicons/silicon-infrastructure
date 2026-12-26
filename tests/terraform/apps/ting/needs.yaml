@@ -1,0 +1,18 @@
+# Made up for the tests. The real ones are in apps/.
+name: ting
+group: core
+host: backend.ting.teamofsilicons.com
+postgres: true
+postgres_users: []
+files: []
+aws: []
+valkey: false
+other: []
+tcp: []
+udp: []
+certificate: ''
+calls_server: false
+calls: [accounts]
+secrets: [DATABASE_URL]
+migrate_secrets: []
+images: []

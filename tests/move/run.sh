@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests everything in move/ with throwaway databases in Docker and made-up data. Run it on GitHub or on Saket's Mac, not on an overloaded one.
-#   OLD_VERSION=16 NEW_VERSION=17 tests/move/run.sh [copy|damage|users|live]     one part, or all
+#   OLD_VERSION=16 NEW_VERSION=18 tests/move/run.sh [copy|damage|users|live]     one part, or all
 # The new server looks like RDS: its main user is no superuser and may only make databases and users.
 set -euo pipefail
-cd "$(dirname "$0")/../.."; p="silicon-infra-move-$$"; old_v="${OLD_VERSION:-16}"; new_v="${NEW_VERSION:-17}"; part="${1:-}"; out=".test-output/move-$old_v$part"; rm -rf "$out"; mkdir -p "$out"
+cd "$(dirname "$0")/../.."; p="silicon-infra-move-$$"; old_v="${OLD_VERSION:-16}"; new_v="${NEW_VERSION:-18}"; part="${1:-}"; out=".test-output/move-$old_v$part"; rm -rf "$out"; mkdir -p "$out"
 W=/work; OH="$p-old:5432"; NH="$p-new:5432"
 cleanup() { docker rm -f "$p-old" "$p-new" "$p-run" >/dev/null 2>&1 || true; docker network rm "$p" >/dev/null 2>&1 || true; }; trap cleanup EXIT
 docker network create "$p" >/dev/null
@@ -33,7 +33,8 @@ is() { [ -z "$part" ] || [ "$part" = "$1" ]; }
 fresh() { drop app; r test -e $W/one/old.content || copy app one take > "$out/take.txt"; make app $W/one/old.language >/dev/null; } # an empty new database
 
 if is copy; then echo "- making the new database"
-check "takes the old database" 0 "^Taken: 9 tables" copy app one take
+check "takes the old database" 0 "^Taken: 10 tables" copy app one take
+check "warns about numbers of the old server" 0 "column public.feed.n" cat "$out/$n.txt"
 check "makes a database and its users without printing a password" 0 "Made: database app, users app_migrator app_api app_worker" make app $W/one/old.language
 check "a stored address works" 0 "app_api" as app/API_URL -c "select current_user"
 check "does not touch a database that exists" 2 "exists already" make app $W/one/old.language other
@@ -45,7 +46,7 @@ echo "- copying"
 r psql -q -d "$O/app" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
 check "refuses while a program is still connected" 2 "other connections" copy app two take
 r psql -q -d "$O/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='app'" >/dev/null; wait "$sleeper" 2>/dev/null || true
-check "puts it into the new one as a normal owner, with hidden rows, and proves it" 0 "^PROVEN THE SAME: 9 tables, 20[0-9]* rows" copy app one put
+check "puts it into the new one as a normal owner, with hidden rows, and proves it" 0 "^PROVEN THE SAME: 10 tables, 20[0-9]* rows" copy app one put
 check "says which rights it left out" 0 "Left out: rights of app_api app_worker" cat "$out/$n.txt"
 check "notices that rights are missing" 1 "MISSING RIGHTS" copy app one rights
 check "nobody wrote since" 0 "Nobody wrote" copy app one still

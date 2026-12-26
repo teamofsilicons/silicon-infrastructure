@@ -1,0 +1,83 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: browser
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.browser.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/browser
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 1Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    ACCOUNTS_APP_SECRET: ACCOUNTS_APP_SECRET
+    BROWSER_USE_API_KEY: BROWSER_USE_API_KEY
+    SB_DATABASE_URL: SB_DATABASE_URL
+    SB_ENCRYPTION_KEY: SB_ENCRYPTION_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  ACCOUNTS_APP_ID: example
+  BROWSER_USE_API_URL: example
+  RUST_LOG: example
+  SB_DATABASE_CONNECTIONS: example
+  SB_PRACTICE_COPY: example
+  SB_RECORDINGS_COMPRESSOR: example
+  SB_RECORDINGS_REGION: example
+  SB_STOP_SECONDS: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_BROWSER_BACKEND_URL: example
+  SILICON_BROWSER_URL: example
+  TINYFISH_FETCH_URL: example
+  TINYFISH_SEARCH_URL: example
+buckets:
+- name: recordings
+  env: SB_RECORDINGS_BUCKET
+secrets:
+  path: /silicon/production/browser
+  version: '1'
+  shared:
+  - ACCOUNTS_APP_SECRET
+  - BROWSER_USE_API_KEY
+  - SB_DATABASE_URL
+  - SB_ENCRYPTION_KEY
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 180
+maxRequestSeconds: 300
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

@@ -1,0 +1,31 @@
+# Checks this repo: chart, values, Argo CD files, Terraform, scripts and workflows. No secrets and no way to AWS.
+name: Check this repo
+
+on:
+  pull_request:
+    paths-ignore: &ignore ["move/**", "costs/**", "**.md"]
+  push:
+    branches: [main] # the commits of record-release.yml start nothing (GitHub's rule for its own token)
+    paths-ignore: *ignore
+
+permissions: {}
+
+concurrency:
+  group: self-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the check for private things also looks through the history
+          persist-credentials: false
+      - name: All checks side by side
+        run: |
+          bash deploys/pyyaml.sh
+          .github/scripts/check.sh
