@@ -121,6 +121,9 @@ def paths(app):
     return out
 
 
+turned = []  # when the door got new settings. It ends its open connections then
+
+
 def turn_door(without=()):
     """Points the door at the copies that run now. without: copies that are about to stop, as the cluster also takes them out first."""
     log = "log {\n output file /door/access.log {\n roll_size 200MiB\n }\n format json\n }\n"
@@ -152,6 +155,7 @@ def turn_door(without=()):
     for a, up in every.items():
         out.append(f"http://:{base.local_port(a)} {{\n {log}" + (f"reverse_proxy {' '.join(up)} {{\n lb_policy round_robin\n health_uri /readyz\n health_interval 1s\n flush_interval -1\n"
                    f" header_up Host {base.host(a)}\n header_up X-Forwarded-Proto https\n }}\n" if up else 'respond "no copy" 503\n') + "}\n")
+    turned.append(time.time())
     r = httpx.post("http://sst-door:2019/load", content="".join(out), headers={"Content-Type": "text/caddyfile"}, timeout=30)
     if r.status_code != 200:
         raise RuntimeError(f"the door refused its settings: {r.text[:600]}")

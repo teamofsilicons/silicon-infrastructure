@@ -161,7 +161,12 @@ class Jobs:
         def saved():
             out = Counter()
             for e in pages(http, "/api/v1/entries", self.tag, limit=100):
-                n = int(re.search(rf"{self.tag}-(\d+)-end", e["name"])[1])
+                named = re.fullmatch(rf"{self.tag}-(\d+)-end\.md", e["name"])
+                if not named:  # the folder "apps", in which Waveform keeps its speech
+                    continue
+                n = int(named[1])
+                r = http.request("GET", f"/api/v1/entries/{e['id']}/content", expect=200)
+                assert r.content == self.text(n).encode() * 200, f"file {n} has other bytes than were saved ({len(r.content)})"
                 versions = http.get(f"/api/v1/entries/{e['id']}/versions")
                 out[n] += max(1, len(versions.get("items", [])) if isinstance(versions, dict) else len(versions))
             return out
@@ -179,7 +184,8 @@ class Jobs:
 
     def at_hook(self):
         http, path = self.s.app("hook"), f"/api/v3/silicons/{self.s.uuid}/hooks"
-        http.post("/api/v3/delivery/recipient")
+        sub = http.post("/api/v3/delivery/recipient")  # until the Silicon switches this on in Ting, Hook keeps its tings waiting
+        self.s.app("ting").put(f"/v1/subscriptions/{sub['ting_subscription_id']}/required-delivery", {"enabled": True})
         hook = base.module("tests", "hook").new_hook(self.s)
 
         def make(n):
@@ -327,8 +333,10 @@ class Busy:
 
     def read(self, app, path, sign, me):
         http = Http(app, ip=address(), timeout=20, **sign)
+        first = http.request("GET", path, expect=200).text
+        good = (lambda r: any(x in r.text for x in me)) if any(x in first for x in me) else lambda r: r.text[:90] == first[:90]  # Starter gives a package. It begins with the name of its commit
         while not self.stop.wait(0.6):
-            self.reads[app] += self.ask(app, lambda: http.request("GET", path), right=lambda r: any(x in r.text for x in me)) is not None
+            self.reads[app] += self.ask(app, lambda: http.request("GET", path), right=good) is not None
 
     def write(self, job):
         n = 0
@@ -379,7 +387,10 @@ def again(part, name):
     if part == "server":
         stack.start_again(name)
     else:
-        stack.get(name).start(); time.sleep(2)
+        stack.get(name).start()
+        if stack.get(name + "-side"):  # DM's worker reaches Ting through it, see stack.start_again
+            stack.get(name + "-side").restart(timeout=1)
+        time.sleep(2)
 
 
 @test("One copy of each backend is stopped during work, and then one is killed: no wrong answer, nothing is lost, nothing happens twice", needs=["accounts", "ting"], last=True)
@@ -418,6 +429,8 @@ def one_copy_goes(w):
         if not isinstance(what, int) and what != "wrong":  # The door always answers, so this was the door itself, which got new settings
             cost[(app, "the door")] += 1; continue
         near = next((f"{a} was {how}" for a, how, x, y in reversed(changes) if t0 >= x - 1), "before the first stop")
+        door = min((t1 - x for x in stack.turned if t1 >= x), default=0)
+        near += f", {time.strftime('%H:%M:%S', time.gmtime(t1))} UTC, {door:.2f} s after the door got new settings"
         faults[app].append(f"{'a wrong answer' if what == 'wrong' else what} while {near}: {text}")
 
     rows = {}

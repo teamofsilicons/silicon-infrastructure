@@ -3,7 +3,7 @@
 accounts       1d2af1d17c8a4bd2e8a0efcf584a1a341fcc9b4d  ready
 apps           a12dc02068414500f70e18b88a026fd5696665f9  ready
 ting           a589182d75eb58bfa39fdc0f837c47b1b02efc87  ready
-organizations  291d0e0962cbf5bea7de3310f72fb375696ae2c9  ready
+organizations  02b8800a4d7c586fd807762c6fa5e7da40ac7a44  ready
 contacts       25790199cae1860e7b2b576812402ad6110893dc  ready
 payments       132fa98822edafd63669c8baef2262524615439b  ready
 interfaces     4facbd6bb45b0df46e60385beb7df4cdf67f8897  ready

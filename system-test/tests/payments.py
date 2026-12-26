@@ -102,6 +102,8 @@ def silicon_buys(w):
     def told():
         out = {}
         for r in outside("receiver.example.com", since):
+            if r["path"] != "/payments":  # Commit and Remind send their messages to the same made-up server
+                continue
             h = r["headers"]
             sig = hmac.new(secret.encode(), f"{h['x-payments-timestamp']}.{r['body']}".encode(), hashlib.sha256).hexdigest()
             assert h["x-payments-signature"] == "v1=" + sig, "the message to the app has a wrong signature"
