@@ -113,7 +113,7 @@ def run(files=None, keep_going=True):
         if t.title.startswith("access "):
             if r["result"] == "ok" or r.get("open"):
                 net.access.note(r.get("open") and f"{t.title}: {r['why']}")
-            if r["result"] != "FAILS" or r.get("open"):
+            if (r["result"] != "FAILS" or r.get("open")) and not os.environ.get("SST_PRIVATE"):
                 return r
         print("\n".join(out))
         return r
