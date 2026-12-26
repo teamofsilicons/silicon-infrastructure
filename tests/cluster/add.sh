@@ -16,7 +16,7 @@ while :; do case "${1:-}" in
 [ $# = 3 ] || { sed -n 2,10p "$0"; exit 2; }
 app="$1" image="$2" pod="$3"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT; in="$t/add-$app"; mkdir -p "$in"
-port="$(docker port "$C-registry" 5000/tcp | head -1 | sed 's/.*://')"
+port="$(docker port "$C-registry" 5000/tcp | sed -n '1s/.*://p')"
 upload() { # image, name in the image store. Prints the digest
   docker tag "$1" "127.0.0.1:$port/$2:trial"
   docker push "127.0.0.1:$port/$2:trial" | sed -n 's/.*digest: \(sha256:[0-9a-f]*\).*/\1/p' | tail -1; docker rmi "127.0.0.1:$port/$2:trial" >/dev/null 2>&1 || true

@@ -21,7 +21,7 @@ k() { docker exec -i "$id-k3s" kubectl "$@"; }
 
 docker network create "$id" > /dev/null
 docker run -d --name "$id-registry" --network "$id" --network-alias registry -p 127.0.0.1::5000 registry:3 > /dev/null
-port="$(docker port "$id-registry" 5000 | head -1 | sed 's/.*://')"
+port="$(docker port "$id-registry" 5000 | sed -n '1s/.*://p')"
 printf 'mirrors:\n  "registry.test:5000":\n    endpoint: ["http://registry:5000"]\n' > "$out/registries.yaml"
 docker run -d --privileged --name "$id-k3s" --network "$id" --tmpfs /run --tmpfs /var/run -v "$root:/repo:ro" -v "$out/images:/images:ro" \
   -v "$out/registries.yaml:/etc/rancher/k3s/registries.yaml:ro" "$k3s" server --disable traefik,servicelb --kubelet-arg=max-pods=200 \

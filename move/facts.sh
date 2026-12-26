@@ -90,7 +90,7 @@ differences() {
     join -t $'\t' -a1 -a2 -e missing -o 0,1.2,2.2,1.3,2.3,1.4,2.4 "$d/old.content" "$d/new.content" | awk -F'\t' '$2!=$3||$4!=$5||$6!=$7{print "  " $1 ": " $2 ", " $3}'
   fi
   if [ -e "$d/new.shape" ] && ! diff "$d/old.shape" "$d/new.shape" > "$d/shape.diff"; then
-    bad=1; echo "DIFFERENT STRUCTURE (< old, > new), all of it is in $d/shape.diff:"; grep '^[<>]' "$d/shape.diff" | head -10; fi
+    bad=1; echo "DIFFERENT STRUCTURE (< old, > new), all of it is in $d/shape.diff:"; grep -m 10 '^[<>]' "$d/shape.diff"; fi
   if [ -e "$d/new.extensions" ] && [ -n "$(join -v1 <(cut -f1 "$d/old.extensions") <(cut -f1 "$d/new.extensions"))" ]; then bad=1; echo "MISSING EXTENSIONS: $(join -v1 <(cut -f1 "$d/old.extensions") <(cut -f1 "$d/new.extensions") | xargs)"; fi
   if [ -e "$d/new.counters" ]; then
     behind=$(join -t $'\t' -a1 -e missing -o 0,1.2,2.2 "$d/old.counters" "$d/new.counters" | awk -F'\t' '$3=="missing"||$3+0<$2+0{print "  " $1 ": " $2 ", " $3}')

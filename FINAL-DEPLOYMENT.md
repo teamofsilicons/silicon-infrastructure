@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 16:30 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 16:42 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai.
@@ -63,7 +63,8 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 - **Ring:** copy the files of its calls once more **before 27 December, 05:30 IST.** After that the old storage archives them.
 - **Browser:** copy its new recordings from the evening of 27 December on, once a day. The old storage deletes them after two days.
 - **Namecheap:** add the certificate records **before 29 December, 07:44 IST.** Two come later, as soon as AWS names them: Extend's new one and the one for the page.
-- **The day before the pause:** set the waiting time (TTL) to 60 seconds for every address that we change in step 6 or 11. Prepare the lists "closed" and "open" for Namecheap.
+- **The day before the pause:** set the waiting time (TTL) to 60 seconds for every address that we change in step 6 or 11. Prepare the lists "closed" and "open" for Namecheap, and one for the `backend.` addresses.
+- **`docs.remind` gets an address of its own before step 11.** Today it follows `backend.remind`, and would lead to the new load balancer, which has nothing for it.
 - Somebody clicks on the link in AWS's mail about alarms. Without that no alarm arrives.
 
 **Good when:** the copies have the same size and checksum, and AWS shows all certificates as issued.
@@ -121,6 +122,8 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 ### Step 6. "We'll be back soon", then stop all old apps
 **The CTO says "go".** From now on nobody releases anything the old way, because that would start an old app again.
 
+**Only one person changes addresses at Namecheap, always as a whole list.** Two at once undo each other. The one-by-one command would delete an address first, and many computers then remember for an hour that it doesn't exist.
+
 **First the visitors:** the co-CTO sends the list "closed" to Namecheap. All 23 page addresses (22 apps and Developers) then lead to the new load balancer, which shows "We'll be back soon" with 503.
 After 2 to 5 minutes a script asks all 23. Only when each one shows the page, we stop the apps:
 
@@ -177,7 +180,7 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 ### Step 11. Backends, then websites, then the visitors
 1. Ask every old database once more whether anybody wrote since the copy.
 2. **The CTO says yes.** With the next line installed programs come back and save new things, so this is the last moment to go back without losing anything.
-3. **Backends:** change the `backend.` addresses at Namecheap to Mumbai (not Extend's two), and Stream's own one. Each must answer; the four that are still off say 503.
+3. **Backends:** send the list that points the `backend.` addresses to Mumbai (not Extend's two), and Stream's own one. Each must answer; the four that are still off say 503.
 4. **Websites:** put the finished builds online at Vercel, Accounts first, then in the order of the Websites manager. Visitors still see "We'll be back soon". We open each website directly at Vercel and sign in once.
 5. When these work, change **Extend's two addresses last.** Once a device has talked to the new Extend, there is no way back for it.
 6. Switch the inner addresses off. Then one real message from Accounts must reach another app.

@@ -1,3 +1,4 @@
 env:
   EXTEND_ENVIRONMENT: production
+from_store: [EXTEND_REPORT_RECIPIENTS]      # people who get bug reports
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
