@@ -1,0 +1,7 @@
+# Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
+image:
+  repository: silicon/interfaces
+  digest: sha256:1c1d38e5f36701165e747f1e5994c8ae0118fb932098a0d8330b3f8051b74de1
+commit: 4facbd6bb45b0df46e60385beb7df4cdf67f8897
+repo: teamofsilicons/silicon-interfaces
+released_at: '2026-12-26T13:39:32Z'
