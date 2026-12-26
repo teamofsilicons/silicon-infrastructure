@@ -26,3 +26,5 @@ secrets:
 - EXTEND_POSTMARK_SERVER_TOKEN
 migrate_secrets: []
 images: []
+also_hosts:
+- api.extend.teamofsilicons.com

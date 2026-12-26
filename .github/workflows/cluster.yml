@@ -35,7 +35,7 @@ jobs:
         run: |
           read -ra tests <<< "$TESTS"
           tests/cluster/ci.sh "${tests[@]}"
-  # Real backends, as they are on their branch next/pods now.
+  # Real backends, as they are on `main` now (next/pods while one isn't merged yet).
   project:
     name: ${{ matrix.app }}
     runs-on: ubuntu-24.04-arm
