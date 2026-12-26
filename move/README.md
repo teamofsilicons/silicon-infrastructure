@@ -62,6 +62,6 @@ From the project managers and the AWS manager's list of 26 December. `take` read
 | Waveform | 18, RDS | Audio up to 25 MB per row. Let running requests finish first (10 minutes) |
 | Remind | 17, RDS | Then `runtime-grants.sql`. A second database for tests, with one schema for each test environment and two owners |
 | DM | 17, RDS | Two schemas, audio in rows. Two users: `dm` and `dm_accounts_runtime`. Its `migrate` gives the rights again |
-| Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`, three users, the worker may skip row rules |
+| Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`. Three users with exactly their old names, made before the copy; only the worker may skip row rules (`SKIPS_ROW_RULES`), the API may not. After its files are copied, run `/briefcase-check-files` from its image once, with the worker's settings |
 
 Every app's encryption keys move unchanged. A comparison can't notice a wrong key: read one encrypted record afterwards.
