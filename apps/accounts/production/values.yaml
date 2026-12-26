@@ -6,7 +6,7 @@ commit: 1d2af1d17c8a4bd2e8a0efcf584a1a341fcc9b4d
 host: backend.accounts.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/accounts
   digest: sha256:06f2d68ad546525ad6ba7320dde904156633b77c3e5a1c8629af827352c49b4c

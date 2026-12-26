@@ -11,4 +11,3 @@ from_store:
    ACCOUNTS_PROFILE_DIRECTORY_APP_IDS, ACCOUNTS_GOOGLE_CLIENT_ID, ACCOUNTS_APPLE_SERVICES_ID, ACCOUNTS_APPLE_TEAM_ID, ACCOUNTS_APPLE_KEY_ID, ACCOUNTS_TWILIO_VERIFY_SERVICE_SID]
 # Without these there is no sign-in with Google or Apple, and no SMS.
 optional_secrets: [ACCOUNTS_GOOGLE_CLIENT_SECRET, ACCOUNTS_APPLE_PRIVATE_KEY, ACCOUNTS_TWILIO_ACCOUNT_SID, ACCOUNTS_TWILIO_AUTH_TOKEN]
-paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
