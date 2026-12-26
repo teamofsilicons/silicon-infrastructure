@@ -1,0 +1,18 @@
+# Values of the shared parts. The empty ones come from Terraform: argocd/install/setup.sh puts them into the cluster, and Argo CD
+# passes them on (argocd/production/platform.yaml). So nothing private is in Git.
+name: silicon-production     # begins the names of roles, load balancers and tags in terraform/
+environment: production
+region: ""
+networkCidr: ""              # our own network
+logGroup: ""                 # where the programs' output goes in CloudWatch
+certificates: []             # ARNs of the certificates that AWS has accepted
+certificateZone: ""          # only for programs with a certificate of their own (Stream)
+certificateZoneId: ""
+
+# Switches. Set them in terraform/production/2-cluster (settings.auto.tfvars), not here.
+switches:
+  spot: true                 # also use cheap servers that AWS may take away with 2 minutes' notice
+  cpuLimits: { normal: 4, spot: 8, calls: 4 }   # the most processors each group of servers may have together
+  publicAddresses: true      # servers have their own address for the way out. Nothing gets in
+  internalLoadBalancer: false   # a second load balancer inside our network, for the practice copies
+  certificates: false        # cert-manager

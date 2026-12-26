@@ -7,6 +7,7 @@ python="${PYTHON:-python3}"; out="$root/.test-output/argocd/check"; mkdir -p "$o
 actionlint=rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 shellcheck=koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 kubeconform=ghcr.io/yannh/kubeconform:v0.8.0-alpine@sha256:6b90a5f23d846140ce0194fe050b1995e546eba938f3a6bf10c039dd5e24588f
+helm=alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
 kubectl=alpine/k8s:1.37.4@sha256:cab28545efcaa712d0493994d01040683f625ee4db65aa43c37d8e666a65a887
 inside() { docker run --rm --name "silicon-infra-argo-check-$$-$RANDOM" -v "$root:/repo:ro" -w /repo "$@"; }
 
@@ -27,16 +28,25 @@ shell() {
 }
 chart() { tests/chart/static.sh; } # lint, render, kubeconform, the script's tests, and whether all values.yaml are up to date
 unit() { "$python" -m unittest discover -s deploys/tests; }
+conform() { # folder with the schemas of other people's kinds, then the paths to check
+  local schemas="$1"; shift
+  inside -v "$out:/out:ro" "$kubeconform" -strict -summary -skip CustomResourceDefinition,APIService -kubernetes-version 1.37.4 \
+    -schema-location default -schema-location "/out/$schemas/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json" "$@"
+}
 argocd() { # our own files, and Argo CD as it is after our changes to it
-  "$python" tests/argocd/argo_schemas.py "$out/argo" && mkdir -p "$out/install" || return 1
-  inside --entrypoint kubectl "$kubectl" kustomize argocd/install > "$out/install/all.yaml" || return 1
-  inside -v "$out/argo:/schemas:ro" -v "$out/install:/install:ro" "$kubeconform" -strict -summary -skip CustomResourceDefinition \
-    -kubernetes-version 1.37.4 -schema-location default -schema-location '/schemas/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json' \
-    argocd/production /install/all.yaml
+  "$python" tests/argocd/argo_schemas.py "$out/argocd-schemas" && mkdir -p "$out/argocd-install" || return 1
+  inside --entrypoint kubectl "$kubectl" kustomize argocd/install > "$out/argocd-install/all.yaml" || return 1
+  conform argocd-schemas argocd/production /out/argocd-install/all.yaml
+}
+platform() { # the shared parts of the cluster, with Terraform's settings and switches passed through all files
+  rm -rf "$out/platform"; mkdir -p "$out/platform"
+  "$python" tests/argocd/argo_schemas.py "$out/platform-schemas" || return 1
+  "$python" tests/argocd/check_platform.py "$out/platform" "$helm" || return 1
+  conform platform-schemas /out/platform/{platform-normal,platform-other,helper-external-secrets,helper-metrics-server,helper-cert-manager}.yaml
 }
 terraform_() { sh tests/terraform/run.sh || { cat .test-output/terraform/*.txt; return 1; }; }
 
-all=(workflows shell private chart unit argocd terraform_); [ $# -gt 0 ] && all=("$@")
+all=(workflows shell private chart unit argocd platform terraform_); [ $# -gt 0 ] && all=("$@")
 start=$SECONDS; pids=(); failed=(); passed=0
 for name in "${all[@]}"; do
   ( began=$SECONDS; "$name" > "$out/$name.log" 2>&1; code=$?; echo "$((SECONDS - began))" > "$out/$name.time"; exit $code ) & pids+=($!)

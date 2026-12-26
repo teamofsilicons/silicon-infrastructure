@@ -1,0 +1,10 @@
+{"$comment": "Written by hand from https://docs.aws.amazon.com/eks/latest/userguide/auto-configure-alb.html, only the fields we use. AWS publishes no schema.",
+ "type": "object", "required": ["spec"], "properties": {"apiVersion": {"const": "eks.amazonaws.com/v1"}, "kind": {"const": "IngressClassParams"}, "metadata": {"type": "object"},
+ "spec": {"type": "object", "additionalProperties": false, "required": ["scheme"], "properties": {
+  "scheme": {"enum": ["internet-facing", "internal"]}, "loadBalancerName": {"type": "string", "maxLength": 32},
+  "group": {"type": "object", "additionalProperties": false, "properties": {"name": {"type": "string"}}},
+  "subnets": {"type": "object", "additionalProperties": false, "properties": {"ids": {"type": "array"}, "matchTags": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "values"], "properties": {"key": {"type": "string"}, "values": {"type": "array", "items": {"type": "string"}}}}}}},
+  "certificateARNs": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "sslPolicy": {"type": "string"},
+  "inboundCIDRs": {"type": "array", "items": {"type": "string"}},
+  "loadBalancerAttributes": {"$ref": "#/definitions/pairs"}, "tags": {"$ref": "#/definitions/pairs"}}}},
+ "definitions": {"pairs": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "value"], "properties": {"key": {"type": "string"}, "value": {"type": "string"}}}}}}

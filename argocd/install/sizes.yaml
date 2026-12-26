@@ -1,4 +1,4 @@
-# What each part of Argo CD reserves, and the most it may use. Measured in the trial cluster, see tests/argocd/RESULTS.md.
+# What each part of Argo CD reserves, and the most it may use. All of them run on a normal server, never on one that AWS may take away. Measured in the trial cluster, see tests/argocd/RESULTS.md.
 # The website of Argo CD is off. To look at it for a while:
 #   kubectl -n argocd scale deployment argocd-server --replicas=1 && kubectl -n argocd port-forward svc/argocd-server 8443:443
 apiVersion: apps/v1
@@ -7,6 +7,7 @@ metadata: { name: argocd-application-controller }
 spec:
   template:
     spec:
+      nodeSelector: { karpenter.sh/capacity-type: on-demand }
       containers:
         - name: argocd-application-controller
           resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 768Mi } }
@@ -17,6 +18,7 @@ metadata: { name: argocd-repo-server }
 spec:
   template:
     spec:
+      nodeSelector: { karpenter.sh/capacity-type: on-demand }
       containers:
         - name: argocd-repo-server
           resources: { requests: { cpu: 25m, memory: 96Mi }, limits: { memory: 512Mi } }
@@ -27,6 +29,7 @@ metadata: { name: argocd-applicationset-controller }
 spec:
   template:
     spec:
+      nodeSelector: { karpenter.sh/capacity-type: on-demand }
       containers:
         - name: argocd-applicationset-controller
           resources: { requests: { cpu: 10m, memory: 48Mi }, limits: { memory: 256Mi } }
@@ -37,6 +40,7 @@ metadata: { name: argocd-notifications-controller }
 spec:
   template:
     spec:
+      nodeSelector: { karpenter.sh/capacity-type: on-demand }
       containers:
         - name: argocd-notifications-controller
           resources: { requests: { cpu: 10m, memory: 48Mi }, limits: { memory: 256Mi } }
@@ -47,6 +51,7 @@ metadata: { name: argocd-redis }
 spec:
   template:
     spec:
+      nodeSelector: { karpenter.sh/capacity-type: on-demand }
       containers:
         - name: redis
           resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 128Mi } }
@@ -56,3 +61,4 @@ kind: Deployment
 metadata: { name: argocd-server }
 spec:
   replicas: 0
+  template: { spec: { nodeSelector: { karpenter.sh/capacity-type: on-demand } } }

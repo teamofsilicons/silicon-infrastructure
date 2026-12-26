@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Do Terraform's settings and switches arrive where they should? Without a cluster, only with Docker: check_platform.py FOLDER HELM_IMAGE
+Made-up Terraform outputs go through the real files: secrets.py, the templates in argocd/production/, then platform/ and the
+finished programs. Helm fills in Argo CD's templates here, because both know the same functions. The results stay in FOLDER
+for kubeconform."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT, OUT, IMAGE = Path(__file__).resolve().parents[2], Path(sys.argv[1]).resolve(), sys.argv[2]
+SETTINGS = {
+    "registry": "registry.example.com", "region": "eu-west-1", "bucket-prefix": "example", "bucket-names": '{"hook":{"files":"old-bucket"}}',
+    "load-balancer-cidrs": '["10.30.0.0/26"]', "data-cidrs": '["10.30.10.0/24"]', "s3-cidrs": '["192.0.2.0/24"]', "network-cidr": "10.30.0.0/16",
+    "certificates": '["arn:aws:acm:eu-west-1:000000000000:certificate/example"]', "certificate-zone": "", "certificate-zone-id": "", "log-group": "/silicon/production/apps"}
+SWITCHES = {
+    "normal": {"spot": True, "cpuLimits": {"normal": 4, "spot": 8, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False},
+    "other": {"spot": False, "cpuLimits": {"normal": 9, "spot": 0, "calls": 3}, "publicAddresses": False, "internalLoadBalancer": True, "certificates": True}}
+bad = 0
+
+
+def check(right, text):
+    global bad
+    bad += not right
+    print(("ok      " if right else "FAILED  ") + text)
+
+
+def helm(*arguments):
+    done = subprocess.run(["docker", "run", "--rm", "--name", f"silicon-infra-argo-helm-{os.getpid()}", "-v", f"{ROOT}:/repo:ro", "-v", f"{OUT}:/out", "-w", "/repo",
+                           "--entrypoint", "helm", IMAGE, *map(str, arguments)], capture_output=True, text=True, timeout=180, check=False)
+    if done.returncode:
+        sys.exit(f"helm {' '.join(map(str, arguments))}\n{done.stderr[-2000:]}")
+    return done.stdout
+
+
+def fill(text, params):
+    """What Argo CD makes of a template."""
+    folder = OUT / "fill"
+    (folder / "templates").mkdir(parents=True, exist_ok=True)
+    (folder / "Chart.yaml").write_text("{apiVersion: v2, name: fill, version: 1.0.0}")
+    (folder / "templates/all.yaml").write_text("{{ tpl .Values.text .Values.params }}")
+    (folder / "values.yaml").write_text(yaml.safe_dump({"text": text, "params": params}))
+    return yaml.safe_load(helm("template", "fill", "/out/fill"))
+
+
+def objects(text):
+    return {(o["kind"], o["metadata"]["name"]): o for o in yaml.safe_load_all(text) if o}
+
+
+sets = {o["metadata"]["name"]: o["spec"] for file in ("platform", "backends") for o in yaml.safe_load_all((ROOT / f"argocd/production/{file}.yaml").read_text())}
+key = json.dumps({"app_id": 1, "installation_id": 2, "private_key": "k"})
+found = {}
+for name, switches in SWITCHES.items():
+    settings = {**SETTINGS, "platform": json.dumps(switches), **({"certificate-zone": "certs.example.com", "certificate-zone-id": "ZEXAMPLE"} if switches["certificates"] else {})}
+    made = subprocess.run([sys.executable, ROOT / "argocd/install/secrets.py", json.dumps(settings)], input=key, capture_output=True, text=True, check=True).stdout
+    cluster = {"metadata": next(s["metadata"] for s in json.loads(made)["items"] if s["metadata"]["name"] == "in-cluster")}
+    values = fill(sets["platform"]["template"]["spec"]["source"]["helm"]["values"], cluster)
+    (OUT / "values.yaml").write_text(yaml.safe_dump(values))
+    text = helm("template", "platform", "platform", "-n", "platform", "-f", "/out/values.yaml")
+    (OUT / f"platform-{name}.yaml").write_text(text)
+    release = {**cluster, "path": {"segments": ["apps", "hook", "production"]}}
+    found[name] = (objects(text), fill(sets["helpers"]["generators"][0]["matrix"]["generators"][1]["list"]["elementsYaml"], cluster),
+                   fill(sets["backends"]["template"]["spec"]["source"]["helm"]["values"], release)["platform"])
+
+(now, helpers, app), (other, more, other_app) = found["normal"], found["other"]
+pools = lambda all_: {n: o["spec"]["limits"]["cpu"] for (kind, n), o in all_.items() if kind == "NodePool"}
+public = lambda all_: {o["spec"]["advancedNetworking"]["associatePublicIPAddress"] for (kind, _), o in all_.items() if kind == "NodeClass"}
+classes = lambda all_: sorted(n for kind, n in all_ if kind == "IngressClassParams")
+check(pools(now) == {"normal": "4", "spot": "8", "calls": "4"} and pools(other) == {"normal": "9", "calls": "3"}, "switches spot and cpuLimits reach the pools")
+check(public(now) == {True} and public(other) == {False}, "switch publicAddresses reaches both kinds of servers")
+check(classes(now) == ["alb"] and classes(other) == ["alb", "alb-internal"], "switch internalLoadBalancer makes the second load balancer")
+check(app["loadBalancers"] == ["public"] and other_app["loadBalancers"] == ["public", "internal"], "and the backends use it")
+check([h["name"] for h in helpers] == ["external-secrets", "metrics-server"] and [h["name"] for h in more][2:] == ["cert-manager"], "switch certificates adds cert-manager")
+check(("ClusterIssuer", "letsencrypt") not in now and other["ClusterIssuer", "letsencrypt"]["spec"]["acme"]["solvers"][0]["dns01"]["route53"]["hostedZoneID"] == "ZEXAMPLE",
+      "and the issuer with its zone")
+door = now["IngressClassParams", "alb"]["spec"]
+check(door["certificateARNs"] == json.loads(SETTINGS["certificates"]) and door["loadBalancerName"] == "silicon-production"
+      and {"key": "idle_timeout.timeout_seconds", "value": "900"} in door["loadBalancerAttributes"], "load balancer: certificates, name, 900 seconds")
+check(now["ClusterSecretStore", "aws"]["spec"]["provider"]["aws"] == {"service": "ParameterStore", "region": "eu-west-1"}, "secrets come from Parameter Store in our region")
+check("log_group_name: /silicon/production/apps" in now["ConfigMap", "logs"]["data"]["fluent-bit.yaml"], "logs go to Terraform's group")
+check(now["ConfigMap", "amazon-vpc-cni"]["metadata"]["namespace"] == "kube-system", "network rules are switched on in kube-system")
+check(app["dataCidrs"] == ["10.30.10.0/24"] and app["s3Cidrs"] == ["192.0.2.0/24"] and app["bucketNames"] == {"files": "old-bucket"}, "a backend gets the networks and only its own buckets")
+# The log program itself, with one made-up file. Only the last step is different: it prints instead of sending to CloudWatch.
+logs = now["DaemonSet", "logs"]["spec"]["template"]["spec"]["containers"][0]
+config = yaml.safe_load(now["ConfigMap", "logs"]["data"]["fluent-bit.yaml"])
+config["pipeline"]["inputs"][0] |= {"exit_on_eof": True, "read_from_head": True}
+config["pipeline"]["outputs"] = [{"name": "stdout", "match": "*"}]
+folder = OUT / "logs"
+(folder / "log/containers").mkdir(parents=True, exist_ok=True)
+(folder / "state").mkdir(exist_ok=True)
+(folder / "fluent-bit.yaml").write_text(json.dumps(config))   # JSON is YAML too
+lines = ["INFO started", "INFO GET /healthz 200", "ERROR GET /readyz 503 no database"]
+for app_name in ("hook", "argocd"):
+    (folder / f"log/containers/server-x1_{app_name}_server-{'a' * 64}.log").write_text("".join(f"2026-01-01T00:00:00.000000000Z stdout F {line} {app_name}\n" for line in lines))
+done = subprocess.run(["docker", "run", "--rm", "--name", f"silicon-infra-argo-logs-{os.getpid()}", "--user", "0", "--read-only", "--cap-drop", "ALL", "-v", f"{folder}:/config:ro",
+                       "-v", f"{folder}/log:/var/log:ro", "--tmpfs", "/state", logs["image"], *logs["args"]], capture_output=True, text=True, timeout=120, check=False)
+said = done.stdout + done.stderr
+right = "hook.server.server-x1" in said and "started hook" in said and "no database hook" in said and "/healthz" not in said and "argocd" not in said
+check(right, "the log program reads the backends' lines, without health checks and without other programs")
+if not right:
+    print(said[-1500:])
+# The finished programs, as they will be. Terraform ties AWS roles to these exact ServiceAccounts.
+accounts = {n for kind, n in now if kind == "ServiceAccount"}
+for h in more:
+    (OUT / "values.yaml").write_text(h["values"])
+    text = helm("template", h["name"], h["name"], "--repo", h["repo"], "--version", h["version"], "-n", "platform", "-f", "/out/values.yaml", "--include-crds")
+    (OUT / f"helper-{h['name']}.yaml").write_text(text)
+    part = objects(text)
+    accounts |= {n for kind, n in part if kind == "ServiceAccount"}
+    if h["name"] == "external-secrets":
+        check(part["Deployment", "external-secrets"]["spec"]["template"]["spec"]["nodeSelector"] == {"karpenter.sh/capacity-type": "on-demand"}, "External Secrets runs on a normal server")
+    for (kind, n), o in part.items():
+        if kind == "Deployment":
+            check(all(c.get("resources", {}).get("requests", {}).get("memory") for c in o["spec"]["template"]["spec"]["containers"]), f"{n} reserves memory")
+check({"external-secrets", "logs", "cert-manager"} <= accounts, "ServiceAccounts have the names that Terraform expects")
+sys.exit(1 if bad else 0)

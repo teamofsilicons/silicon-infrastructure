@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Makes kubeconform schemas from the CustomResourceDefinitions of exactly our Argo CD version: argo_schemas.py FOLDER
-The version comes from argocd/install/kustomization.yaml, so there is one place for it."""
+"""Makes kubeconform schemas from the CustomResourceDefinitions of exactly our versions: argo_schemas.py FOLDER
+The versions come from argocd/install/kustomization.yaml and argocd/production/platform.yaml, so there is one place for them.
+AWS publishes none for its own two kinds. Those are written by hand in schemas/."""
 import json
 import re
+import shutil
 import sys
 import time
 import urllib.request
@@ -12,6 +14,13 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = re.search(r"argo-cd/(v[0-9.]+)/", (ROOT / "argocd/install/kustomization.yaml").read_text()).group(1)
+
+HELPERS = dict(re.findall(r"- name: ([a-z-]+)\n\s+repo: \S+\n\s+version: v?([0-9.]+)", (ROOT / "argocd/production/platform.yaml").read_text()))
+RAW = "https://raw.githubusercontent.com"
+ADDRESSES = [f"{RAW}/argoproj/argo-cd/{VERSION}/manifests/crds/{name}-crd.yaml" for name in ("application", "applicationset", "appproject")] + [
+    f"{RAW}/external-secrets/external-secrets/v{HELPERS['external-secrets']}/config/crds/bases/external-secrets.io_clustersecretstores.yaml",
+    f"{RAW}/cert-manager/cert-manager/v{HELPERS['cert-manager']}/deploy/crds/cert-manager.io_clusterissuers.yaml",
+    f"{RAW}/kubernetes-sigs/karpenter/main/pkg/apis/crds/karpenter.sh_nodepools.yaml"]   # Auto Mode doesn't say which version it runs
 
 
 def strict(schema, top=True):
@@ -34,8 +43,9 @@ def strict(schema, top=True):
 def main():
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("application", "applicationset", "appproject"):
-        address = f"https://raw.githubusercontent.com/argoproj/argo-cd/{VERSION}/manifests/crds/{name}-crd.yaml"
+    for file in (Path(__file__).parent / "schemas").glob("*.json"):
+        shutil.copy(file, folder)
+    for address in ADDRESSES:
         for attempt in range(4):
             try:
                 with urllib.request.urlopen(address, timeout=30) as answer:
@@ -47,8 +57,8 @@ def main():
                 time.sleep(3)
         for version in crd["spec"]["versions"]:
             schema = strict(version["schema"]["openAPIV3Schema"])
-            (folder / f"{name}_{version['name']}.json").write_text(json.dumps(schema))
-    print(f"schemas of Argo CD {VERSION}")
+            (folder / f"{crd['spec']['names']['singular']}_{version['name']}.json").write_text(json.dumps(schema))
+    print(f"schemas of Argo CD {VERSION}, {HELPERS}")
 
 
 if __name__ == "__main__":

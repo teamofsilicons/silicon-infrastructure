@@ -4,7 +4,7 @@ You merge to `main` in the app's repo. Everything after that happens by itself: 
 to the last good version. You only look when the run in the **Actions** tab is red.
 
 Some words: an **image** is the packed program. The **cluster** is the group of servers that runs all backends. A **copy** is one running program; most
-backends have two. **Argo CD** is a program inside the cluster. It reads this repo every minute and makes the cluster look like the files here.
+backends have one. **Argo CD** is a program inside the cluster. It reads this repo every minute and makes the cluster look like the files here.
 Nobody outside can give the cluster orders, not even GitHub: it only reads.
 
 ## From merge to production
@@ -18,7 +18,7 @@ Nobody outside can give the cluster orders, not even GitHub: it only reads.
 | 5 | The run signs in to AWS, for minutes and without a stored password, and uploads the images. Their tag is the commit | AWS accepts only `main` of this one repo, and the role can upload only this app's images |
 | 6 | It asks this repo to record the release (`record-release.yml`). That run checks everything again and writes `apps/<app>/production/` | The commit isn't on `main` or is older than what runs; an image is missing or belongs to another commit; pod.yaml wants more than `needs.yaml` allows |
 | 7 | Argo CD sees the new files within about a minute and runs `migrate`, the change to the database | `migrate` fails: nothing else changes, the old copies stay |
-| 8 | New copies start next to the old ones. An old copy goes only when a new one is ready | Not ready, and no progress for 5 minutes: the old copies stay |
+| 8 | New copies start next to the old ones. An old copy goes only when a new one is ready. With `update: stop_first` the old copy stops first, and the app is away for about 30 seconds | Not ready, and no progress for 5 minutes: the old version stays, or is started again |
 | 9 | A small job watches the new version for 15 minutes | See "What counts as trouble" |
 | 10 | Argo CD writes a green or red mark `silicon/production` on your commit. The run was waiting for it | Red, or no answer within an hour: the job "Put the last good release back" starts |
 
@@ -88,7 +88,7 @@ deploys/back.sh hook             the last good version
 deploys/back.sh hook 1a2b3c4     exactly this version
 ```
 
-Or in the browser: this repo, **Actions**, **Record a release**, **Run workflow**. The last ten versions of each app are kept.
+Or in the browser: this repo, **Actions**, **Record a release**, **Run workflow**. The newest 20 versions of each app are kept.
 Then undo the change in the app's repo too. Otherwise the next merge brings it back.
 
 **If GitHub is down**, stop Argo CD, go back inside the cluster, and start it again when GitHub works:

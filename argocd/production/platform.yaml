@@ -1,24 +1,107 @@
-# The shared parts of the cluster, from the folder platform/. They come before the backends.
+# The shared parts of the cluster. `platform` is our own folder platform/. The others are finished programs, each at a fixed version.
+# Argo CD fills in what comes from Terraform: it is in the annotations of the secret `in-cluster` (argocd/install/setup.sh).
 apiVersion: argoproj.io/v1alpha1
-kind: Application
+kind: ApplicationSet
 metadata:
   name: platform
   namespace: argocd
-  annotations:
-    argocd.argoproj.io/sync-wave: "0"
 spec:
-  project: default
-  source:
-    repoURL: https://github.com/teamofsilicons/silicon-infrastructure.git
-    targetRevision: main
-    path: platform
-    directory: { recurse: true }
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: argocd
-  syncPolicy:
-    automated:
-      selfHeal: true
-      prune: false # a person takes shared parts away, never a missing file
-    syncOptions: [CreateNamespace=true, ServerSideApply=true]
-    retry: { limit: 10, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 3m } }
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy: { applicationsSync: create-update, preserveResourcesOnDeletion: true }
+  generators:
+    - clusters:
+        selector: { matchLabels: { silicon/environment: production } }
+  template:
+    metadata: { name: platform }
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/teamofsilicons/silicon-infrastructure.git
+        targetRevision: main
+        path: platform
+        helm:
+          releaseName: platform
+          values: |
+            region: {{ index .metadata.annotations "silicon/region" | quote }}
+            networkCidr: {{ index .metadata.annotations "silicon/network-cidr" | quote }}
+            logGroup: {{ index .metadata.annotations "silicon/log-group" | quote }}
+            certificates: {{ index .metadata.annotations "silicon/certificates" }}
+            certificateZone: {{ index .metadata.annotations "silicon/certificate-zone" | quote }}
+            certificateZoneId: {{ index .metadata.annotations "silicon/certificate-zone-id" | quote }}
+            switches: {{ index .metadata.annotations "silicon/platform" }}
+      destination: { server: https://kubernetes.default.svc, namespace: platform }
+      syncPolicy:
+        automated:
+          selfHeal: true
+          prune: false # a person takes shared parts away, never a missing file
+        syncOptions: [CreateNamespace=true, ServerSideApply=true]
+        retry: { limit: 10, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 3m } } # they wait for each other this way
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: helpers
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy: { applicationsSync: create-update, preserveResourcesOnDeletion: true }
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector: { matchLabels: { silicon/environment: production } }
+          - list:
+              elementsYaml: |
+                # Copies the secrets from AWS into the cluster. On a normal server, because without it no new app can start.
+                - name: external-secrets
+                  repo: https://charts.external-secrets.io
+                  version: 3.0.0
+                  values: |
+                    webhook: { create: false }
+                    certController: { create: false }
+                    crds: { createClusterExternalSecret: false, createClusterPushSecret: false, createPushSecret: false, createClusterGenerator: false }
+                    processClusterExternalSecret: false
+                    processClusterPushSecret: false
+                    processPushSecret: false
+                    processClusterGenerator: false
+                    serviceAccount: { name: external-secrets }
+                    nodeSelector: { karpenter.sh/capacity-type: on-demand }
+                    resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+                # How much every pod uses. The autoscaler needs it, and EKS doesn't bring it.
+                - name: metrics-server
+                  repo: https://kubernetes-sigs.github.io/metrics-server
+                  version: 3.14.0
+                  values: |
+                    resources: { requests: { cpu: 10m, memory: 40Mi }, limits: { memory: 128Mi } }
+                {{- if (index .metadata.annotations "silicon/platform" | fromJson).certificates }}
+                # Fetches and renews certificates for programs that need their own.
+                - name: cert-manager
+                  repo: https://charts.jetstack.io
+                  version: v1.22.0
+                  values: |
+                    crds: { enabled: true }
+                    serviceAccount: { name: cert-manager }
+                    prometheus: { enabled: false }
+                    startupapicheck: { enabled: false }
+                    resources: &small { requests: { cpu: 10m, memory: 40Mi }, limits: { memory: 256Mi } }
+                    webhook: { resources: *small }
+                    cainjector: { resources: *small }
+                {{- end }}
+  template:
+    metadata: { name: "{{ .name }}" }
+    spec:
+      project: default
+      source:
+        repoURL: "{{ .repo }}"
+        chart: "{{ .name }}"
+        targetRevision: "{{ .version }}"
+        helm:
+          releaseName: "{{ .name }}"
+          values: "{{ .values }}"
+      destination: { server: https://kubernetes.default.svc, namespace: platform }
+      syncPolicy:
+        automated: { selfHeal: true, prune: false }
+        syncOptions: [CreateNamespace=true, ServerSideApply=true]
+        retry: { limit: 10, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 3m } }

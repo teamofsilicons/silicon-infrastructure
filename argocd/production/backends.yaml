@@ -53,6 +53,7 @@ spec:
             platform:
               registry: {{ index .metadata.annotations "silicon/registry" | quote }}
               bucketPrefix: {{ index .metadata.annotations "silicon/bucket-prefix" | quote }}
+              loadBalancers: [public{{ if (index .metadata.annotations "silicon/platform" | fromJson).internalLoadBalancer }}, internal{{ end }}]
               loadBalancerCidrs: {{ index .metadata.annotations "silicon/load-balancer-cidrs" }}
               dataCidrs: {{ index .metadata.annotations "silicon/data-cidrs" }}
               s3Cidrs: {{ index .metadata.annotations "silicon/s3-cidrs" }}

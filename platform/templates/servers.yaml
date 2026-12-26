@@ -1,0 +1,66 @@
+{{- /* Which servers AWS may start (EKS Auto Mode). setup.sh applies this file before anything else, because without it no pod gets a server.
+Exact numbers and why: silicon-github/AWS-OPTIMIZATION.md.
+Two kinds of machines (NodeClass): normal ones, and those for live calls with another firewall. */ -}}
+{{- $s := .Values.switches -}}
+{{- range $kind := list "normal" "calls" }}
+apiVersion: eks.amazonaws.com/v1
+kind: NodeClass
+metadata:
+  name: {{ $kind }}
+  annotations: { argocd.argoproj.io/sync-wave: "-10" }
+spec:
+  role: {{ $.Values.name }}-servers
+  subnetSelectorTerms:
+    - tags: { silicon/subnet: servers, silicon-environment: {{ $.Values.environment }} }
+  securityGroupSelectorTerms:
+    - tags: { silicon/servers: {{ $kind }}, silicon-environment: {{ $.Values.environment }} }
+  ephemeralStorage: { size: 30Gi }
+  advancedNetworking: { associatePublicIPAddress: {{ $s.publicAddresses }} }
+  advancedCompute: { kubelet: { maxPods: 60 } }
+  tags: { project: silicon-pods, silicon-environment: {{ $.Values.environment }} }   # without `project` the budget doesn't see the servers
+---
+{{- end }}
+{{- $pools := dict
+  "normal" (dict "price" "on-demand" "types" (list "t4g.large"))
+  "spot"   (dict "price" "spot"      "types" (list "t4g.large" "m6g.large" "m7g.large" "m8g.large"))
+  "calls"  (dict "price" "on-demand" "types" (list "t4g.medium")) }}
+{{- if not $s.spot }}{{ $_ := unset $pools "spot" }}{{ end }}
+{{- range $name, $pool := $pools }}
+{{- $calls := eq $name "calls" }}
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: {{ $name }}
+  annotations: { argocd.argoproj.io/sync-wave: "-9" }
+spec:
+  weight: {{ ternary 10 1 (eq $name "spot") }}   # where both fit, the cheap one first
+  limits: { cpu: {{ index $s.cpuLimits $name | quote }} }
+  template:
+    metadata:
+      labels: { silicon/group: {{ $name }} }
+    spec:
+      nodeClassRef: { group: eks.amazonaws.com, kind: NodeClass, name: {{ ternary "calls" "normal" $calls }} }
+      {{- if $calls }}
+      taints: [{ key: silicon/group, value: calls, effect: NoSchedule }]   # only live calls come here
+      {{- end }}
+      expireAfter: 336h            # two weeks, then a fresh server with the newest system
+      terminationGracePeriod: {{ ternary "6h" "1h" $calls }}   # a server that is replaced waits at most this long for its pods. A call can't move
+      requirements:
+        - { key: karpenter.sh/capacity-type, operator: In, values: [{{ $pool.price }}] }
+        - { key: kubernetes.io/arch, operator: In, values: [arm64] }
+        - { key: node.kubernetes.io/instance-type, operator: In, values: {{ toJson $pool.types }} }
+  disruption:
+    consolidationPolicy: {{ ternary "WhenEmpty" "WhenEmptyOrUnderutilized" $calls }}
+    consolidateAfter: 5m
+---
+{{- end }}
+# Without this Auto Mode ignores every NetworkPolicy, without a word: all pods could reach each other, and practice copies the internet.
+# setup.sh tests that the rules really hold (argocd/install/network-check.sh).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: amazon-vpc-cni
+  namespace: kube-system
+  annotations: { argocd.argoproj.io/sync-wave: "-10" }
+data:
+  enable-network-policy-controller: "true"

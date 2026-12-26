@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform
+description: Everything the backends share inside the cluster. Argo CD installs it (argocd/production/platform.yaml)
+version: 1.0.0

@@ -1,0 +1,76 @@
+# Sends what the backends write to CloudWatch: one small program on every server. It needs no rights in Kubernetes, because the app's
+# and the pod's name are in the file's name. The output of Argo CD and the helper programs stays in the cluster (kubectl logs).
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: logs }
+automountServiceAccountToken: false
+---
+{{- $config := include "logs.config" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: logs }
+data:
+  fluent-bit.yaml: | {{- $config | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: logs }
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: logs } }
+  updateStrategy: { rollingUpdate: { maxUnavailable: 100% } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: logs }
+      annotations: { silicon/config: {{ $config | sha256sum | trunc 12 }} }   # a new setting starts it again
+    spec:
+      serviceAccountName: logs
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      priorityClassName: system-node-critical
+      tolerations: [{ operator: Exists }]   # on every server, also those for calls
+      containers:
+        - name: logs
+          image: fluent/fluent-bit:5.2.2@sha256:eea52a2acac36efb36a1c19b14adce3b739ac2fe75aaa1a2cb6947a314db4caa
+          args: [--config=/config/fluent-bit.yaml]
+          securityContext:   # as root, because only root may read the files. But it can change nothing
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: files, mountPath: /var/log, readOnly: true }
+            - { name: state, mountPath: /state }
+      volumes:
+        - { name: config, configMap: { name: logs } }
+        - { name: files, hostPath: { path: /var/log } }
+        - { name: state, emptyDir: { sizeLimit: 100Mi } }
+{{- define "logs.config" }}
+service: { flush: 5, log_level: warn }
+pipeline:
+  inputs:
+    - name: tail
+      path: /var/log/containers/*.log
+      exclude_path: /var/log/containers/*_kube-system_*.log,/var/log/containers/*_argocd_*.log,/var/log/containers/*_platform_*.log
+      multiline.parser: cri
+      tag_regex: (?<pod>[^_/]+)_(?<app>[^_]+)_(?<part>.+)-[0-9a-f]{64}\.log$
+      tag: <app>.<part>.<pod>
+      db: /state/read-until        # after a restart it goes on where it was
+      mem_buf_limit: 8MB
+      skip_long_lines: on
+      refresh_interval: 10
+  filters:
+    - name: grep                   # answered health checks would be most of the lines, and we pay for each. Warnings and errors stay
+      match: "*"
+      exclude: log ^(?!.*(ERROR|WARN)).*/(healthz|readyz)
+  outputs:
+    - name: cloudwatch_logs        # one stream per pod, for example production/hook.server.hook-6d4c-x2x7
+      match: "*"
+      region: {{ required "region is missing" .Values.region }}
+      log_group_name: {{ required "logGroup is missing" .Values.logGroup }}
+      log_stream_prefix: {{ .Values.environment }}/
+      log_key: log                 # only what the program wrote
+      retry_limit: 5
+{{- end }}
