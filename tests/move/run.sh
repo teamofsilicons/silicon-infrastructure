@@ -143,6 +143,8 @@ r bash -c 'cd "$1"; cp -r far lost; rm "$(ls lost/small/dump/*.dat* | head -1)";
 check "the new side: refuses when a file got lost on the way" 2 "small.*is damaged" put_in lost
 check "refuses when a database never arrived" 2 "^STOPPED: not every copy is complete. Nothing was written" put_in empty
 check "refuses when databases are missing from the list" 2 "not in the list: accounts briefcase calc" r move/all.sh put $W/new-side $W/far
+check "the first wave asks only for the core" 2 "not in the list: accounts contacts interfaces organizations payments. Nothing" r env ONLY=core move/all.sh put $W/new-side $W/far
+check "the second wave asks for all others" 2 "not in the list: briefcase calc commit dm extend hook present remind starter waveform write. Nothing" r env ONLY=others move/all.sh put $W/new-side $W/far
 check "puts it in and proves it" 0 "^All 1 databases are copied and proven" put_in far
 check "the old side: nobody wrote since" 0 "^Nobody wrote to any of these 1 databases" r move/all.sh still $W/old-side $W/far
 r bash -c "echo '$O/no_such_database' > $W/gone; echo 'small $W/gone -' > $W/gone-side; mkdir -p $W/bare/small; : > $W/bare/small/old.writes"

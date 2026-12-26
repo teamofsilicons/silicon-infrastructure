@@ -4,6 +4,8 @@
 # It is for the practice before a move, and for the move itself until the public addresses have changed. Inside our network, and only there, the address of every backend then leads to the
 # internal load balancer, so that practice copies only reach each other. Run it after internal_load_balancer = true in
 # ../2-cluster, and when that load balancer exists. `terraform destroy` here switches it off again.
+# While a name is on, no app can report anything to that app: our apps refuse private addresses, and try again later. So a name must go
+# as soon as its app is open to people (`only`).
 # Price: 50 cents for each name, about 11 dollars for 22, once per month that it exists. AWS takes nothing for a name that is
 # deleted within 12 hours. The internal load balancer itself costs about a dollar a day.
 
@@ -37,6 +39,16 @@ variable "account_id" {
   default     = null
 }
 
+variable "only" {
+  description = "The apps whose addresses lead inside. Null: all. In a move in waves, the apps that aren't open yet"
+  type        = list(string)
+  default     = null
+  validation {
+    condition     = var.only == null || length(setsubtract(coalesce(var.only, []), keys(local.cluster.hosts))) == 0
+    error_message = "Every name must be one of our apps."
+  }
+}
+
 provider "aws" {
   region              = local.cluster.region
   allowed_account_ids = var.account_id == null ? null : [var.account_id]
@@ -56,6 +68,7 @@ data "terraform_remote_state" "cluster" {
 
 locals {
   cluster = data.terraform_remote_state.cluster.outputs.for_names
+  hosts   = { for app, host in local.cluster.hosts : app => host if var.only == null ? true : contains(var.only, app) }
 }
 
 data "aws_lb" "internal" {
@@ -64,7 +77,7 @@ data "aws_lb" "internal" {
 
 # One small zone per backend, not one for the whole domain: that one would hide all our other names inside the network.
 resource "aws_route53_zone" "backend" {
-  for_each = local.cluster.hosts
+  for_each = local.hosts
   name     = each.value
   comment  = "Inside our network only: ${each.key} through the internal load balancer"
   vpc {
@@ -73,7 +86,7 @@ resource "aws_route53_zone" "backend" {
 }
 
 resource "aws_route53_record" "backend" {
-  for_each = local.cluster.hosts
+  for_each = local.hosts
   zone_id  = aws_route53_zone.backend[each.key].zone_id
   name     = each.value
   type     = "A"
@@ -85,5 +98,5 @@ resource "aws_route53_record" "backend" {
 }
 
 output "names" {
-  value = local.cluster.hosts
+  value = local.hosts
 }

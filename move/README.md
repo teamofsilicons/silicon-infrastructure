@@ -39,9 +39,10 @@ Every app has stopped, timers and backup timers too. Each list has one line per 
 1. **Old side, everywhere:** `move/all.sh connected LIST`. Go on only when nobody is connected to any database, on every server.
 2. **Old side:** `move/all.sh take LIST FOLDER`. A finished copy ends with a seal, a sum of each of its files. FOLDER/NAME goes as a plain tar into the backup storage.
 3. **New side:** `move/pod.sh start DATABASE_HOST`, then for each database `move/pod.sh fetch copies/NAME`, and `move/pod.sh save` for the list and the new addresses.
-4. `move/pod.sh run /move/all.sh put /work/list /work/copies`. It writes nothing as long as one copy is missing, unfinished, damaged or only from a practice,
+4. `move/pod.sh run /move/all.sh put /work/list /work/copies`. A long silent `kubectl exec` can break off, so start it in the background inside the pod and read its result from a file. It writes nothing as long as one copy is missing, unfinished, damaged or only from a practice,
    or as long as a database of `databases.txt` isn't in the list. Then it puts in and compares all of them.
 5. **Old side:** `move/all.sh still LIST FOLDER`: did anybody write since then? Ask once more just before the addresses change.
+   A restored copy (Briefcase) counts its writes from 0, so `still` must ask the live database, with the live number from before the snapshot in `old.writes`.
 6. Only when all of them are copied and proven: run each app's `migrate`, then its rights file if it has one.
    If rights were left out: `copy-postgres.sh rights FOLDER` shows whether every user has its old rights again.
 7. At the end: `move/pod.sh away`. It deletes the pod and the copies in it.
