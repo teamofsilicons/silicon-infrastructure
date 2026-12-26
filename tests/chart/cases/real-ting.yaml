@@ -1,0 +1,78 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: ting
+environment: production
+group: core
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.ting.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/ting
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 8Mi
+  scale:
+    min: 2
+    max: 6
+    cpu_percent: 70
+  secrets:
+    DATABASE_URL: DATABASE_URL
+    TING_ACCOUNTS_APP_SECRET: TING_ACCOUNTS_APP_SECRET
+    TING_ACCOUNTS_WEBHOOK_SECRET: TING_ACCOUNTS_WEBHOOK_SECRET
+    TING_ENCRYPTION_KEY: TING_ENCRYPTION_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  RUST_LOG: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_APPS_BACKEND_URL: example
+  SILICON_TING_BACKEND_URL: example
+  SILICON_TING_URL: example
+  TING_BROWSER_ORIGINS: example
+  TING_DATABASE_CONNECTIONS: example
+  TING_DRAIN_SECONDS: example
+  TING_TYPE_PREFIX_ALIASES: example
+buckets: []
+secrets:
+  path: /silicon/production/ting
+  version: '1'
+  shared:
+  - DATABASE_URL
+  - TING_ACCOUNTS_APP_SECRET
+  - TING_ACCOUNTS_WEBHOOK_SECRET
+  - TING_ENCRYPTION_KEY
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 60
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

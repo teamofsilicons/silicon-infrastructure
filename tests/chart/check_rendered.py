@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Checks our own rules in what the chart made. kubeconform only knows whether Kubernetes would accept it."""
+import sys
+from pathlib import Path
+
+import yaml
+
+folder, failed, passed = Path(sys.argv[1]), [], 0
+
+
+def rule(case, text, good):
+    global passed
+    if good:
+        passed += 1
+    else:
+        failed.append(f"FAILED {case}: {text}")
+
+
+def pods(objects):
+    """(object, pod template) of everything that starts pods."""
+    for item in objects:
+        if item["kind"] in ("Deployment", "Job"):
+            yield item, item["spec"]["template"]
+        elif item["kind"] == "CronJob":
+            yield item, item["spec"]["jobTemplate"]["spec"]["template"]
+
+
+def secrets_of(template):
+    return {(e["name"], e["valueFrom"]["secretKeyRef"]["name"], e["valueFrom"]["secretKeyRef"]["key"])
+            for e in template["spec"]["containers"][0].get("env", []) if "secretKeyRef" in e["valueFrom"]}
+
+
+def wave(item):
+    return item["metadata"]["annotations"].get("argocd.argoproj.io/sync-wave")
+
+
+def ours(item):
+    """Everything except the parts of the job that watches a release. That job has its own tests."""
+    return item and item["metadata"].get("labels", {}).get("app.kubernetes.io/component") != "watch"
+
+
+cases = {file.stem: [d for d in yaml.safe_load_all(file.read_text()) if ours(d)] for file in sorted(folder.glob("*.yaml"))}
+for case, objects in cases.items():
+    by = {(o["kind"], o["metadata"]["name"]): o for o in objects}
+    app = next(o["metadata"]["labels"]["app.kubernetes.io/name"] for o in objects if o["kind"] == "ServiceAccount")
+    practice = case == "practice"
+    rule(case, "no object twice", len(by) == len(objects))
+    for item, template in pods(objects):
+        name, spec = f"{item['kind']} {item['metadata']['name']}", template["spec"]
+        box = spec["containers"][0]
+        rule(case, f"{name}: not root", (spec["securityContext"]["runAsUser"], spec["securityContext"]["runAsGroup"], spec["securityContext"]["runAsNonRoot"]) == (65532, 65532, True))
+        rule(case, f"{name}: seccomp", spec["securityContext"]["seccompProfile"] == {"type": "RuntimeDefault"})
+        rule(case, f"{name}: read-only and no rights", box["securityContext"] == {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}})
+        rule(case, f"{name}: no token", spec["automountServiceAccountToken"] is False and spec["enableServiceLinks"] is False)
+        rule(case, f"{name}: /tmp has a limit", spec["volumes"][0]["emptyDir"]["sizeLimit"] and box["volumeMounts"] == [{"name": "tmp", "mountPath": "/tmp"}])
+        rule(case, f"{name}: by digest", "@sha256:" in box["image"])
+        wait = box.get("lifecycle", {}).get("preStop", {}).get("sleep", {}).get("seconds", 0)
+        rule(case, f"{name}: enough time to stop", spec["terminationGracePeriodSeconds"] >= wait + 30)
+        rule(case, f"{name}: has Amazon's certificates", {"name": "rds", "mountPath": "/certificates", "readOnly": True} in box["volumeMounts"])
+        if item["kind"] == "Deployment":
+            rule(case, f"{name}: no replicas", "replicas" not in item["spec"])
+            rule(case, f"{name}: update", item["spec"]["strategy"]["rollingUpdate"] == {"maxUnavailable": 0, "maxSurge": 1} and item["spec"]["progressDeadlineSeconds"] == 300)
+            rule(case, f"{name}: may be moved away", by[("PodDisruptionBudget", item["metadata"]["name"])]["spec"]["maxUnavailable"] == 1)
+            rule(case, f"{name}: scales", by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["minReplicas"] >= 1)
+            two = by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["minReplicas"] >= 2
+            spread = {t["topologyKey"]: t["whenUnsatisfiable"] for t in spec["topologySpreadConstraints"]}
+            rule(case, f"{name}: spread", spread == ({"kubernetes.io/hostname": "DoNotSchedule", "topology.kubernetes.io/zone": "ScheduleAnyway", "karpenter.sh/capacity-type": "DoNotSchedule" if case == "everything" else "ScheduleAnyway"}
+                 if two else {"kubernetes.io/hostname": "ScheduleAnyway", "topology.kubernetes.io/zone": "ScheduleAnyway"}))
+            rule(case, f"{name}: a single copy prefers on-demand", two == ("affinity" not in spec))
+            metric = by[("HorizontalPodAutoscaler", item["metadata"]["name"])]["spec"]["metrics"][0]["resource"]["target"]
+            rule(case, f"{name}: scales at 200m or more", metric["type"] == "AverageValue" and int(metric["averageValue"][:-1]) >= 200)
+        labels = template["metadata"]["labels"]
+        rule(case, f"{name}: has the name of its release", len(labels["silicon/release"]) == 17)
+        rule(case, f"{name}: marked as practice or not", (labels.get("silicon/practice") == "true") == practice)
+        rule(case, f"{name}: leaves a dead server after 30 seconds", [t["tolerationSeconds"] for t in spec["tolerations"] if t["effect"] == "NoExecute"] == [30, 30])
+        rule(case, f"{name}: reserves little, no limit on the processor", box["resources"]["requests"]["cpu"] == "25m" and "cpu" not in box["resources"]["limits"])
+        settings = [e["configMapRef"]["name"] for e in box["envFrom"]]
+        rule(case, f"{name}: its settings exist", all(("ConfigMap", s) in by for s in settings))
+        if any(o["kind"] == "ExternalSecret" for o in objects):
+            for env_name, secret, key in secrets_of(template):
+                found = by.get(("ExternalSecret", secret))
+                rule(case, f"{name}: {env_name} comes from an ExternalSecret", found and key in [d["secretKey"] for d in found["spec"]["data"]])
+    server = by[("Deployment", app)]["spec"]["template"]["spec"]["containers"][0]
+    ingress = {o["spec"]["ingressClassName"]: (o["spec"]["rules"], {k: v for k, v in o["metadata"]["annotations"].items()}) for o in objects if o["kind"] == "Ingress"}
+    rule(case, "load balancers", set(ingress) == ({"alb-internal"} if practice else {"alb", "alb-internal"} if case == "everything" else {"alb"}))
+    rule(case, "every load balancer gets the same", all(i == ingress[min(ingress)] for i in ingress.values()))
+    notes = ingress[min(ingress)][1]
+    rule(case, "ingress", notes["alb.ingress.kubernetes.io/healthcheck-path"] == "/readyz" and notes["alb.ingress.kubernetes.io/target-type"] == "ip")
+    rule(case, "the certificate file is complete", by[("ConfigMap", f"{app}-rds-certificates")]["data"]["rds.pem"].count("BEGIN CERTIFICATE") > 100)
+    rule(case, "server waits 10 seconds before it stops", server["lifecycle"]["preStop"]["sleep"]["seconds"] == 10)
+    migrate = by.get(("Job", f"{app}-migrate"))
+    if migrate:
+        rule(case, "migrate stops after 900 seconds", migrate["spec"]["activeDeadlineSeconds"] <= 900)
+    if case != "plain-helm":
+        first = {wave(o) for o in objects if o["kind"] in ("ServiceAccount", "ConfigMap", "ExternalSecret", "NetworkPolicy")}
+        rule(case, "wave -3", first == {"-3"})
+        rule(case, "wave 0", {wave(o) for o in objects if o["kind"] == "Deployment"} == {"0"})
+        rule(case, "wave 1", {wave(o) for o in objects if o["kind"] in ("Ingress", "HorizontalPodAutoscaler", "PodDisruptionBudget", "CronJob")} == {"1"})
+        rule(case, "no Helm hooks for Argo CD", "helm.sh/hook" not in str(objects))
+        if migrate:
+            notes = migrate["metadata"]["annotations"]
+            rule(case, "migrate is a Sync hook in wave -2", (notes["argocd.argoproj.io/hook"], notes["argocd.argoproj.io/hook-delete-policy"], wave(migrate)) == ("Sync", "BeforeHookCreation", "-2"))
+
+every = {(o["kind"], o["metadata"]["name"]): o for o in cases["everything"]}
+templates = {f"{o['kind']} {o['metadata']['name']}": t for o, t in pods(cases["everything"])}
+users = sorted(name for name, t in templates.items() if any(key == "MIGRATOR_DATABASE_URL" for _, _, key in secrets_of(t)))
+rule("everything", "only the migrate job gets its secret", users == ["Job every-thing-migrate"])
+rule("everything", "migrate gets exactly migrate_secrets", {n for n, _, _ in secrets_of(templates["Job every-thing-migrate"])} == {"DATABASE_URL", "MIGRATOR_DATABASE_URL"})
+rule("everything", "the server gets exactly its secrets", {n for n, _, _ in secrets_of(templates["Deployment every-thing"])} == {"DATABASE_URL", "SHARED_KEY"})
+rule("everything", "a worker with other values", {(n, k) for n, _, k in secrets_of(templates["Deployment every-thing-other-values"])} == {("DATABASE_URL", "WORKER_DATABASE_URL")})
+rule("everything", "the renderer gets no secret", not secrets_of(templates["Deployment every-thing-renderer"]))
+rule("everything", "the renderer's own image", "every-thing-renderer@sha256:2" in str(templates["Deployment every-thing-renderer"]))
+rule("everything", "a worker's own settings", {"name": "OWN", "value": "x $$(NOT_REPLACED)"} in templates["Deployment every-thing-plain"]["spec"]["containers"][0]["env"]
+     and "OWN" not in str(templates["Deployment every-thing"]))
+rule("everything", "own pods prefer the same zone", every[("Service", "every-thing-renderer")]["spec"]["trafficDistribution"] == "PreferSameZone")
+rule("everything", "its Services", {n for k, n in every if k == "Service"} == {"every-thing", "every-thing-renderer", "every-thing-peers", "every-thing-public"})
+rule("everything", "QUIC on port 443", {(x["port"], x["targetPort"], x["protocol"]) for x in every[("Service", "every-thing-public")]["spec"]["ports"]} == {(8090, 8090, "TCP"), (443, 8781, "UDP")})
+rule("everything", "the certificate is a folder only our group can read", {"name": "certificate", "secret": {"secretName": "every-thing-certificate", "defaultMode": 0o440}} in templates["Deployment every-thing"]["spec"]["volumes"]
+     and "certificate" not in str(templates["Deployment every-thing-renderer"]["spec"]["volumes"]))
+rule("everything", "the renderer has no way out but names", every[("NetworkPolicy", "every-thing-no-way-out")]["spec"]["egress"] == [{"ports": [{"port": 53, "protocol": "UDP"}, {"port": 53, "protocol": "TCP"}]}]
+     and every[("NetworkPolicy", "every-thing-no-way-out")]["spec"]["podSelector"]["matchExpressions"][0]["values"] == ["renderer"]
+     and every[("NetworkPolicy", "every-thing-out")]["spec"]["podSelector"]["matchExpressions"][0]["values"] == ["renderer"])
+keys = {d["remoteRef"]["key"] for (k, _), o in every.items() if k == "ExternalSecret" for d in o["spec"]["data"]}
+rule("everything", "one parameter per secret", keys == {f"/silicon/production/every-thing/{n}" for n in ("DATABASE_URL", "SHARED_KEY", "WORKER_DATABASE_URL", "MIGRATOR_DATABASE_URL")})
+rule("everything", "scales at 60% of a whole processor", every[("HorizontalPodAutoscaler", "every-thing")]["spec"]["metrics"][0]["resource"]["target"]["averageValue"] == "600m")
+settings = next(o for (k, n), o in every.items() if k == "ConfigMap" and "-settings-" in n)["data"]
+rule("everything", "settings arrive unchanged", settings == {"TEXT": 'with "quotes", a : colon and $(NOT_REPLACED)', "NUMBER": "007", "YES": "yes",
+     "TRUSTED_PROXY_NETWORKS": "10.0.0.0/20,10.0.16.0/20", "PEERS_HOST": "every-thing-peers.everything.svc.cluster.local",
+     "UPLOADS_BUCKET": "example-production-every-thing-uploads", "PHOTOS_BUCKET": "a-bucket-from-before"})
+rule("everything", "630 seconds to stop", templates["Deployment every-thing"]["spec"]["terminationGracePeriodSeconds"] == 645)
+rule("smallest", "no leftovers", {o["kind"] for o in cases["smallest"]} == {"ServiceAccount", "ConfigMap", "NetworkPolicy", "Service", "Deployment", "HorizontalPodAutoscaler", "PodDisruptionBudget", "Ingress"})
+
+# A changed setting must start new copies: the name of the settings changes, and with it the pod.
+name = {case: next(o["metadata"]["name"] for o in cases[case] if o["kind"] == "ConfigMap" and "-settings-" in o["metadata"]["name"]) for case in ("sample", "sample-changed")}
+rule("sample-changed", "a changed setting changes the pods", len(set(name.values())) == 2)
+
+# A practice copy: nothing real in reach.
+practice = cases["practice"]
+rule("practice", "no workers, jobs, public addresses", {(o["kind"], o["metadata"]["name"]) for o in practice if o["kind"] in ("Deployment", "Job", "CronJob", "Service", "Ingress", "HorizontalPodAutoscaler")}
+     == {("Deployment", "every-thing"), ("Job", "every-thing-migrate"), ("Service", "every-thing"), ("Ingress", "every-thing-internal"), ("HorizontalPodAutoscaler", "every-thing")})
+rule("practice", "its own AWS rights", {t["spec"]["serviceAccountName"] for _, t in pods(practice)} == {"every-thing-practice"})
+rule("practice", "its own secrets", {d["remoteRef"]["key"] for o in practice if o["kind"] == "ExternalSecret" for d in o["spec"]["data"]} == {"/silicon/practice/every-thing/DATABASE_URL"})
+rule("practice", "its own bucket, never the real one", next(o for o in practice if o["kind"] == "ConfigMap" and "-settings-" in o["metadata"]["name"])["data"]["PHOTOS_BUCKET"] == "example-practice-every-thing-old-photos")
+ways = [o["spec"]["egress"] for o in practice if o["kind"] == "NetworkPolicy" and "Egress" in o["spec"]["policyTypes"]]
+blocks = {(t["ipBlock"]["cidr"], x["port"]) for rules in ways for r in rules for t in r.get("to", []) if "ipBlock" in t for x in r["ports"]}
+rule("practice", "only the databases, the load balancers, S3 and its own rights are in reach", blocks == {("10.0.64.0/20", 5432), ("10.0.64.0/20", 6379), ("10.0.0.0/20", 443), ("203.0.113.0/24", 443), ("169.254.170.23/32", 80)})
+callers = [t for o in practice if o["kind"] == "NetworkPolicy" for r in o["spec"].get("ingress", []) for t in r["from"]]
+rule("practice", "asked only through the load balancer", [t["ipBlock"]["cidr"] for t in callers if "ipBlock" in t] == ["10.0.0.0/20"] and "namespaceSelector" not in str(practice))
+
+# Live calls: on their own servers, never on Spot, with the ports open on the server.
+livekit = next(t["spec"] for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls-livekit")
+rule("calls", "own servers", livekit["nodeSelector"] == {"silicon/group": "calls"} and "NotIn" in str(livekit["affinity"]) and "spot" in str(livekit["affinity"]))
+rule("calls", "ports on the server", {(x["hostPort"], x["protocol"]) for x in livekit["containers"][0]["ports"]} == {(7881, "TCP"), (3478, "UDP"), (7882, "UDP"), (7883, "UDP")})
+rule("calls", "only this program", all("hostPort" not in str(t) and "nodeSelector" not in str(t) for o, t in pods(cases["calls"]) if o["metadata"]["name"] == "calls"))
+
+print("\n".join(failed) if failed else f"ok   {passed} rules in {len(cases)} cases")
+sys.exit(1 if failed else 0)

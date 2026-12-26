@@ -1,90 +1,37 @@
 # What it costs each month
 
-Last updated: 2026-12-26. AWS list prices in US dollars for `us-east-1` (N. Virginia), without tax and without discounts.
+Last updated: 2026-12-26. AWS list prices in US dollars for Mumbai (`ap-south-1`), without tax. The AWS manager keeps the full calculation; (est.) marks what we assume.
 
-**About $830 a month for both environments: about $530 for production and $300 for staging.** This is an estimate for the smallest setup that I would call safe.
-On top come the servers for the special cases (below) and, for at least 30 days after the move, everything that runs today. What we pay today is not in here: I have
-no access to the bill.
+**About $300 a month** for 22 backends on Kubernetes, production only.
 
-<!-- tables -->
-| Production | US dollars a month |
+| Part | A month |
 |---|---:|
-| Kubernetes itself (EKS) | 73 |
-| 4 servers t4g.large | 196 |
-| AWS looks after the servers (Auto Mode) | 24 |
-| Disks of the servers, 80 GB each | 26 |
-| Database, db.t4g.medium, a second one ready in another zone, 50 GB | 106 |
-| Way out to the internet (NAT) | 35 |
-| Load balancer | 22 |
-| 3 public addresses | 11 |
-| Secrets, images, files, logs, alarms | 27 |
-| Valkey for Space Station, smallest size | 9 |
-| **Production together** | **529** |
+| Kubernetes itself (EKS), one cluster | $73 |
+| Postgres `db.t4g.medium`, one zone, 30 GB | $65 |
+| Servers: one normal and one Spot `t4g.large` | $49 |
+| Load balancer for web traffic, with its two addresses | $26 |
+| Entrance for Stream's UDP. Off until we know that it is needed | $25 |
+| Server for live calls, `t4g.medium` | $24 |
+| AWS looks after the servers (EKS Auto Mode) | $8 |
+| Addresses and disks of the two large servers | $12 |
+| Files, traffic, logs, images (est.) | $15 |
+| Way out to the internet (NAT gateway), secrets, alarms | $0 |
 
-| Staging | US dollars a month |
-|---|---:|
-| Kubernetes itself (EKS) | 73 |
-| 2 servers t4g.large | 98 |
-| AWS looks after the servers (Auto Mode) | 12 |
-| Disks of the servers, 80 GB each | 13 |
-| Database, db.t4g.small, 20 GB | 26 |
-| Way out to the internet (NAT) | 33 |
-| Load balancer | 17 |
-| 3 public addresses | 11 |
-| Secrets, images, files, logs, alarms | 13 |
-| **Staging together** | **296** |
+## What makes it more
+- **The database first,** then traffic to users, then live calls. Servers come last. With 100 times today's use it would be about $4,800 a month (est.).
+- **Traffic to the internet:** the first 100 GB each month are free, then $0.11 per GB from Mumbai. Example: 10,000 page views a day with 200 KB from our backends are 60 GB a month, so $0.
+  500 GB of photos and recordings would be about $44; from there on they should go through CloudFront, where 1,000 GB a month are free.
+- **Calls between our own backends** go through the load balancer and stay inside AWS. They cost cents: 10 million calls with 5 KB are 50 GB, so about $1 to $2.
+- **To Vercel:** the same price as to any user. Pages that ask a backend for much and pass it on pay twice, once at AWS and once at Vercel.
+- **Between the two zones:** $0.01 per GB in each direction.
 
-Both together: 825
-<!-- end -->
+## What keeps it small
+- A pod reserves only 25m (a fortieth of a core). It may use more when the server has time. This number decides how many servers we need.
+- No NAT gateway. The servers have public addresses, and a closed firewall. With a NAT gateway ($36 more), one mistake in the firewall alone would not be enough to open them.
+- One load balancer for all apps. Autoscaling has an upper limit for every app and for the servers.
+- An alarm mail at 50, 80 and 100 % of $350, and when AWS expects more than that.
 
-## What makes it cheaper or more expensive
+For the practice with copies of the data, an internal load balancer runs too, about $1 a day.
 
-| Choice | Difference a month | My advice |
-|---|---:|---|
-| Staging in the same cluster as production | about -$135, or -$195 if one server less is enough | No. A mistake in staging could then stop production, and we could not try out updates of Kubernetes first |
-| Production database without the second one | about -$53 | No. It is what keeps every app alive when one zone breaks |
-| A second NAT, one per zone | about +$37 | Later. With one, a broken zone cuts the way out for all until it is back |
-| Fixed prices for a year (Savings Plan, reserved database) | not worked out | After two months, when we know the real use |
-| Planning less processor per pod (50m instead of 100m) | 1 or 2 servers less, -$61 each | Yes, after measuring in staging. It is the biggest lever: at rest our programs use far less than they reserve |
-
-**When many people come:** more pods first use the free room. Each further server costs about $61 a month, or $0.08 an hour, and goes away again when it is quiet.
-
-**Why four servers:** 23 backends with 2 copies each reserve 4.6 processors, workers and the shared programs about 1 more. One `t4g.large` has 2. With four, one may
-break and nearly everything still fits.
-
-## Special cases
-
-| What | A month | Note |
-|---|---:|---|
-| Call server for Ring: `t4g.small`, 20 GB, public address | about $18 | Like today |
-| Relay for Stream, until it moves into pods | about $18 | Like today |
-| ClickHouse for Space Station: `t4g.large`, 128 GB | about $59 | From its template. It ran on a smaller one when its manager last looked |
-| UDP load balancer for Stream, later | about $24 | Instead of its relay server |
-
-## Not in the numbers
-- **Traffic to the internet:** $0.09 per GB. The free amount and our real traffic are not verified. Calls and streams are the part that can grow.
-- **Bursts:** `t4g` servers may use 30% of their processors all the time. Above that AWS charges
-  $0.04 per processor hour (same EC2 price file; the 30% are not verified). One server at full speed all month would add about $41.
-- Backups beyond the free amount ($0.095 per GB), files beyond 100 GB ($0.023 per GB), Vercel, GitHub, OpenAI and other companies.
-- GitHub: building is free in our public repos. This repository is private and its short checks use the free minutes; how many we have is not verified.
-
-## Other regions
-The same setup costs about $780 in Mumbai (`ap-south-1`): servers are a third cheaper there, databases and traffic are more expensive. Almost all of our data
-is in the US today (`us-east-1` and `us-east-2`; Ring in `us-west-1`, Stream in `us-west-2`).
-
-## Where the prices come from
-AWS's public price files, read on 26 December 2026 without an account. A month has 730 hours. Amounts are in `costs/calculate.py`; `costs/make.sh` makes the tables again.
-
-| Price | Source | State of the file |
-|---|---|---|
-| Kubernetes $0.10 an hour, Auto Mode for `t4g.large` $0.00806 an hour | [AmazonEKS](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEKS/current/us-east-1/index.csv) | 15 December |
-| `t4g.large` $0.0672 an hour | [EC2 price page](https://aws.amazon.com/ec2/pricing/on-demand/), its data file | 24 December |
-| Disk $0.08 per GB, NAT $0.045 an hour and per GB | [AmazonEC2](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.csv) | read 26 December |
-| Database `db.t4g.medium` in two zones $0.129 an hour, disk $0.23 per GB | [AmazonRDS](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.csv) | 18 December |
-| Load balancer $0.0225 an hour, plus $0.008 per unit | [AWSELB](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.csv) | 10 December |
-| Public address $0.005 an hour | [AmazonVPC](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv) | 14 December |
-| Secret $0.40 each | [AWSSecretsManager](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/current/us-east-1/index.csv) | 10 December |
-| Images $0.10, files $0.023, logs $0.50 per GB, alarm $0.10 each | [ECR](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/current/us-east-1/index.csv), [S3](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv), [CloudWatch](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/us-east-1/index.csv) | 10, 14 and 17 December |
-| Valkey, smallest, $0.0128 an hour | [ElastiCache](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonElastiCache/current/us-east-1/index.csv) | 24 December |
-
-**Guessed, not measured:** how much is stored, logged and sent, and that four servers are enough. Staging will show it.
+Sources: [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [EKS](https://aws.amazon.com/eks/pricing/), [RDS](https://aws.amazon.com/rds/postgresql/pricing/), [load balancer](https://aws.amazon.com/elasticloadbalancing/pricing/),
+[addresses and NAT](https://aws.amazon.com/vpc/pricing/), [S3](https://aws.amazon.com/s3/pricing/), [CloudFront](https://aws.amazon.com/cloudfront/faqs/), all read on 2026-12-26.

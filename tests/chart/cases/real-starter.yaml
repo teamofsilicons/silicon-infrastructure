@@ -1,0 +1,77 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: starter
+environment: production
+group: core
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.starter.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/starter
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    STARTER_ACCOUNTS_APP_SECRET: STARTER_ACCOUNTS_APP_SECRET
+    STARTER_ACCOUNTS_WEBHOOK_SECRET: STARTER_ACCOUNTS_WEBHOOK_SECRET
+    STARTER_AUTH_ENCRYPTION_KEY: STARTER_AUTH_ENCRYPTION_KEY
+    STARTER_DATABASE_URL: STARTER_DATABASE_URL
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_BRIEFCASE_BACKEND_URL: example
+  SILICON_STARTER_URL: example
+  STARTER_ACCOUNTS_APP_ID: example
+  STARTER_DATABASE_CONNECTIONS: example
+  STARTER_THREADS: example
+buckets:
+- name: files
+  env: STARTER_FILES_BUCKET
+secrets:
+  path: /silicon/production/starter
+  version: '1'
+  shared:
+  - STARTER_ACCOUNTS_APP_SECRET
+  - STARTER_ACCOUNTS_WEBHOOK_SECRET
+  - STARTER_AUTH_ENCRYPTION_KEY
+  - STARTER_DATABASE_URL
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 120
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

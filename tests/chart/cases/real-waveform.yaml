@@ -1,0 +1,89 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: waveform
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.waveform.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/waveform
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    WAVEFORM_ACCOUNTS_WEBHOOK_SECRET: WAVEFORM_ACCOUNTS_WEBHOOK_SECRET
+    WAVEFORM_APP_SECRET: WAVEFORM_APP_SECRET
+    WAVEFORM_DATABASE_URL: WAVEFORM_DATABASE_URL
+    WAVEFORM_DEEPGRAM_API_KEY: WAVEFORM_DEEPGRAM_API_KEY
+    WAVEFORM_ELEVENLABS_API_KEY: WAVEFORM_ELEVENLABS_API_KEY
+    WAVEFORM_ENCRYPTION_KEY: WAVEFORM_ENCRYPTION_KEY
+    WAVEFORM_GEMINI_API_KEY: WAVEFORM_GEMINI_API_KEY
+    WAVEFORM_IDEMPOTENCY_DIGEST_KEY: WAVEFORM_IDEMPOTENCY_DIGEST_KEY
+    WAVEFORM_OPENAI_API_KEY: WAVEFORM_OPENAI_API_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings:
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_BRIEFCASE_BACKEND_URL: example
+  SILICON_BRIEFCASE_URL: example
+  SILICON_WAVEFORM_BACKEND_URL: example
+  WAVEFORM_APP_ID: example
+  WAVEFORM_DATABASE_MAX_CONNECTIONS: example
+  WAVEFORM_LOG_FILTER: example
+  WAVEFORM_PROOF_ISSUERS: example
+  WAVEFORM_TIMED_WORK: example
+buckets: []
+secrets:
+  path: /silicon/production/waveform
+  version: '1'
+  shared:
+  - WAVEFORM_ACCOUNTS_WEBHOOK_SECRET
+  - WAVEFORM_APP_SECRET
+  - WAVEFORM_DATABASE_URL
+  - WAVEFORM_DEEPGRAM_API_KEY
+  - WAVEFORM_ELEVENLABS_API_KEY
+  - WAVEFORM_ENCRYPTION_KEY
+  - WAVEFORM_GEMINI_API_KEY
+  - WAVEFORM_IDEMPOTENCY_DIGEST_KEY
+  - WAVEFORM_OPENAI_API_KEY
+  migrate:
+  - WAVEFORM_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 600
+maxRequestSeconds: 605
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

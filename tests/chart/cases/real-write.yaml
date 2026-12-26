@@ -1,0 +1,110 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: write
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.write.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/write
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /write-api
+  - serve
+  size:
+    cpu: 100m
+    memory: 192Mi
+    memory_limit: 1Gi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    WRITE_ACCOUNTS_WEBHOOK_SECRET: WRITE_ACCOUNTS_WEBHOOK_SECRET
+    WRITE_APP_SECRET: WRITE_APP_SECRET
+    WRITE_DATABASE_URL: WRITE_DATABASE_URL
+    WRITE_DEEPGRAM_API_KEY: WRITE_DEEPGRAM_API_KEY
+    WRITE_POSTMARK_TOKEN: WRITE_POSTMARK_TOKEN
+    WRITE_TICKET_SECRET: WRITE_TICKET_SECRET
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /write-api
+  - migrate
+workers:
+- name: converter
+  command:
+  - /converter
+  health: true
+  reachable: true
+  internet: false
+  size:
+    cpu: 250m
+    memory: 128Mi
+    memory_limit: 3Gi
+    tmp: 1Gi
+  scale:
+    min: 1
+    max: 4
+    cpu_percent: 60
+  settings: {}
+  secrets: {}
+  image:
+    repository: silicon/write-converter
+    digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_CONTACTS_BACKEND_URL: example
+  SILICON_ORGANIZATIONS_BACKEND_URL: example
+  SILICON_TING_BACKEND_URL: example
+  SILICON_WRITE_BACKEND_URL: example
+  SILICON_WRITE_URL: example
+  WRITE_CONVERTER_URL: example
+  WRITE_DATABASE_CONNECTIONS: example
+  WRITE_ENVIRONMENT: example
+  WRITE_LOG: example
+  WRITE_MAIL_FROM: example
+buckets:
+- name: uploads
+  env: WRITE_FILES_BUCKET
+secrets:
+  path: /silicon/production/write
+  version: '1'
+  shared:
+  - WRITE_ACCOUNTS_WEBHOOK_SECRET
+  - WRITE_APP_SECRET
+  - WRITE_DATABASE_URL
+  - WRITE_DEEPGRAM_API_KEY
+  - WRITE_POSTMARK_TOKEN
+  - WRITE_TICKET_SECRET
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 300
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

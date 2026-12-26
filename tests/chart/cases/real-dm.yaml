@@ -1,0 +1,108 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: dm
+environment: production
+group: app
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+host: backend.dm.teamofsilicons.com
+practice: false
+image:
+  repository: silicon/dm
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 512Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  secrets:
+    DM_ACCOUNTS_WEBHOOK_SECRET: DM_ACCOUNTS_WEBHOOK_SECRET
+    DM_APP_SECRET: DM_APP_SECRET
+    DM_DATABASE_URL: DM_DATABASE_URL
+    DM_DATA_KEY: DM_DATA_KEY
+    DM_GIPHY_API_KEY: DM_GIPHY_API_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /server
+  - worker
+  health: true
+  reachable: false
+  internet: true
+  size:
+    cpu: 50m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 3
+    cpu_percent: 70
+  settings: {}
+  secrets:
+    DM_DATABASE_URL: DM_DATABASE_URL
+    DM_APP_SECRET: DM_APP_SECRET
+    DM_ACCOUNTS_WEBHOOK_SECRET: DM_ACCOUNTS_WEBHOOK_SECRET
+    DM_DATA_KEY: DM_DATA_KEY
+    DM_GIPHY_API_KEY: DM_GIPHY_API_KEY
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  DM_ENVIRONMENT: example
+  DM_LOG_FILTER: example
+  DM_PROOF_ISSUERS: example
+  DM_RUNTIME_DATABASE_ROLE: example
+  SILICON_ACCOUNTS_BACKEND_URL: example
+  SILICON_CONTACTS_BACKEND_URL: example
+  SILICON_DM_BACKEND_URL: example
+  SILICON_DM_URL: example
+  SILICON_TING_BACKEND_URL: example
+buckets: []
+secrets:
+  path: /silicon/production/dm
+  version: '1'
+  shared:
+  - DM_ACCOUNTS_WEBHOOK_SECRET
+  - DM_APP_SECRET
+  - DM_DATABASE_URL
+  - DM_DATA_KEY
+  - DM_GIPHY_API_KEY
+  migrate:
+  - DM_MIGRATOR_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+stop:
+  seconds: 30
+maxRequestSeconds: 610
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+publicPorts:
+  enabled: false
+platform:
+  registry: registry.example.com
+  bucketPrefix: example
+  loadBalancerCidrs:
+  - 10.0.0.0/20

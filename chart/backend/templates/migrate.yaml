@@ -1,0 +1,22 @@
+{{- if .Values.migrate.command }}
+{{- $secrets := .Values.server.secrets }}
+{{- $from := "" }}
+{{- if .Values.secrets.migrate }}
+{{- $secrets = dict }}
+{{- $from = include "backend.migrateSecretsName" . }}
+{{- range .Values.secrets.migrate }}{{ $_ := set $secrets . . }}{{ end }}
+{{- end }}
+# Changes the database, once per update, before the new copies start. If it fails, the update stops here.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.app }}-migrate
+  labels: {{- include "backend.labels" (list $ "migrate") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "-2" "job") | nindent 4 }}
+spec:
+  backoffLimit: {{ .Values.migrate.retries }}
+  activeDeadlineSeconds: {{ mul .Values.migrate.maxMinutes 60 }}
+  template: {{- include "backend.pod" (dict "root" $ "component" "migrate" "command" .Values.migrate.command "image" .Values.image
+      "size" .Values.server.size "secrets" $secrets "secretsFrom" $from
+      "stop" .Values.stop.seconds "restart" "Never") | nindent 4 }}
+{{- end }}

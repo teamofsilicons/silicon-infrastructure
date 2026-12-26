@@ -3,17 +3,17 @@
 Last updated: 2026-12-26
 
 Everything that describes where and how the backends of all Silicon projects run: the servers and databases on AWS, the Kubernetes setup, and the automatic
-deploys. **State: prepared, nothing is running yet.** No AWS account, DNS or GitHub setting has been touched.
+deploys. **State: prepared, nothing is running yet, and deploys are switched off.** Only production exists; staging may be added later.
 
 New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without technical words.
 
 | Page | What it answers |
 |---|---|
 | [EXPLAINED.md](EXPLAINED.md) | What is a pod, what starts more of them, where is the central file |
-| [COSTS.md](COSTS.md) | What it costs each month, with sources |
+| [COSTS.md](COSTS.md) | What it costs each month, and what makes it more |
 | [DEPLOYS.md](DEPLOYS.md) | What happens from a merge to production, and how to go back |
 | [MOVE-PLAN.md](MOVE-PLAN.md) | How each project moves without losing data |
-| [SPECIAL-CASES.md](SPECIAL-CASES.md) | Ring, Stream, Space Station, and converters |
+| [SPECIAL-CASES.md](SPECIAL-CASES.md) | Ring, Stream, and converters |
 | [terraform/README.md](terraform/README.md) | The AWS part, certificates, and why EKS Auto Mode |
 | [CONTRACT.md](CONTRACT.md) | Names and rules that all parts keep to |
 
@@ -27,9 +27,8 @@ New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without tec
 | `terraform/` | AWS: network, servers, databases, storage, rights |
 | `platform/` | The shared programs inside each cluster |
 | `argocd/` | What keeps the cluster the same as this repository |
-| `workflows-public/` | The deploy workflow for the app repos. It moves to a small public repository, because public repos can't use workflows from a private one |
-| `move/` | Copies and compares databases |
-| `costs/` | Works out the table in COSTS.md |
+| `.github/workflows/`, `deploys/` | The deploy workflow that all app repos call. Public repos can only call it when this repository is public too |
+| `move/` | Copies databases and proves that nothing is missing: [move/README.md](move/README.md) |
 | `sample-app/`, `tests/` | A small program and the tests. None needs an AWS account |
 
 ## Rules
@@ -38,4 +37,4 @@ New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without tec
 - An app can't give itself rights on AWS. A person approves `apps/<app>/needs.yaml`.
 
 ## Testing
-Each folder in `tests/` has a `RESULTS.md` that says what was really tested and what was not. Heavy tests run with `tests/remote.sh`.
+Each folder in `tests/` has a `RESULTS.md` that says what was really tested and what was not. Heavy tests run with `tests/remote.sh` (Saket's Mac) or `tests/github.sh` (GitHub).

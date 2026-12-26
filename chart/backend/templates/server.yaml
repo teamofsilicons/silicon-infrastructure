@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.app }}
+  labels: {{- include "backend.labels" (list $ "server") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "0" "") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "backend.selector" (list $ "server") | nindent 4 }}
+  ports:
+    - { name: http, port: 8080, targetPort: http, protocol: TCP }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.app }}
+  labels: {{- include "backend.labels" (list $ "server") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "0" "") | nindent 4 }}
+spec: {{- include "backend.deploymentSpec" (dict "root" $ "component" "server" "command" .Values.server.command "image" .Values.image
+    "size" .Values.server.size "secrets" .Values.server.secrets "http" true "ports" .Values.server.ports
+    "callsServer" .Values.server.callsServer "certificate" .Values.certificate
+    "wait" .Values.stop.waitSeconds "stop" .Values.stop.seconds "scale" .Values.server.scale) | nindent 2 }}
+---
+{{ include "backend.scaling" (dict "root" $ "component" "server" "name" .Values.app "scale" .Values.server.scale "size" .Values.server.size) }}
+{{- if or .Values.peers.tcp .Values.peers.udp }}
+---
+# The addresses of all copies that are ready, so that they can talk to each other. No load is shared here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.app }}-peers
+  labels: {{- include "backend.labels" (list $ "server") | nindent 4 }}
+  annotations: {{- include "backend.order" (list $ "0" "") | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: {{- include "backend.selector" (list $ "server") | nindent 4 }}
+{{- end }}
+{{- /* A practice copy is only on the load balancer inside our network, whatever the platform says. */}}
+{{- range $kind := ternary (list "internal") .Values.platform.loadBalancers .Values.practice }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $.Values.app }}{{ if eq $kind "internal" }}-internal{{ end }}
+  labels: {{- include "backend.labels" (list $ "server") | nindent 4 }}
+  annotations:
+    {{- include "backend.order" (list $ "1" "") | nindent 4 }}
+    {{- toYaml $.Values.ingress.annotations | nindent 4 }}
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "10"
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/success-codes: "200"
+    # How long the load balancer lets running requests of a stopping copy finish.
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds={{ max $.Values.stop.seconds $.Values.maxRequestSeconds }}
+spec:
+  ingressClassName: {{ ternary "alb-internal" "alb" (eq $kind "internal") }}
+  rules:
+    - host: {{ $.Values.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ $.Values.app }}, port: { name: http } } }
+{{- end }}
+{{- if and .Values.publicPorts.enabled (not .Values.server.callsServer) (not .Values.practice) }}
+---
+# Separate and optional: a public load balancer for other ports than 8080 (Stream). All packets of one connection go to one copy.
+# With a certificate, UDP is offered on port 443, the port of QUIC. Not tested with a real load balancer yet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.app }}-public
+  labels: {{- include "backend.labels" (list $ "server") | nindent 4 }}
+  annotations:
+    {{- include "backend.order" (list $ "1" "") | nindent 4 }}
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: HTTP
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-port: "8080"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: /readyz
+spec:
+  type: LoadBalancer
+  loadBalancerClass: {{ .Values.publicPorts.loadBalancerClass }}
+  selector: {{- include "backend.selector" (list $ "server") | nindent 4 }}
+  ports:
+    {{- range .Values.server.ports.tcp }}
+    - { name: tcp-{{ . }}, port: {{ . }}, targetPort: {{ . }}, protocol: TCP }
+    {{- end }}
+    {{- range .Values.server.ports.udp }}
+    - { name: udp-{{ . }}, port: {{ ternary 443 . (ne $.Values.certificate "") }}, targetPort: {{ . }}, protocol: UDP }
+    {{- end }}
+{{- end }}

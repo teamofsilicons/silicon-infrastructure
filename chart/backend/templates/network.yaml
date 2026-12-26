@@ -1,0 +1,198 @@
+{{- /* Who may talk to whom. Kubernetes adds the rules up: what no rule allows is closed. */ -}}
+{{- $order := include "backend.order" (list $ "-3" "") -}}
+{{- $labels := include "backend.labels" (list $ "server") -}}
+{{- $open := list (dict "component" "server" "ports" .Values.server.ports) -}}
+{{- $closed := list -}}{{ $reachable := list -}}
+{{- range .Values.workers -}}
+{{- if .ports }}{{ $open = append $open (dict "component" .name "ports" .ports) }}{{ end -}}
+{{- if not .internet }}{{ $closed = append $closed .name }}{{ end -}}
+{{- if .reachable }}{{ $reachable = append $reachable .name }}{{ end -}}
+{{- end -}}
+{{- $data := .Values.platform.dataCidrs | default (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16") -}}
+{{- if .Values.practice -}}
+{{- include "backend.needed" (list "dataCidrs" .Values.platform.dataCidrs "a practice copy may reach only the networks of the databases") -}}
+{{- if .Values.buckets }}{{ include "backend.needed" (list "s3Cidrs" .Values.platform.s3Cidrs "a practice copy with files may reach only S3") }}{{ end -}}
+{{- end -}}
+{{- $peers := or .Values.peers.tcp .Values.peers.udp -}}
+# Into every pod of this app: nothing, unless a rule below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.app }}-closed
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress: []
+---
+# Into the server on port 8080: the load balancer, and the job that watches a new release.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.app }}-server
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "backend.selector" (list $ "server") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- include "backend.selector" (list $ "watch") | nindent 14 }}
+        {{- range .Values.platform.loadBalancerCidrs }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports: [{ port: 8080, protocol: TCP }]
+    {{- if $peers }}
+    - from:                        # the other copies of the server
+        - podSelector:
+            matchLabels: {{- include "backend.selector" (list $ "server") | nindent 14 }}
+      ports:
+        {{- range .Values.peers.tcp }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+        {{- range .Values.peers.udp }}
+        - { port: {{ . }}, protocol: UDP }
+        {{- end }}
+    {{- end }}
+{{- if not .Values.practice }}
+{{- range $open }}
+{{- if or .ports.tcp .ports.udp }}
+---
+# Public ports besides 8080: callers come straight from the internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.app }}-{{ .component }}-public
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "backend.selector" (list $ .component) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+      ports:
+        {{- range .ports.tcp }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+        {{- range .ports.udp }}
+        - { port: {{ . }}, protocol: UDP }
+        {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if $reachable }}
+---
+# Into workers with `reachable: true`: only this app's own pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.app }}-reachable
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.app }}
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: In, values: {{ toJson $reachable }} }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ .Values.app }} } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+{{- end }}
+---
+{{- if .Values.practice }}
+# Out of a practice copy: names (DNS), the databases, S3, and our load balancers, behind which the other practice copies are.
+# Nothing else, so it can't reach anything real.
+{{- else }}
+# Out: names (DNS), this app's own pods, the internet, and in our own network only what the app needs.
+# So a server can't reach other apps' pods, nor the address where a machine gets its AWS rights (169.254.169.254).
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.app }}-out
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.app }}
+    {{- if $closed }}
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: NotIn, values: {{ toJson $closed }} }
+    {{- end }}
+  policyTypes: [Egress]
+  egress:
+    - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: {{ .Values.app }} } } }]
+    {{- $valkey := .Values.privateAccess.valkey }}{{ $others := ternary list .Values.privateAccess.otherPorts .Values.practice }}
+    {{- if or .Values.privateAccess.postgres $valkey $others }}
+    - to:
+        {{- range $data }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports:
+        {{- if .Values.privateAccess.postgres }}
+        - { port: 5432, protocol: TCP }
+        {{- end }}
+        {{- if $valkey }}
+        - { port: 6379, protocol: TCP }
+        {{- end }}
+        {{- range $others }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+    {{- end }}
+    {{- if .Values.practice }}
+    - to:
+        {{- range .Values.platform.loadBalancerCidrs }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports: [{ port: 443, protocol: TCP }]
+    {{- if .Values.buckets }}
+    # Our way to S3 (a gateway endpoint) uses S3's public addresses. A rule can't tell S3 from the internet by itself, so the platform
+    # passes the list that AWS publishes.
+    - to:
+        {{- range .Values.platform.s3Cidrs }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports: [{ port: {{ .Values.platform.s3Port }}, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 169.254.170.23/32 } }]   # EKS Pod Identity: the AWS rights of the practice copy
+      ports: [{ port: 80, protocol: TCP }]
+    {{- end }}
+    {{- else }}
+    - to:                          # the internet
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+    - to:                          # AWS services that have an address inside our network
+        - ipBlock: { cidr: 10.0.0.0/8 }
+        - ipBlock: { cidr: 172.16.0.0/12 }
+        - ipBlock: { cidr: 192.168.0.0/16 }
+      ports: [{ port: 443, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 169.254.170.23/32 } }]   # EKS Pod Identity: where the app gets its own AWS rights
+      ports: [{ port: 80, protocol: TCP }]
+    {{- end }}
+{{- if $closed }}
+---
+# Workers with `internet: false` can only look up names. They can still answer.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.app }}-no-way-out
+  labels: {{- $labels | nindent 4 }}
+  annotations: {{- $order | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.app }}
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: In, values: {{ toJson $closed }} }
+  policyTypes: [Egress]
+  egress:
+    - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+{{- end }}
