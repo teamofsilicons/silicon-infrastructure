@@ -18,12 +18,14 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions: { contents: read }
-    outputs: { apps: "${{ steps.x.outputs.apps }}" }
+    outputs: { apps: "${{ steps.x.outputs.apps }}", tests: "${{ steps.x.outputs.tests }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - id: x
-        run: echo "apps=$(awk '!/^#/ && NF {printf "%s{\"app\":\"%s\",\"commit\":\"%s\"}", s, $1, $2; s=","}' system-test/commits.txt | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "apps=$(awk '!/^#/ && NF {printf "%s{\"app\":\"%s\",\"commit\":\"%s\"}", s, $1, $2; s=","}' system-test/commits.txt | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+          echo "tests=$(sed -n 's/^tests: *//p' system-test/start)" >> "$GITHUB_OUTPUT"
 
   image:
     needs: list
@@ -58,8 +60,8 @@ jobs:
         with: { name: "system-test-image-${{ matrix.app }}", path: out, retention-days: 1, compression-level: 0 }
 
   test:
-    needs: image
-    if: ${{ !cancelled() }}
+    needs: [list, image]
+    if: ${{ !cancelled() && needs.list.outputs.tests != 'none' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     permissions: { contents: read }

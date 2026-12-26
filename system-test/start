@@ -1,3 +1,4 @@
-# A push that changes this file runs the test. After "tests:" only these files of tests/, or nothing for all.
-tests:
-run: 8
+# A push that changes this file runs the test. After "tests:" only these files of tests/, or nothing for all. "none" only builds the images.
+# Extend comes later. Its tests alone, with all others running: add its line to commits.txt and write "tests: extend access".
+tests: none
+run: 9
