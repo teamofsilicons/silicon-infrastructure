@@ -1,0 +1,73 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: contacts
+environment: production
+group: core
+commit: 25790199cae1860e7b2b576812402ad6110893dc
+host: backend.contacts.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/contacts
+  digest: sha256:a2642b906a49f3b8576a63a10d5a09355a379c5b3b734694039d9613ff018db3
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 64Mi
+    memory_limit: 768Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    CONTACTS_APP_SECRET: CONTACTS_APP_SECRET
+    CONTACTS_ENCRYPTION_KEY: CONTACTS_ENCRYPTION_KEY
+    DATABASE_URL: DATABASE_URL
+    CONTACTS_APP_ID: CONTACTS_APP_ID
+    TING_APP_ID: TING_APP_ID
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+workers: []
+jobs: []
+settings: {}
+buckets: []
+secrets:
+  path: /silicon/production/contacts
+  version: '1'
+  shared:
+  - CONTACTS_APP_SECRET
+  - CONTACTS_ENCRYPTION_KEY
+  - DATABASE_URL
+  - CONTACTS_APP_ID
+  - TING_APP_ID
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 30
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
