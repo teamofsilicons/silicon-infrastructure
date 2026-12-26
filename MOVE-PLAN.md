@@ -23,7 +23,7 @@ Last updated: 2026-12-26. A plan only: nothing here has been started. The steps 
 | App | Condition |
 |---|---|
 | Accounts | Its server handles a new database's transaction numbers (`xid8`). After every copy `migrate` runs before the first start |
-| Payments | `PAYMENTS_TIMER=off` exists: the timer renews subscriptions and charges cards. Empty `sessions` and `oauth_flows` after the comparison |
+| Payments | Met from commit `9550458` on: `PAYMENTS_TIMER=off`, because the timer renews subscriptions and charges cards. Also `PAYMENTS_ENVIRONMENT=staging` and made-up keys. If its log doesn't say "PAYMENTS_TIMER is off", stop it at once. Compare before `migrate`, which adds columns. Nobody can sign in there, so it proves only the start, `migrate` and the comparison |
 | Browser | `SB_PRACTICE_COPY=true` is tested |
 | Waveform | `WAVEFORM_TIMED_WORK` exists. The made-up `WAVEFORM_ENCRYPTION_KEY` has 64 characters from 0-9 and a-f |
 | Contacts | A made-up `CONTACTS_ENCRYPTION_KEY`, so that nobody's real sign-in is used up |
@@ -67,7 +67,7 @@ Without the same keys every number is right and people's data still can't be rea
 | Accounts | `ACCOUNTS_TOKEN_PEPPER`, `ACCOUNTS_ENCRYPTION_KEYRING`, `ACCOUNTS_JWT_PRIVATE_KEY`, `ACCOUNTS_JWT_KEY_ID` |
 | Organizations | `ORGANIZATIONS_SESSION_KEY` |
 | Interfaces | `INTERFACES_SEAL_KEY` |
-| Payments | `PAYMENTS_ENCRYPTION_KEY` |
+| Payments | `PAYMENTS_ENCRYPTION_KEY`. With a wrong one it still reports ready, so check it right after the start. Leave `PAYMENTS_POSTMARK_TOKEN` unset as today, or all old waiting emails go out at once |
 | Hook | `HOOK_ENCRYPTION_KEYS`, `HOOK_ENCRYPTION_CURRENT_VERSION`, `HOOK_CURSOR_SIGNING_KEY`, `HOOK_APP_SECRET`, `HOOK_ACCOUNTS_WEBHOOK_SECRET` |
 | Remind | `REMIND_ENCRYPTION_KEYRING`, `REMIND_ENCRYPTION_CURRENT_VERSION` |
 | DM | `DM_DATA_KEY` |
