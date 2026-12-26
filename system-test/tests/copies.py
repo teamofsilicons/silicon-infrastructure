@@ -1,6 +1,6 @@
 """Several copies of each backend at work. In the middle of it one copy of each is stopped, as for every new version, and later one is killed, as when a machine dies.
 Runs only with SST_COPIES=2 ("copies: 2" in the file start). Backends whose deploy/pod.yaml allows one copy work along, but nobody stops them here."""
-import base64, hashlib, hmac, json, re, secrets, threading, time, uuid
+import base64, datetime, hashlib, hmac, json, re, secrets, threading, time, uuid
 from collections import Counter
 import httpx
 from st import base, plan, stack
@@ -393,11 +393,21 @@ def again(part, name):
         time.sleep(2)
 
 
+def asked_again(begin):
+    """When Ting asked Accounts or Apps once more because the connection broke."""
+    out = []
+    for c in stack.mine("ting"):
+        for x in c.logs(since=int(begin), timestamps=True).decode(errors="replace").splitlines():
+            if "asking once more" in x:
+                out.append(datetime.datetime.fromisoformat(x.split(" ")[0][:26] + "+00:00").timestamp())
+    return sorted(out)
+
+
 @test("One copy of each backend is stopped during work, and then one is killed: no wrong answer, nothing is lost, nothing happens twice", needs=["accounts", "ting"], last=True)
 def one_copy_goes(w):
     apps = [a for a in sorted(running()) if len(stack.copies(a)) > 1]
     assert apps, "every backend runs only once. Start with SST_COPIES=2"
-    jobs = Jobs(w)
+    begin, jobs = time.time(), Jobs(w)
     busy, changes, faults = Busy(jobs), [], {a: [] for a in running()}  # changes: (app, how, from, to)
     for a, why in jobs.broken.items():
         faults[a].append(why)
@@ -469,6 +479,10 @@ def one_copy_goes(w):
     with stack.pg() as db:
         used = db.execute("select count(*) from pg_stat_activity where datname is not null").fetchone()[0]
     print(f"copies | {used} connections to the database, {door} requests cut off by the door itself")
+    if repeats := asked_again(begin):  # one line of Ting for each question to Accounts whose connection broke
+        near = [min((t - x for x in stack.turned if t >= x), default=0) for t in repeats]
+        print(f"copies | ting asked Accounts or Apps once more {len(repeats)} times, {sum(x < 2 for x in near)} of them within 2 s after the door got new settings; seconds: "
+              + " ".join(f"{x:.1f}" for x in near[:40]))
     wrong = {a: x for a, x in faults.items() if x}
     assert not wrong, "\n      ".join(f"{a}: {len(x)} faults. " + " ;; ".join(dict.fromkeys(x[:4])) for a, x in wrong.items())
     return f"{len(apps)} backends, {sum(r[0] for r in rows.values() if r[0] != '-')} saved things, {sum(cost.values()) - door} requests repeated after a kill"
