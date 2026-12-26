@@ -9,7 +9,7 @@ From then on we repair forward.** A copy back to the old servers is not tested.
 
 ## What the CTO decides first
 1. **When the pause starts.** Step 5 tells us how long it takes. We have no number yet.
-2. **One or two copies of each app.** One is enough to start; an update or a dead server then means up to two minutes away. We recommend two for the apps that can do it, soon after the move.
+2. **One or two copies of each app.** One is enough to start; an update or a dead server then means up to two minutes away. We recommend one for the start, and two for the apps that can do it soon after the move. One of each fits on two servers with 4 GB. Two of every app need servers with 8 GB, about $28 more a month (estimated).
 3. **Yes to step 11,** after seeing the results of step 10.
 
 ## Before the pause: nobody notices anything
