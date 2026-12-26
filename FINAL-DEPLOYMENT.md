@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 15:44 IST. For the CTO and the co-CTO. **Nothing here has been started.**
+Last updated: 2026-12-26, 15:45 IST. For the CTO and the co-CTO. **Nothing here has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai.
@@ -43,17 +43,17 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 | What | Who |
 |---|---|
 | Extend is not pod ready | Extend's manager |
-| Apps needs one more line, so that its image also contains the program that moves its data. Then it is tested again | Apps' manager |
+| Apps' new version, which also contains the program that moves its data, is still being tested | Apps' manager |
 | 19 of 22 certificates still need their record at Namecheap (step 1) | co-CTO |
 | The program that copies today's settings and keys inside AWS, and the list for stopping | AWS manager |
 | 13 tables for the sign-ins on the websites. Without them, the new websites of 12 apps refuse every sign-in | infrastructure manager |
-| New Vercel projects for ten websites and three documentation sites | Websites manager |
+| Vercel: 13 new projects (ten websites, three documentation sites), and the switch in step 3. Both need a yes first | co-CTO, then Websites manager |
 | The test of all apps together, with their final versions | system test |
 
 ## Before the pause: nobody notices anything
 
 ### Step 1. Do what can't wait
-- **Stream:** copy its file with the rooms (`rooms.json`) into the private backup, **before anybody does anything else on that server.** Stream has no other regular backup.
+- **Stream:** copy its file with the rooms (`rooms.json`) into the private backup, **before anybody does anything else on that server.** Stream has no regular backup. We have a copy from 26 December, 07:22 IST, but the file has changed since.
 - **Ring:** copy the files of its calls once more **before 27 December, 05:30 IST.** After that the old storage archives them.
 - **Browser:** copy its new recordings from the evening of 27 December on, once a day. The old storage deletes them after two days.
 - **Namecheap:** add the certificate records **before 29 December, 07:44 IST.** Add the second address of Extend too, as soon as AWS names its record.
@@ -66,13 +66,17 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 ### Step 2. Finish AWS in Mumbai
 - Apply the newest Terraform, with this computer's address and GitHub's right to upload images. It may only add things, apart from who may reach the cluster and which websites may use the file buckets.
 - Make the two functions, for Briefcase's previews and Browser's videos (`terraform/production/5-functions`). Then put their addresses into `1-base`.
+- Make the sign-in tables for the websites. The websites are built with their names, so they must exist before step 3.
 
 **Good when:** a second plan shows no changes.
 **If it fails:** nobody uses it yet. We repair it, or take it away again.
 
 ### Step 3. GitHub builds all images. Nothing goes live
 1. An admin of our GitHub organization checks that `SILICON_DEPLOYS` isn't set anywhere yet. We protect `main` of this repo, and people from outside need our yes before their tests run.
-2. **Vercel:** a merge must not put a new website live by itself. Connect's website does that today. This is a proposal: we switch it off for all websites, so that they are built now and shown only in step 11.
+2. **Vercel:** a merge must not put a new website live by itself. Six websites do that today: Accounts, Developers, Browser, Starter, Ting and Connect. We switch it off for them, so that they are built now and shown only in step 11.
+   - **Accounts and Ting wait.** Their old servers fetch the pages from Vercel, so the new pages could appear too early, and then nobody can sign in. First we test this with an empty project.
+   - A website keeps the settings it was built with. So the sign-in tables, the keys and the address of Briefcase's new bucket must be in Vercel first.
+   - Until step 11 nobody builds an old website again. The three documentation sites need no backend and can move now.
 3. Each app manager checks that no old pipeline still sends `main` to an old server.
 4. `SILICON_DEPLOYS` = `images`. Then merge `next/pods` into `main`, app by app. GitHub tests, builds and uploads.
 
@@ -89,7 +93,7 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 ### Step 5. Rehearsal
 1. **Sample app:** start it, open it, then pause it. Paused, its address must answer 503, **never 404.** Extend's devices delete their pairing after a 404.
 2. **Databases:** copy all of them while people work, and compare every row.
-3. **Files:** copy those of Briefcase, Browser and Ring to their new buckets now. In the pause we then only copy what changed. Also measure how long Apps' files take (8 GB). They come from a server and not from a file storage, so they are the slowest.
+3. **Files:** copy those of Briefcase, Browser and Ring to their new buckets now. In the pause we then only copy what changed. Also measure how long Apps' files take (10 GB). They come from a server and not from a file storage, so they are the slowest.
 4. **Inner addresses** (`terraform/production/3-names`): inside Mumbai the apps now find each other there. Everybody else still reaches the old servers.
 5. **Practice copies** of Contacts, Accounts and Interfaces, without any real key and without Ting.
 6. Clean up: delete the practice copies and their databases. Make the empty real ones with `move/new-databases.sh`.
@@ -109,7 +113,7 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 5. **Extend, Stream, Starter, Briefcase, Calc, Connect, Present, Write, Apps, Interfaces,** then Browser, Waveform and Ring.
 6. **Contacts, Organizations, Hook, Ting, and Accounts last.**
 
-Every program is also switched off for a restart of its server. Apps, Browser, Connect and Ting make one last backup after the stop, and we move that one.
+Every program is also switched off for a restart of its server. Apps, Browser, Connect and Ting make one last backup after the stop, and we move that one. Stream's file is copied again too.
 **The old addresses may only say "away" (502 or 503) or nothing.** Never "OK": Razorpay would think its message arrived. Never "not found": installed programs would throw away their sign-in.
 
 **Good when:** no program is connected to any old database, and every old address says "away".
@@ -156,7 +160,7 @@ Every program is also switched off for a restart of its server. Apps, Browser, C
 1. Ask every old database once more whether anybody wrote since the copy.
 2. **The CTO says yes.**
 3. Change 21 addresses at Namecheap, and Stream's own one.
-4. Show the new websites: Accounts first, then the others in the order of the Websites manager. Point their addresses at Vercel. Briefcase's and DM's websites need the address of Briefcase's new bucket.
+4. Show the new websites: Accounts first, then the others in the order of the Websites manager. Point their addresses at Vercel. Afterwards new versions may go live by themselves again. If the websites are not built yet, this takes an hour longer.
 5. When these work, change **Extend's two addresses last.** Once a device has talked to the new Extend, there is no way back for it.
 6. Switch the inner addresses off. Then one real message from Accounts must reach another app.
 

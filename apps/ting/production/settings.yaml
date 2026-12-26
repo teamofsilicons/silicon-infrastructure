@@ -3,4 +3,3 @@ paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand
 move_data:                 # `deploys/by_hand.py start` takes this part away too
   commands: [[/move-data, --from, /old/ting.sqlite]]      # needs ting.sqlite.auth next to it: the sign-ins
   size: { memory: 256Mi, memory_limit: 1Gi }
-  room: 10Gi

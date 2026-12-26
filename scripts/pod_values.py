@@ -893,13 +893,13 @@ def build_values(pod, env, folder):
             p.error("move_data.env", "must be `NAME: value` lines")
         if not isinstance(more, dict) or not all(SETTING.match(str(k)) and v in pod["stored"] and v not in absent for k, v in more.items()):
             p.error("move_data.secrets", "must be `NAME: SECRET` lines, with secrets of the server from pod.yaml")
-        if not MEMORY.match(str(wish.get("room", "5Gi"))):
-            p.error("move_data.room", "write it like 5Gi")
+        if not MEMORY.match(str(wish.get("room", "2Gi"))):
+            p.error("move_data.room", "write it like 2Gi")
         # Private settings that only this program reads, so pod.yaml doesn't name them.
         only_now = [n for n in names(p, "move_data.from_store", wish.get("from_store")) if n not in pod["stored"] and n not in from_store]
         move = {"commands": [command(p, "move_data.commands", c) for c in items(p, "move_data.commands", wish.get("commands"))], "settings": own, "secrets": {**more, **{n: n for n in only_now}},
                 "beforeMigrate": yes_no(p, "move_data", wish, "before_migrate", False), "size": check_size(p, "move_data.size", wish.get("size"), server["size"], True),
-                "room": str(wish.get("room", "5Gi"))}
+                "room": str(wish.get("room", "2Gi"))}
 
     values = {
         "app": app, "environment": env, "group": pod["group"], "commit": release.get("commit"),
