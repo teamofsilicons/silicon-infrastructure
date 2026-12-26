@@ -19,6 +19,10 @@ spec:
   clusterResourceWhitelist:
     - { group: "", kind: Namespace }
   namespaceResourceWhitelist:
+    # The chart has neither of these two. Kubernetes makes them for a Deployment and a Job. Argo CD only counts what this list allows,
+    # and a release gets its green mark when its images are found in these pods (install/notifications.yaml).
+    - { group: "", kind: Pod }
+    - { group: apps, kind: ReplicaSet }
     - { group: "", kind: ConfigMap }
     - { group: "", kind: Service }
     - { group: "", kind: ServiceAccount }

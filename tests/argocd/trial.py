@@ -375,9 +375,9 @@ def why_no_mark(app):
     rules["data"] = {f"trigger.part-{n}": f"- when: {json.dumps(p)}\n  send: [x]\n" for n, p in enumerate(parts)} | {"template.x": "message: x"}
     rules["metadata"] = {"name": "argocd-notifications-cm", "namespace": "argocd"}
     pod = get("-n", "argocd", "pod", "-l", "app.kubernetes.io/name=argocd-notifications-controller")["items"][0]["metadata"]["name"]
-    k("-n", "argocd", "exec", "-i", pod, "--", "sh", "-c", "cat > /tmp/parts.yaml", give=json.dumps(rules))
+    k("-n", "argocd", "exec", "-i", pod, "--", "sh", "-c", "cat > /dev/shm/parts.yaml", give=json.dumps(rules))
     for n, part in enumerate(parts):
-        done = k("-n", "argocd", "exec", pod, "--", "argocd", "admin", "notifications", "trigger", "run", f"part-{n}", app, "--config-map", "/tmp/parts.yaml", "--secret", ":empty", fine=False)
+        done = k("-n", "argocd", "exec", pod, "--", "argocd", "admin", "notifications", "trigger", "run", f"part-{n}", app, "--config-map", "/dev/shm/parts.yaml", "--secret", ":empty", fine=False)
         print(f"{part}\n    {' '.join((done.stdout + done.stderr).split())[-600:]}", flush=True)
     logs = k("-n", "argocd", "logs", pod, "--tail=3000", fine=False).stdout.splitlines()
     print("\n".join(line[:600] for line in logs if '"level":"error"' in line or '"level":"warning"' in line)[-3000:], flush=True)
@@ -388,7 +388,10 @@ def first_release(app):
     code, text = wait(app, release(app, 1), 420 if os.environ.get("ONLY") else 900)
     if code:
         with LOCK:
-            why_no_mark(app)
+            try:
+                why_no_mark(app)
+            except Exception as error:   # only extra words: the result stays the one below
+                print("the questions didn't work:", error, flush=True)
         print(text, k("-n", "argocd", "get", "application", app, "-o", "jsonpath={.status.operationState.message} {.status.health}", fine=False).stdout,
               k("-n", app, "get", "pod,job,externalsecret", fine=False).stdout, flush=True)
         raise RuntimeError("the first release did not go through")

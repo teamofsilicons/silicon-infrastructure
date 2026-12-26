@@ -86,6 +86,9 @@ check(app["region"] == "eu-west-1" and app["dataCidrs"] == ["10.30.10.0/24"] and
 projects = {o["metadata"]["name"]: o["spec"] for file in ("root", "project") for o in yaml.safe_load_all((ROOT / f"argocd/production/{file}.yaml").read_text()) if o["kind"] == "AppProject"}
 used = {(o["template"]["spec"]["project"], s["repoURL"]) for o in sets.values() for s in [o["template"]["spec"]["source"]] if "{{" not in s["repoURL"]} | {("default", h["repo"]) for h in more}
 check(all(repo in projects[name]["sourceRepos"] for name, repo in used), "every project that is used is in our own files, and allows its sources")
+may = {(k["group"], k["kind"]) for k in projects["backends"]["namespaceResourceWhitelist"]}
+check({("", "Pod"), ("apps", "ReplicaSet"), ("batch", "Job")} <= may, "Argo CD may see the pods of a backend, or no release would ever turn green")
+check(("", "Secret") not in may, "and it may not touch a Secret")
 waves = {(o["kind"], o["metadata"]["name"]): int(o["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-wave", 0))
          for file in (ROOT / "argocd/production").glob("*.yaml") for o in yaml.safe_load_all(file.read_text())}
 check(waves.pop(("Application", "root")) > max(waves.values()), "root comes after everything it installs, so it never waits for itself")
