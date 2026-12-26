@@ -1,0 +1,107 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: hook
+environment: production
+group: app
+commit: 0d055417c2d6fd10960c3a655a9cbcca3d5011a3
+host: backend.hook.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/hook
+  digest: sha256:b6fff7eb09dac086d6c5537ac5dd8d4176d0055e67856717260685b7f8f0e97e
+cpuRequest: ''
+strictSpread: false
+server:
+  command:
+  - /server
+  - serve
+  size:
+    cpu: 100m
+    memory: 64Mi
+    memory_limit: 256Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    HOOK_ACCOUNTS_WEBHOOK_SECRET: HOOK_ACCOUNTS_WEBHOOK_SECRET
+    HOOK_APP_SECRET: HOOK_APP_SECRET
+    HOOK_CURSOR_SIGNING_KEY: HOOK_CURSOR_SIGNING_KEY
+    HOOK_DATABASE_URL: HOOK_DATABASE_URL
+    HOOK_ENCRYPTION_KEYS: HOOK_ENCRYPTION_KEYS
+    HOOK_ENCRYPTION_CURRENT_VERSION: HOOK_ENCRYPTION_CURRENT_VERSION
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts: []
+migrate:
+  command:
+  - /server
+  - migrate
+workers:
+- name: worker
+  command:
+  - /server
+  - worker
+  health: true
+  reachable: false
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 50m
+    memory: 32Mi
+    memory_limit: 128Mi
+    tmp: 64Mi
+  scale:
+    min: 1
+    max: 2
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 30
+  settings: {}
+  secrets:
+    HOOK_DATABASE_URL: HOOK_WORKER_DATABASE_URL
+    HOOK_ENCRYPTION_CURRENT_VERSION: HOOK_ENCRYPTION_CURRENT_VERSION
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+jobs: []
+settings:
+  HOOK_API_DATABASE_ROLE: hook_api
+  HOOK_WORKER_DATABASE_ROLE: hook_worker
+buckets: []
+secrets:
+  path: /silicon/production/hook
+  version: '1'
+  shared:
+  - HOOK_ACCOUNTS_WEBHOOK_SECRET
+  - HOOK_APP_SECRET
+  - HOOK_CURSOR_SIGNING_KEY
+  - HOOK_DATABASE_URL
+  - HOOK_ENCRYPTION_KEYS
+  - HOOK_WORKER_DATABASE_URL
+  - HOOK_ENCRYPTION_CURRENT_VERSION
+  migrate:
+  - HOOK_ENCRYPTION_CURRENT_VERSION
+  - HOOK_MIGRATOR_DATABASE_URL
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 15
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths: []
+publicPorts:
+  enabled: false
