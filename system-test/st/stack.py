@@ -1,5 +1,5 @@
 """Starts and stops containers. It only ever touches containers with the label system-test=1."""
-import io, tarfile, time
+import io, socket, tarfile, time
 import docker, httpx, psycopg
 from . import base, certs, plan
 
@@ -238,13 +238,17 @@ def start_app(app):
     return started
 
 
-def ready(name, seconds=40):
+def ready(name, seconds=40, port=None):
+    """Answers on /readyz, or has this port open."""
     c = get(name)
 
     def check():
         c.reload()
         if c.status == "exited":
             raise SystemExit(f"{name} stopped with code {c.attrs['State']['ExitCode']}:\n{tail(c)}")
+        if port:
+            socket.create_connection((name, port), 3).close()
+            return True
         r = httpx.get(f"http://{name}:8080/readyz", timeout=3)
         if 200 < r.status_code < 300:
             base.finding(name.split("-")[1], f"/readyz answers {r.status_code}. The load balancer on AWS takes only 200, so it would send this copy nothing")

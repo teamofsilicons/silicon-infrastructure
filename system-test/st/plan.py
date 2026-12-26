@@ -141,7 +141,7 @@ def commit(app):
 
 
 def programs(app):
-    """The server and its workers: [(name, image, command, size, health, settings or None)]"""
+    """The server and its workers: [(name, image, command, size, health, settings or None)]. health: True, False, or the port that has to be open"""
     p = pod(app)
     out = [("", f"sst/{app}:{commit(app)}", p["serve"], p.get("size") or {}, True, None)]
     for w in p.get("workers") or []:
@@ -149,5 +149,8 @@ def programs(app):
         if w.get("dockerfile"):
             tag = w["dockerfile"].lower().replace("/", "-").removesuffix("dockerfile").rstrip("-")
             image = f"sst/{app}-{tag}:{commit(app)}"
-        out.append((w["name"], image, w["command"], w.get("size") or {}, w.get("health", False), w.get("secrets")))
+        health = w.get("health", False)
+        if health == "port":  # the cluster only looks whether the first inner port is open
+            health = int(w["inner_ports"][0])
+        out.append((w["name"], image, w["command"], w.get("size") or {}, health, w.get("secrets")))
     return out

@@ -16,7 +16,7 @@ def up(names):
             started = stack.start_app(a)
             for name, health in started:
                 if health:
-                    stack.ready(name)
+                    stack.ready(name, port=None if health is True else health)
             stack.turn_door()
             if a == "accounts":
                 stack.wait("Accounts through the door", lambda: __import__("st.net", fromlist=["Http"]).Http("accounts").get("/readyz", expect=200))

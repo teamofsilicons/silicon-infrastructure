@@ -1,6 +1,6 @@
 # A push that changes this file runs the test. After "tests:" only these files of tests/, or nothing for all. "none" only builds the images.
 # copies: how many copies of each backend run, where its deploy/pod.yaml allows it. With 2, tests/copies.py stops one of each and kills one.
 # One app alone, with all others running, for example Extend: "tests: extend access".
-tests: copies ting extend dm
+tests: copies ting extend dm ring briefcase apps
 copies: 2
 run: 19
