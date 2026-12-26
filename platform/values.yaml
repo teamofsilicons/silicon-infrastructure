@@ -17,8 +17,7 @@ movePodsAtNight: false
 
 # Switches. Set them in terraform/production/2-cluster (settings.auto.tfvars), not here.
 switches:
-  spot: true                 # also use cheap servers that AWS may take away with 2 minutes' notice
-  cpuLimits: { normal: 4, spot: 8, calls: 4 }   # the most processors each group of servers may have together
+  cpuLimits: { normal: 8, calls: 4 }   # the most processors each group of servers may have together
   publicAddresses: true      # servers have their own address for the way out. Nothing gets in
   internalLoadBalancer: false   # a second load balancer inside our network, for the practice copies
   backSoon: false            # every address that no app has shows "We'll be back soon". For the hours of a move

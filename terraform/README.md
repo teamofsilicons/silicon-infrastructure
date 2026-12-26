@@ -47,7 +47,9 @@ Buckets, the cluster and the database refuse to be deleted by Terraform. An app 
 
 ## Good to know
 
-- **Settings that change the price** (all in `2-cluster/variables.tf`): `database_two_zones`, `database_class`, `spot`, `public_addresses`, `internal_load_balancer`.
+- **Only normal servers.** AWS also sells servers that it may take back after two minutes ("spot"). We never use them, for any project: the CTO's rule. On 26 December 2026
+  one was taken back, and an app with one copy was away for 25 seconds. A test refuses them (`tests/argocd/check_platform.py`).
+- **Settings that change the price** (all in `2-cluster/variables.tf`): `database_two_zones`, `database_class`, `public_addresses`, `internal_load_balancer`.
 - **No NAT gateway.** Servers call out with their own public address. Nothing from the internet reaches them, except on servers for live calls, on
   7882-7892/udp, 3478/udp and 7881/tcp.
 - **File buckets are all new**, private, in our own region, and keep old versions. Traffic between servers and buckets of our own region is free (S3 gateway
@@ -86,7 +88,7 @@ Sources: [certificates](https://docs.aws.amazon.com/acm/latest/userguide/acm-lim
 |---|---|---|
 | Servers, their updates, network, DNS, disks, load balancer program | AWS | We install and update each part |
 | Kubernetes updates | We start them, AWS replaces the servers | We start them, and then update every part ourselves |
-| ARM, `t4g`, Spot | Yes, from `t4g.medium` up (no nano, micro, small) | Every type |
+| ARM, `t4g` | Yes, from `t4g.medium` up (no nano, micro, small) | Every type |
 | Life of a server | 21 days at most, replaced about weekly | As long as we like, but then we must patch it |
 | Price in Mumbai | $3.93 a month for a `t4g.large`, $4.43 to $5.62 for `m6g` to `m8g`, about $13 for three | Nothing extra |
 | Sign in to a server | Not possible | Possible |

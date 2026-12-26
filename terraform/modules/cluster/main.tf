@@ -159,7 +159,7 @@ resource "aws_eks_cluster" "this" {
     bootstrap_cluster_creator_admin_permissions = false
   }
 
-  # Auto Mode. No server pools of AWS's own: those use larger servers and never ones with bursts or Spot.
+  # Auto Mode. No server pools of AWS's own: those use larger servers and never ones with bursts.
   compute_config {
     enabled = true
   }

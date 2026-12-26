@@ -18,8 +18,7 @@ locals {
     log-group           = aws_cloudwatch_log_group.apps.name
     # For platform/ alone: its switches, all in one.
     platform = jsonencode({
-      spot                 = var.spot
-      cpuLimits            = var.spot ? { normal = 4, spot = 8, calls = 4 } : { normal = 8, spot = 0, calls = 4 }
+      cpuLimits            = { normal = 8, calls = 4 }
       publicAddresses      = var.public_addresses
       internalLoadBalancer = var.internal_load_balancer
       backSoon             = var.back_soon_page
