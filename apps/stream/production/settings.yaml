@@ -4,6 +4,7 @@ env:
   STREAM_PUBLIC_QUIC_PORT: "443"
   STREAM_TLS_CERT: /certificate/tls.crt
   STREAM_TLS_KEY: /certificate/tls.key
+from_store: [STREAM_MAX_CONNECTIONS]
 public_load_balancer: true
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
 move_data:                 # `deploys/by_hand.py start` takes this part away too

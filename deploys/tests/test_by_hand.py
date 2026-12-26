@@ -28,21 +28,24 @@ class ByHand(unittest.TestCase):
         git(self.other, "commit", "-qam", "settings"), git(self.other, "push", "-q", "origin", "main")
         self.world.git("pull", "-q", "origin", "main", check=False)     # fails when the world has an own commit, as in the third test
 
-    def first(self, stored=lambda app, name, commit: digest(commit, name)):
-        return by_hand.first(self.world, KNOWN, "present", stored)
+    def release(self, stored=lambda app, name, commit: digest(commit, name)):
+        return by_hand.release(self.world, KNOWN, "present", stored)
 
     def test_the_first_release_is_the_newest_commit_and_only_when_paused(self):
-        self.refused("isn't paused", self.first)
+        self.refused("isn't paused", self.release)
         self.settings("env: {}\npaused: true\n")
-        self.refused("aren't all in the image store", self.first, lambda app, name, commit: digest(commit) if name == "server" else None)
-        self.assertEqual(self.first()["commit"], NEW)
+        self.refused("aren't all in the image store", self.release, lambda app, name, commit: digest(commit) if name == "server" else None)
+        self.assertEqual(self.release()[0]["commit"], NEW)
         self.assertEqual(yaml.safe_load(self.pushed("release.yaml"))["images"]["renderer"]["digest"], digest(NEW, "renderer"))
-        self.refused("has a release already", self.first)
+        self.assertFalse(self.release()[1], "asked twice")
+        self.settings("env: {}\n")                                     # it runs now, and a second release needs no pause
+        self.world.statuses["main"] = {"sha": GOOD}
+        self.refused("is older than", self.release)
 
     def test_start_and_pause(self):
         self.refused("was never released", by_hand.switch, self.world, ["present"], "start")
         self.settings("env: {}\npaused: true   # until its data has arrived\nmove_data:\n  commands: [[/x]]\n  room: 1Gi\nscale: { min: 1 }\n")
-        self.first()
+        self.release()
         self.assertEqual(by_hand.switch(self.world, ["present"], "start"), ["present"])
         self.assertEqual(self.pushed("settings.yaml"), "env: {}\nscale: { min: 1 }\n")
         self.assertNotIn("paused", self.pushed("values.yaml"))

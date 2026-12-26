@@ -853,9 +853,9 @@ def build_values(pod, env, folder):
                      "size": check_size(p, f"jobs.{job['name']}.size", change.get("size"), server["size"], True)})
 
     # On the day the app moves: its own program for the old server's files. Only while it is paused.
-    move, wish = {}, data.get("move_data")
+    move, only_now, wish = {}, [], data.get("move_data")
     if wish is not None:
-        wish = known(p, "move_data", wish, ["commands", "env", "secrets", "before_migrate", "size", "room"], required=["commands"])
+        wish = known(p, "move_data", wish, ["commands", "env", "secrets", "from_store", "before_migrate", "size", "room"], required=["commands"])
         if data.get("paused") is not True:
             p.error("move_data", "goes only together with `paused: true`")
         text = raw_text["move_data"] if isinstance(raw_text.get("move_data"), dict) else {}
@@ -866,7 +866,9 @@ def build_values(pod, env, folder):
             p.error("move_data.secrets", "must be `NAME: SECRET` lines, with secrets of the server from pod.yaml")
         if not MEMORY.match(str(wish.get("room", "5Gi"))):
             p.error("move_data.room", "write it like 5Gi")
-        move = {"commands": [command(p, "move_data.commands", c) for c in items(p, "move_data.commands", wish.get("commands"))], "settings": own, "secrets": more,
+        # Private settings that only this program reads, so pod.yaml doesn't name them.
+        only_now = [n for n in names(p, "move_data.from_store", wish.get("from_store")) if n not in pod["stored"] and n not in from_store]
+        move = {"commands": [command(p, "move_data.commands", c) for c in items(p, "move_data.commands", wish.get("commands"))], "settings": own, "secrets": {**more, **{n: n for n in only_now}},
                 "beforeMigrate": yes_no(p, "move_data", wish, "before_migrate", False), "size": check_size(p, "move_data.size", wish.get("size"), server["size"], True),
                 "room": str(wish.get("room", "5Gi"))}
 
@@ -879,7 +881,7 @@ def build_values(pod, env, folder):
         "server": server, "migrate": {"command": [] if back else pod["migrate"]}, **({"moveData": move} if move else {}), "workers": workers, "jobs": jobs,
         "settings": dict(sorted(settings.items())), "buckets": [{"name": b["name"], "env": b["env"]} for b in pod["buckets"] if b["env"]],
         "secrets": {"path": store, "version": str(data.get("secrets_version", 1)),
-                    "shared": [n for n in pod["stored"] if n not in absent] + sorted(from_store),
+                    "shared": [n for n in pod["stored"] if n not in absent] + sorted([*from_store, *only_now]),
                     "migrate": sorted((set(pod["migrate_secrets"]) - absent) | set(from_store if pod["migrate_secrets"] else []))},
         "privateAccess": {"postgres": pod["postgres"], "valkey": pod["valkey"] or "redis" in pod["other"],
                           "otherPorts": sorted({port for name in pod["other"] for port in OTHER_PORTS.get(name, [])})},

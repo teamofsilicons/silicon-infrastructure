@@ -1,7 +1,7 @@
 # Off by default: nobody needs this folder for the normal setup. Our backends then call each other through the public load
 # balancer, and that traffic also stays inside AWS's network.
 #
-# It is for the practice before a move. Inside our network, and only there, the address of every backend then leads to the
+# It is for the practice before a move, and for the move itself until the public addresses have changed. Inside our network, and only there, the address of every backend then leads to the
 # internal load balancer, so that practice copies only reach each other. Run it after internal_load_balancer = true in
 # ../2-cluster, and when that load balancer exists. `terraform destroy` here switches it off again.
 # Price: 50 cents for each name, about 11 dollars for 22, once per month that it exists. AWS takes nothing for a name that is

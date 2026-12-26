@@ -306,6 +306,9 @@ class Render(Base):
         move = self.values(settings=SETTINGS + text)["moveData"]
         self.assertEqual(move, {"commands": [["/server", "move-data", "--from", "/old"]], "settings": {"OLD_FILE": "/old/a", "NUMBER": "010"}, "secrets": {"OLD_URL": "DATABASE_URL"},
                                 "beforeMigrate": False, "size": {"cpu": "100m", "memory": "128Mi", "memory_limit": "1Gi", "tmp": "64Mi"}, "room": "5Gi"})
+        more = self.values(settings=SETTINGS + text + "  from_store: [OWNER]\n")
+        self.assertEqual((more["moveData"]["secrets"], more["secrets"]["shared"]), ({"OLD_URL": "DATABASE_URL", "OWNER": "OWNER"}, ["DATABASE_URL", "OWNER"]))
+        self.assertNotIn("OWNER", more["server"]["secrets"])
         self.assertNotIn("moveData", self.values())
         (self.root / "apps/hook/production/values.yaml").unlink()
         self.refused("only together with `paused: true`", settings=SETTINGS + text.replace("paused: true\n", ""))

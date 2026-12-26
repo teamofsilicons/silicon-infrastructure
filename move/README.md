@@ -44,7 +44,7 @@ paused: true
 move_data:
   commands: [[/server, move-data, --from, /old]]
 ```
-1. `deploys/by_hand.py first APP` records the release. The cluster runs `migrate`; then a pod waits for the files. (Connect: `before_migrate: true`, the other way round.)
+1. `deploys/by_hand.py release APP` records the release. The cluster runs `migrate`; then a pod waits for the files. (Connect: `before_migrate: true`, the other way round.)
 2. `COPYFILE_DISABLE=1 tar -C FOLDER -cf - . | move/send-files.sh APP`. The files go straight into that pod, are checked with a SHA-256, and are gone with the pod.
 3. "ITS DATA IS IN PLACE": `deploys/by_hand.py start APP`. "FAILED": read what it says, put it right, `deploys/by_hand.py again APP`, and send the files again.
 

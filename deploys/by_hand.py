@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """For the day we move, and for emergencies: a person starts, stops and records backends from their own computer.
 
-  deploys/by_hand.py first hook ting    records the newest commit of `main` as the first release. The app must be paused, so only `migrate` runs
+  deploys/by_hand.py release hook ting  records the newest commit of `main`. The first release of an app must be paused, so that only `migrate` runs
   deploys/by_hand.py start hook         takes `paused` and `move_data` away: the cluster starts the app
   deploys/by_hand.py again hook         the same once more, with the secrets as they are stored now. Also after a failed migrate or move-data
+  deploys/by_hand.py back hook 1a2b3c4  an earlier version that was released before. `migrate` doesn't run
   deploys/by_hand.py pause hook ting    the way back: every program of these apps stops. The database and the files stay
 
 Each command changes only files of this repo, in one commit on `main`. The cluster follows within about two minutes.
-It works in a fresh copy of the repo, so your own folder stays as it is. It needs git, a signed-in `gh`, and for `first` a sign-in to AWS.
+It works in a fresh copy of the repo, so your own folder stays as it is. It needs git, a signed-in `gh`, and for `release` and `back` a sign-in to AWS.
 """
 import os
 import re
@@ -16,7 +17,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ModuleNotFoundError:            # a Mac's own Python has no PyYAML. uv gets it, only for this run
+    os.execvp("uv", ["uv", "run", "--quiet", "--no-project", "--with", "pyyaml", "python", *sys.argv])
 
 import images
 import record_release as rr
@@ -42,11 +46,9 @@ def paused(folder):
     return (yaml.safe_load((folder / "settings.yaml").read_text(encoding="utf-8")) or {}).get("paused") is True
 
 
-def first(world, known, app, stored):
+def release(world, known, app, stored):
     """Everything is checked as in a normal release: the images, the commit, and that pod.yaml asks for no more than allowed."""
-    if rr.current(world, app):
-        raise rr.Refused(f"{app} has a release already")
-    if not paused(world.root / rr.folder_of(app)):
+    if not rr.current(world, app) and not paused(world.root / rr.folder_of(app)):
         raise rr.Refused(f"{app} isn't paused, so its server would start at once. Put `paused: true` into its settings.yaml")
     commit = world.github(f"/repos/{known[app]}/commits/{rr.BRANCH}")["sha"]
     _, own = rr.pod_at(world, known[app], commit, app)
@@ -54,8 +56,7 @@ def first(world, known, app, stored):
     if None in found.values():
         raise rr.Refused(f"the images of {app} {commit[:12]} aren't all in the image store. Set SILICON_DEPLOYS to `images` in its repo and run its pipeline again")
     server = found.pop("server")
-    release, _ = rr.record(world, {"action": "release", "app": app, "commit": commit, "digest": server, "worker_digests": found, "failed_commit": ""})
-    return release
+    return rr.record(world, {"action": "release", "app": app, "commit": commit, "digest": server, "worker_digests": found, "failed_commit": ""})
 
 
 def switch(world, apps, action, tries=6):
@@ -84,10 +85,10 @@ def switch(world, apps, action, tries=6):
 
 
 def main(arguments):
-    if len(arguments) < 2 or arguments[0] not in ("first", *WORDS):
+    if len(arguments) < 2 or arguments[0] not in ("release", "back", *WORDS) or (arguments[0] == "back" and len(arguments) != 3):
         print(__doc__, file=sys.stderr)
         return 2
-    action, apps = arguments[0], list(dict.fromkeys(arguments[1:]))
+    action, apps = arguments[0], arguments[1:2] if arguments[0] == "back" else list(dict.fromkeys(arguments[1:]))
     with tempfile.TemporaryDirectory() as folder:
         try:
             # gh gives git its own sign-in, only for this copy.
@@ -99,10 +100,13 @@ def main(arguments):
             for app in apps:
                 if app not in known:
                     raise rr.Refused(f"`{app}` is not in deploys/known-apps.json")
-            if action == "first":
+            if action == "release":
                 for app in apps:
-                    release = first(world, known, app, images.stored)
-                    print(f"{app}: recorded {release['commit'][:12]}. Only its migrate runs", flush=True)
+                    done, new = release(world, known, app, images.stored)
+                    print(f"{app}: {'recorded' if new else 'there already:'} {done['commit'][:12]}", flush=True)
+            elif action == "back":
+                done, new = rr.record(world, rr.request_from({"ACTION": "back", "APP": apps[0], "COMMIT": arguments[2]}))
+                print(f"{apps[0]}: {'back to' if new else 'there already:'} {done['commit'][:12]}")
             else:
                 changed = switch(world, apps, action)
                 print(f"{action}: {', '.join(changed) or 'nothing to do, it was so already'}")

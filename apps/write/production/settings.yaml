@@ -1,6 +1,7 @@
 env:
   WRITE_ENVIRONMENT: production
   WRITE_CONVERTER_URL: http://write-converter:8080
+from_store: [WRITE_MAIL_FROM]
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
 move_data:                 # `deploys/by_hand.py start` takes this part away too
   commands: [[/write-api, move-data, --from, /old]]

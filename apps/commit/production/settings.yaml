@@ -5,5 +5,6 @@ env:
   COMMIT_SCHEMA_OWNER: commit
   COMMIT_API_DATABASE_ROLE: commit_api
   COMMIT_WORKER_DATABASE_ROLE: commit_worker
+optional_secrets: [COMMIT_POSTMARK_SERVER_TOKEN]      # without it no email goes out
 size: { memory: 64Mi }
 paused: true   # until its data has arrived: only migrate runs. `deploys/by_hand.py start` takes this line away
