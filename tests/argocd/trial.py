@@ -298,6 +298,17 @@ def install():
         "SETTINGS": str(WORK / "settings.json"), "REPOSITORY": f"http://{HOST}/{REPO}.git", "GITHUB_API": f"http://{HOST}/api/v3"})[-900:])
     check("cluster", sorted(p["metadata"]["name"] for p in get("nodepools.karpenter.sh")["items"]) == ["calls", "normal", "spot"], "setup.sh made the three groups of servers before Argo CD")
     say("cluster", "Argo CD is ready")
+    # Argo CD must read our repo and make the ApplicationSet by itself. If it doesn't, nothing else can work, so the test ends here and says why.
+    begun = time.time()
+    while k("-n", "argocd", "get", "applicationset", "backends", fine=False).returncode:
+        if time.time() - begun > 240:
+            check("cluster", False, "Argo CD installs what is in argocd/production")
+            print(json.dumps(get("-n", "argocd", "application", "root").get("status"), indent=1)[:5000])
+            for part in ("deploy/argocd-repo-server", "statefulset/argocd-application-controller"):
+                print(k("-n", "argocd", "logs", part, "--tail=25", fine=False).stdout[-4000:])
+            os._exit(1)
+        time.sleep(3)
+    check("cluster", True, f"Argo CD installs what is in argocd/production, after {time.time() - begun:.0f} s")
 
 
 # ---------------------------------------------------------------- the releases

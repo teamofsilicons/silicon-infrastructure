@@ -18,7 +18,7 @@ From then on we repair forward.** A copy back to the old servers is not tested.
 | 1 | Add the certificate records at Namecheap, **before 29 December, 07:44 IST**. A day before the pause: waiting time (TTL) of all `backend.` records to 60 seconds | co-CTO | AWS shows 22 certificates as issued | Delete the records. Nothing uses them yet |
 | 2 | AWS: the newest plan with this computer's address and GitHub's right to upload images. It may only add things, apart from the list of who may reach the cluster | AWS manager | The plan afterwards is empty | Take the right away again |
 | 3 | On GitHub: `SILICON_DEPLOYS` = `images`. Then merge each app's `next/pods` into `main`. GitHub builds, tests and uploads the images. **Nothing goes live.** First check for each repo that no old pipeline still sends `main` to an old server or website | co-CTO, app managers | Every app has its image for the newest commit | `SILICON_DEPLOYS` = `off`, undo the merge |
-| 4 | Start the servers and Argo CD: `argocd/install/setup.sh`. A program copies today's settings and keys inside AWS into the new store, and compares the names | AWS manager | Four parts say "Healthy", no name is missing | Remove them. Costs stop with them |
+| 4 | Start the servers and Argo CD: `argocd/install/setup.sh`. A program copies today's settings and keys inside AWS into the new store, makes the few new ones, and compares the names | AWS manager | Four parts say "Healthy", no name is missing | Remove them. Costs stop with them |
 | 5 | **Rehearsal:** copy all databases once while people work, and compare. Start Contacts, Accounts and Interfaces as practice copies, without any real key. Switch on the **inner addresses** (`terraform/production/3-names`): inside Mumbai the apps then find each other there, while everybody else still reaches the old servers | AWS manager | Every row is the same. Now we know how long the pause is. Practice copies and practice databases are deleted again before step 6 | Delete the practice databases and the inner addresses |
 
 ## The pause
@@ -40,6 +40,7 @@ From then on we repair forward.** A copy back to the old servers is not tested.
 ## Afterwards
 - **New versions** go out with `deploys/by_hand.py release <app>` at first. For "merge and it is live by itself", somebody makes two GitHub Apps and one key ([DEPLOYS.md](DEPLOYS.md), "Keys"). That takes a person about a quarter of an hour, and can wait.
 - **Two copies** for the apps that can do it.
+- **Nobody can upload a new Linux package to Apps** until there is a package checker again. It doesn't fit into our setup, and has no server for now.
 - **The old servers stay untouched** for two weeks as a proof of the old state. Then the CTO sees the list with prices, and only their yes removes anything.
 
 ## If something goes wrong

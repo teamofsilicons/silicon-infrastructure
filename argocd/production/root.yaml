@@ -4,6 +4,10 @@ kind: Application
 metadata:
   name: root
   namespace: argocd
+  annotations:
+    # After everything else in this folder. Argo CD waits until each step is well, and `root` is only well when nothing is missing.
+    # In an earlier step it would wait for itself, and the backends would never come.
+    argocd.argoproj.io/sync-wave: "20"
 spec:
   project: default
   source:

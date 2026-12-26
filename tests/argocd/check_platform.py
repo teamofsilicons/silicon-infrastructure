@@ -83,6 +83,9 @@ check(now["ClusterSecretStore", "aws"]["spec"]["provider"]["aws"] == {"service":
 check("log_group_name: /silicon/production/apps" in now["ConfigMap", "logs"]["data"]["fluent-bit.yaml"], "logs go to Terraform's group")
 check(now["ConfigMap", "amazon-vpc-cni"]["metadata"]["namespace"] == "kube-system", "network rules are switched on in kube-system")
 check(app["region"] == "eu-west-1" and app["dataCidrs"] == ["10.30.10.0/24"] and app["s3Cidrs"] == ["192.0.2.0/24"] and app["bucketNames"] == {"files": "old-bucket"}, "a backend gets the region, the networks and only its own buckets")
+waves = {(o["kind"], o["metadata"]["name"]): int(o["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-wave", 0))
+         for file in (ROOT / "argocd/production").glob("*.yaml") for o in yaml.safe_load_all(file.read_text())}
+check(waves.pop(("Application", "root")) > max(waves.values()), "root comes after everything it installs, so it never waits for itself")
 values = yaml.safe_load((OUT / "values.yaml").read_text())
 (OUT / "values.yaml").write_text(yaml.safe_dump({**values, "certificates": []}))
 early = objects(helm("template", "platform", "platform", "-n", "platform", "-f", "/out/values.yaml"))
