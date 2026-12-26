@@ -23,8 +23,12 @@ def live(token, copy):
     return s
 
 
-def news(s, kind, ring, fits=lambda m: True):
-    return s.wait(lambda m: m.get("type") == kind and ring in (m.get("ringid"), m.get("call", {}).get("ringid")) and fits(m), 10, kind)
+def news(s, kind, ring, fits=lambda d: True):
+    """{"type": kind, "at": ..., "data": {...}} about one call"""
+    def about(m):
+        d = m.get("data") or {}
+        return m.get("type") == kind and ring in (d.get("ringid"), (d.get("call") or {}).get("ringid")) and fits(d)
+    return s.wait(about, 10, kind)
 
 
 @test("A call rings on a phone at the other copy, also when it is locked, is answered and ends. A Silicon is told in Ting. The record is the same at both copies", main=True, needs=["ting"])

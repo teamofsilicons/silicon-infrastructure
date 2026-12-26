@@ -75,7 +75,7 @@ def authors(w):
 def live(w):
     ada, took = w.carbon("ada"), []
     app_id, _ = new_app(ada, "live")
-    first, *_, last = w.copies("apps")
+    first, last = w.copies("apps")[0], w.copies("apps")[-1]
     for transport in ("direct", "ting"):
         view = w.direct(last, bearer=ada.token("apps")).sse(f"/v1/apps/{app_id}/events/stream?transport={transport}")
         time.sleep(1)

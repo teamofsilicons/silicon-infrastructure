@@ -123,7 +123,7 @@ def register_apps(only=None):
     """Tells Accounts about our apps, the way Silicon Apps does it."""
     from . import plan
     items = []
-    for a in base.APPS:
+    for a in [*base.APPS, "interface"]:  # Interface is no backend, but Waveform and Briefcase take its requests
         if a == "accounts" or (only and a not in only):
             continue
         x = base.definition(a)

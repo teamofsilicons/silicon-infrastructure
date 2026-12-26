@@ -8,17 +8,18 @@ from st.net import Unexpected
 SAVES = {
     "organizations": (("POST", "/v1/contacts/connection", {"enabled": True}), ("POST", "/v1/contacts")),
     "write": (("PUT", "/v1/contacts/connection", {"connected": True}), ("POST", "/v1/contacts")),
+    "present": (("PUT", "/v1/contacts/connection", {"connected": True}), ("POST", "/v1/contacts")),
     "connect": (("PUT", "/api/v1/contacts/connection", {"enabled": True}), ("POST", "/api/v1/contacts")),
     "briefcase": (("PUT", "/api/v1/contacts/connection", {"enabled": True}), ("POST", "/api/v1/contacts")),
 }
 
 
-@test("A contact saved in Organizations, Write, Connect or Briefcase is in Contacts", needs=["contacts"])
+@test("A contact saved in Organizations, Write, Present, Connect or Briefcase is in Contacts", needs=["contacts"])
 def contacts(w):
     ada, wrong, right = w.carbon("ada"), [], []
     for app in sorted(set(SAVES) & running()):
         on, save = SAVES[app]
-        scout, name, h = w.silicon("scout"), f"{app} {secrets.token_hex(3)}", ada.app(app)
+        scout, name, h = w.silicon("for-" + app), f"{app} {secrets.token_hex(3)}", ada.app(app)  # somebody new each time: Write refuses who is there already
         for method, path, body in (on, (*save, {"id": scout.id, "name": name, "trust": 7})):
             r = h.request(method, path, body, headers={"Idempotency-Key": secrets.token_hex(16)})
             if r.status_code >= 300:
@@ -33,6 +34,12 @@ def contacts(w):
     if wrong:
         raise Unexpected("; ".join(wrong) + (f". Fine: {', '.join(right)}" if right else ""))
     return ", ".join(right)
+
+
+@test("Organizations suggests apps from the catalog of Apps", needs=["organizations", "apps"])
+def suggestions(w):
+    found = w.carbon("ada").app("organizations").get("/v1/apps", params={"q": "contacts"})
+    assert "silicon-contacts" in [a["app_id"] for a in found["items"]], found
 
 
 # where each app passes on the photo that somebody gave to a contact

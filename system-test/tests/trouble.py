@@ -94,15 +94,15 @@ def stop_each(w):
         if d.get("sign_in") and d.get("me"):
             until(f"{a} works again with the old sign-in", lambda: w.carbon("ada").app(a).request("GET", d["me"]).status_code == 200, 60)
         away[a] = round(time.time() - t1, 1)
-    done.set(); t.join(120); bad = use.end()
-    end = time.time()
+    settled = time.time() + 2
+    time.sleep(5); done.set(); t.join(120); bad = use.end()
     for a, (method, path) in saved.items():
         r = org["member"].app(a).request(method, path)
         if r.status_code not in (200, 201, 204):
             wrong.append(f"{a} lost {path}: {r.status_code}")
     late = {}
     for at, a, s in bad:
-        if at > end - 1:
+        if at > settled:  # all backends run again, and still one does not answer
             late[a] = s
     box = [x for x in everything(scout) if (x.get("data") or {}).get("run") == run]
     ids, ns = {x["id"] for x in box}, [x["data"]["n"] for x in box]

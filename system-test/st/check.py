@@ -67,8 +67,11 @@ def is_open(t, e):
     """The log is public. A test called "access N" that fails may have found an open door, so it is only counted, unless something was plainly closed or broken."""
     if not t.title.startswith("access "):
         return False
-    return not any(int(got) >= 400 and all(int(x) < 400 for x in re.findall(r"\d+", wanted))
-                   for got, wanted in re.findall(r" answered (\d+), expected ([\d or]+): ", str(e)))
+    if net.trail.open:
+        return True
+    if not isinstance(e, AssertionError):  # the test itself broke
+        return False
+    return not re.search(r" answered [45]\d\d, expected ", str(e))
 
 
 def running():
@@ -77,7 +80,7 @@ def running():
 
 def run(files=None, keep_going=True):
     known = files or [p.stem for p in sorted((base.ROOT / "tests").glob("*.py"))]
-    up, results, w = running(), [], World()
+    up, results, w, begin = running(), [], World(), time.time()
     order = []
     for name in sorted(known, key=lambda n: base.APPS.index(n) if n in base.APPS else 99):
         before = len(TESTS)
@@ -87,7 +90,7 @@ def run(files=None, keep_going=True):
     def one(name, t):
         missing = [a for a in ([name] if name in base.APPS else []) + list(t.needs) if a not in up]
         r = {"app": name, "title": t.title, "main": t.main}
-        net.trail.items = []
+        net.trail.items, net.trail.open = [], False
         t0 = time.time()
         if missing:
             r["result"] = "waits"; r["why"] = "does not run yet: " + ", ".join(missing)
@@ -121,7 +124,7 @@ def run(files=None, keep_going=True):
         for group in pool.map(lambda g: [one(*x) for x in g], together):
             results += group
     results += [one(n, t) for n, t in order if not t.last and n not in base.APPS]
-    talks.table()  # before the trouble, because a container may get another address when it starts again
+    talks.table(begin)  # before the trouble, because a container may get another address when it starts again
     trouble = [one(n, t) for n, t in order if t.last]
     results += trouble
     if trouble:

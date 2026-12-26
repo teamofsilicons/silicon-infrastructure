@@ -1,3 +1,3 @@
 # A push that changes this file runs the test. After "tests:" only these files of tests/, or nothing for all.
 tests:
-run: 2
+run: 3

@@ -32,7 +32,7 @@ class Access:
     def note(self, wrong=None):
         with self.lock:
             if wrong:
-                self.bad.append(wrong)
+                self.bad.append(wrong); trail.open = True
             else:
                 self.ok += 1
 
