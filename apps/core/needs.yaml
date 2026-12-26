@@ -1,7 +1,7 @@
 # What this app may have on AWS. Terraform reads this file and nothing else of the app.
-# Made by: scripts/pod_values.py needs --app core-mcp --from POD_YAML
+# Made by: scripts/pod_values.py needs --app core --from POD_YAML
 # A person looks at every change here, because the app itself must not be able to give itself rights.
-name: core-mcp
+name: core
 group: app
 host: backend.core.teamofsilicons.com
 postgres: true
@@ -15,7 +15,7 @@ udp: []
 certificate: ''
 calls_server: false
 secrets:
-- CORE_MCP_DATABASE_URL
+- DATABASE_URL
 - MCP_STORAGE_KEY
 migrate_secrets: []
 images: []

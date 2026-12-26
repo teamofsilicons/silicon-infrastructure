@@ -7,7 +7,7 @@
   "commit": "teamofsilicons/silicon-commit",
   "connect": "teamofsilicons/silicon-connect",
   "contacts": "teamofsilicons/silicon-contacts",
-  "core-mcp": "teamofsilicons/silicon-core-mcp",
+  "core": "teamofsilicons/silicon-core-mcp",
   "dm": "teamofsilicons/silicon-dm",
   "extend": "teamofsilicons/silicon-extend",
   "hook": "teamofsilicons/silicon-hook",
