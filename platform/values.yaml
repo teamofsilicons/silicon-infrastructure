@@ -9,6 +9,8 @@ certificates: []             # ARNs of the certificates that AWS has accepted
 certificateZone: ""          # only for programs with a certificate of their own (Stream)
 certificateZoneId: ""
 
+callPortsNamespaces: [ring]  # the only place where a program may open ports on its server, and only LiveKit's (templates/call-ports.yaml)
+
 # Switches. Set them in terraform/production/2-cluster (settings.auto.tfvars), not here.
 switches:
   spot: true                 # also use cheap servers that AWS may take away with 2 minutes' notice
