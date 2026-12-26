@@ -1,0 +1,214 @@
+# Made by scripts/pod_values.py. Never edit this file: change pod.yaml or settings.yaml and run the script again.
+app: ring
+environment: production
+group: app
+commit: 4ac61aa0ce725f3e5c26cec6b02549468233454f
+host: backend.ring.teamofsilicons.com
+alsoHosts: []
+practice: false
+paused: true
+image:
+  repository: silicon/ring
+  digest: sha256:39a08e1c99115fd7c7a91e6662455c55c80f0ffa1c6ca05656683cf0944e2390
+cpuRequest: ''
+strictSpread: false
+ownValkey: true
+server:
+  command:
+  - /ring-server
+  - serve
+  size:
+    cpu: 100m
+    memory: 128Mi
+    memory_limit: 256Mi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 6
+    cpu_percent: 70
+  update: start_first
+  secrets:
+    DATABASE_URL: DATABASE_URL
+    RING_ACCOUNTS_APP_SECRET: RING_ACCOUNTS_APP_SECRET
+    RING_ACCOUNTS_WEBHOOK_SECRET: RING_ACCOUNTS_WEBHOOK_SECRET
+    RING_APNS_KEY_BASE64: RING_APNS_KEY_BASE64
+    RING_ENCRYPTION_KEY: RING_ENCRYPTION_KEY
+    RING_FCM_SERVICE_ACCOUNT_BASE64: RING_FCM_SERVICE_ACCOUNT_BASE64
+    RING_LIVEKIT_API_KEY: RING_LIVEKIT_API_KEY
+    RING_LIVEKIT_API_SECRET: RING_LIVEKIT_API_SECRET
+    RING_MEDIA_SECRET: RING_MEDIA_SECRET
+    RING_VAPID_PRIVATE_KEY: RING_VAPID_PRIVATE_KEY
+    RING_S3_PREFIX: RING_S3_PREFIX
+    RING_ACCOUNTS_APP_ID: RING_ACCOUNTS_APP_ID
+    RING_ALLOWED_ORIGINS: RING_ALLOWED_ORIGINS
+    RING_APNS_KEY_ID: RING_APNS_KEY_ID
+    RING_APNS_TEAM_ID: RING_APNS_TEAM_ID
+    RING_APNS_BUNDLE_ID: RING_APNS_BUNDLE_ID
+    RING_VAPID_PUBLIC_KEY: RING_VAPID_PUBLIC_KEY
+    RING_VAPID_SUBJECT: RING_VAPID_SUBJECT
+  ports:
+    tcp: []
+    udp: []
+  callsServer: false
+  innerPorts:
+  - 8081
+migrate:
+  command:
+  - /ring-server
+  - migrate
+moveData:
+  commands:
+  - - /ring-move-data
+    - --from
+    - /old/ring.sqlite3
+    - --media-dir
+    - /old/media
+  settings:
+    TMPDIR: /old
+  secrets: {}
+  beforeMigrate: false
+  size:
+    cpu: 100m
+    memory: 256Mi
+    memory_limit: 1Gi
+    tmp: 16Mi
+  room: 2Gi
+workers:
+- name: livekit
+  command:
+  - /livekit-server
+  - --config
+  - /etc/livekit.yaml
+  health: false
+  reachable: false
+  internet: true
+  innerPorts:
+  - 7880
+  size:
+    cpu: 1000m
+    memory: 512Mi
+    memory_limit: 2Gi
+    tmp: 16Mi
+  scale:
+    min: 1
+    max: 1
+    cpu_percent: 70
+  update: start_first
+  stopSeconds: 18000
+  settings: {}
+  secrets:
+    LIVEKIT_KEYS: RING_LIVEKIT_KEYS
+    LIVEKIT_WEBHOOK_API_KEY: RING_LIVEKIT_API_KEY
+    RING_S3_PREFIX: RING_S3_PREFIX
+    RING_ACCOUNTS_APP_ID: RING_ACCOUNTS_APP_ID
+    RING_ALLOWED_ORIGINS: RING_ALLOWED_ORIGINS
+    RING_APNS_KEY_ID: RING_APNS_KEY_ID
+    RING_APNS_TEAM_ID: RING_APNS_TEAM_ID
+    RING_APNS_BUNDLE_ID: RING_APNS_BUNDLE_ID
+    RING_VAPID_PUBLIC_KEY: RING_VAPID_PUBLIC_KEY
+    RING_VAPID_SUBJECT: RING_VAPID_SUBJECT
+  ports:
+    tcp:
+    - 7881
+    udp:
+    - 3478
+    - 7882
+    - 7883
+    - 7884
+    - 7885
+    - 7886
+    - 7887
+    - 7888
+    - 7889
+    - 7890
+    - 7891
+    - 7892
+  callsServer: true
+- name: media
+  command:
+  - /ring-media
+  health: true
+  reachable: false
+  internet: true
+  innerPorts: []
+  size:
+    cpu: 500m
+    memory: 256Mi
+    memory_limit: 2Gi
+    tmp: 4Gi
+  scale:
+    min: 1
+    max: 4
+    cpu_percent: 60
+  update: start_first
+  stopSeconds: 18000
+  settings: {}
+  secrets:
+    DEEPGRAM_API_KEY: DEEPGRAM_API_KEY
+    OPENAI_API_KEY: OPENAI_API_KEY
+    RING_MEDIA_SECRET: RING_MEDIA_SECRET
+    RING_S3_PREFIX: RING_S3_PREFIX
+    RING_ACCOUNTS_APP_ID: RING_ACCOUNTS_APP_ID
+    RING_ALLOWED_ORIGINS: RING_ALLOWED_ORIGINS
+    RING_APNS_KEY_ID: RING_APNS_KEY_ID
+    RING_APNS_TEAM_ID: RING_APNS_TEAM_ID
+    RING_APNS_BUNDLE_ID: RING_APNS_BUNDLE_ID
+    RING_VAPID_PUBLIC_KEY: RING_VAPID_PUBLIC_KEY
+    RING_VAPID_SUBJECT: RING_VAPID_SUBJECT
+  ports:
+    tcp: []
+    udp: []
+  callsServer: true
+jobs: []
+settings:
+  LIVEKIT_REDIS_ADDRESS: ring-valkey:6379
+  RING_LIVEKIT_URL: http://ring-livekit:7880
+  RING_MEDIA_SERVER_URL: ws://ring:8081/internal/media
+buckets:
+- name: audio
+  env: RING_S3_BUCKET
+secrets:
+  path: /silicon/production/ring
+  version: '1'
+  shared:
+  - DATABASE_URL
+  - DEEPGRAM_API_KEY
+  - OPENAI_API_KEY
+  - RING_ACCOUNTS_APP_SECRET
+  - RING_ACCOUNTS_WEBHOOK_SECRET
+  - RING_APNS_KEY_BASE64
+  - RING_ENCRYPTION_KEY
+  - RING_FCM_SERVICE_ACCOUNT_BASE64
+  - RING_LIVEKIT_API_KEY
+  - RING_LIVEKIT_API_SECRET
+  - RING_LIVEKIT_KEYS
+  - RING_MEDIA_SECRET
+  - RING_VAPID_PRIVATE_KEY
+  - RING_ACCOUNTS_APP_ID
+  - RING_ALLOWED_ORIGINS
+  - RING_APNS_BUNDLE_ID
+  - RING_APNS_KEY_ID
+  - RING_APNS_TEAM_ID
+  - RING_S3_PREFIX
+  - RING_VAPID_PUBLIC_KEY
+  - RING_VAPID_SUBJECT
+  migrate: []
+privateAccess:
+  postgres: true
+  valkey: false
+  otherPorts: []
+  packageChecker: false
+stop:
+  seconds: 30
+maxRequestSeconds: 30
+signedInPath: ''
+peers:
+  tcp: []
+  udp: []
+certificate: ''
+paths:
+- path: /rtc
+  worker: livekit
+  port: 7880
+publicPorts:
+  enabled: false
