@@ -6,7 +6,7 @@ commit: cf279ef7bf69b47d2e6dde4a132409cada2695dd
 host: backend.dm.teamofsilicons.com
 alsoHosts: []
 practice: false
-paused: true
+paused: false
 image:
   repository: silicon/dm
   digest: sha256:ea5169e43648d271d28e1904ccfeea071ffaaf97f7e8cc45a349126fa6c7a175
