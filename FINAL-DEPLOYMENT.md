@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 17:39 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 17:47 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai. Extend may start later (step 14).
@@ -11,7 +11,7 @@ More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact co
 3. First the backends, then the websites.
 4. Only at the end, new websites publish themselves again and visitors come back.
 
-**How long the apps are off: about 4 to 4½ hours.** Payments, DM, Commit and Remind come back about half an hour later. This is an estimate; step 5 gives us a measured time. I suggest telling people "up to 6 hours".
+**How long the apps are off: about 4½ hours.** Payments, DM, Commit and Remind come back about half an hour later. This is an estimate; step 5 gives us a measured time. I suggest telling people "up to 6 hours".
 
 **Going back:** until step 11 we can stop at any moment and start the old apps again. Nobody loses anything they saved.
 **From step 11 on, people save new things in Mumbai, so from then on we repair and don't go back.** Nobody has tested a copy back to the old servers.
@@ -36,17 +36,17 @@ If not, it is stopped and copied together with them, its devices wait, and step 
 | Clock | Step | What | Who | Time | Can we go back? |
 |---|---|---|---|---|---|
 | 09:00 | 6 | **The CTO says "go".** "We'll be back soon", then all old apps stop | co-CTO, AWS manager | 35 min | yes |
-| 09:35 | 7 | Copy everything and compare every row | AWS manager | 30 min | yes |
-| 10:05 | 8 | Put the data in place | AWS manager, infrastructure manager | 45 min | yes |
-| 10:50 | 9 | Change what must be different in the copy | AWS manager, Accounts and Waveform managers | 15 min | yes |
-| 11:05 | 10 | Start 17 apps (18 with Extend) and try each one | infrastructure manager, all app managers | 90 min | yes |
-| 12:35 | 11 | **The CTO sees the results and says yes.** Backends, then websites, then the visitors come back | co-CTO, Websites manager | 45 min | only in the first minutes |
-| 13:20 | 12 | Start Payments, DM, Commit and Remind | their managers | 30 min | no |
-| 13:50 | 13 | Watch | all | 1 hour | one app at a time |
+| 09:35 | 7 | Copy everything and compare every row | AWS manager | 40 min | yes |
+| 10:15 | 8 | Put the data in place | AWS manager, infrastructure manager | 45 min | yes |
+| 11:00 | 9 | Change what must be different in the copy | AWS manager, Accounts and Waveform managers | 15 min | yes |
+| 11:15 | 10 | Start 17 apps (18 with Extend) and try each one | infrastructure manager, all app managers | 90 min | yes |
+| 12:45 | 11 | **The CTO sees the results and says yes.** Backends, then websites, then the visitors come back | co-CTO, Websites manager | 45 min | only in the first minutes |
+| 13:30 | 12 | Start Payments, DM, Commit and Remind | their managers | 30 min | no |
+| 14:00 | 13 | Watch | all | 1 hour | one app at a time |
 | later | 14 | Extend, if it wasn't ready in the morning | Extend manager, AWS manager, co-CTO | 1 hour | until its addresses change |
 
-**The CTO is needed three times:** for one command in step 4, and on the day at 09:00 and at about 12:35.
-**What can take longest:** repairs in step 10, and Apps' files in step 8 (10 GB through our own internet line). If we aren't done after 12 hours, we decide: go on, or start the old apps.
+**The CTO is needed three times:** for one command in step 4, and on the day at 09:00 and at about 12:45.
+**What can take longest:** repairs in step 10, and Briefcase's database in step 7, which AWS first has to restore from a fresh backup. If we aren't done after 12 hours, we decide: go on, or start the old apps.
 
 **Where the times come from.** Measured on 26 December: the backup of everything took 20 minutes, and GitHub needed 4 to 12 minutes to build and test the image of one app on `main`.
 In a test cluster a new app was live after about 2 minutes. The rest is estimated.
@@ -65,7 +65,7 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 | 19 of 22 certificates still need their record at Namecheap (step 1). Extend also gets a new one, with its two addresses | co-CTO |
 | Vercel: the 13 new projects exist (26 December). For the sign-in tables of step 2, six of the 13 project names still have to be confirmed. They are in another account, which the Websites manager may not read yet | CTO, then Websites manager |
 | 15 page addresses must be added to their projects at Vercel, each with a certificate and one TXT record (step 1). Without that, visitors would get an error there | co-CTO says yes, then Websites manager |
-| How the copy tool reaches the old databases and the new ones at the same time. Found on 26 December, when we walked through this page on paper | AWS manager, infrastructure manager |
+| The way of copying is new (step 7): written and tested with made-up databases, not yet tried on AWS. The rehearsal is its first real test | AWS manager, infrastructure manager |
 | The websites' keys must get from our store at AWS to Vercel. The program for it is ready and tested with made-up values, never with the real Vercel. The CTO starts it in step 4, because it hands keys to another company | CTO, AWS manager |
 | The test of all apps together, with their final versions | system test |
 
@@ -96,6 +96,7 @@ In this order, because each part needs the one before:
 3. **`5-functions`:** the two small programs for Briefcase's previews and Browser's videos. Their addresses then go into `1-base`.
 4. **`6-sign-ins`:** the 13 sign-in tables. It needs the name of each project at Vercel, so the projects come first. The websites are built with the tables' names, so the tables must exist before step 4.
 5. **`1-base` once more,** when AWS has accepted the certificates. **Then `2-cluster`,** with this computer's address and `back_soon_page`. No visitor sees that page before step 6.
+6. **`7-helper`:** a small server in the old region that reads the seven old databases on Amazon RDS. It costs less than 1 cent an hour and goes away after the move.
 
 **Good when:** a second plan shows no changes.
 **If it fails:** nobody uses it yet. We repair it, or take it away again.
@@ -138,7 +139,7 @@ In this order, because each part needs the one before:
 1. **Sample app:** start it, open it, then pause it. Paused, its address must answer 503, **never 404.** Extend's devices delete their pairing after a 404.
    **"We'll be back soon":** ask the load balancer directly for all 23 page addresses. Each must answer 503 with the page. AWS doesn't say whether our kind of cluster allows this rule, so we try it here. If not, a tiny program shows the page.
 2. **Databases:** copy all of them while people work, and compare every row.
-3. **Files:** copy those of Briefcase, Browser and Ring to their new buckets now. In the pause we then only copy what changed. **Apps' files (10 GB) are the slowest:** they come from a server and go through our own internet line, about 15 to 20 minutes in each direction. So we fetch their backup now, and in the pause only what is new. Measure the way to Mumbai.
+3. **Files:** copy those of Briefcase, Browser and Ring to their new buckets now. In the pause we then only copy what changed. **Apps' files (10 GB) are the largest:** its server sends them into our backup storage, which took about 2 minutes on 26 December, and its pod in Mumbai fetches them there. Measure that second part.
 4. **Inner addresses** (`terraform/production/3-names`): inside Mumbai the apps now find each other there. Everybody else still reaches the old servers.
 5. **Practice copies** of Contacts, Accounts and Interfaces, without any real key and without Ting.
 6. Clean up: delete the practice copies and their databases. Make the empty real ones with `move/new-databases.sh`.

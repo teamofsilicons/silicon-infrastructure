@@ -58,7 +58,11 @@ check "the real list is readable" 2 "accounts/old.language is missing. Nothing w
 echo "- copying"
 r psql -q -d "$O/app" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
 check "refuses while a program is still connected" 2 "other connections" copy app two take
+r psql -q -d "$O/postgres" -c "create role normal login password 'test-only'"
+asked() { r bash -c 'echo "$1" > "$2/normal.old"; echo "app $2/normal.old -" > "$2/normal"; exec move/all.sh connected "$2/normal"' _ "postgres://normal:test-only@$OH/app" "$W"; }
+check "a normal user sees it too, though Postgres tells them nothing about it" 2 "^app: 1 programs are still connected" asked
 r psql -q -d "$O/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='app'" >/dev/null; wait "$sleeper" 2>/dev/null || true
+check "and nobody when it has gone" 0 "^Nobody is connected to any of these 1 databases" asked
 check "puts it into the new one as a normal owner, with hidden rows, and proves it" 0 "^PROVEN THE SAME: 11 tables, 20[0-9]* rows" copy app one put
 check "says which rights it left out" 0 "Left out: rights of app_api app_worker" cat "$out/$n.txt"
 check "notices that rights are missing" 1 "MISSING RIGHTS" copy app one rights
@@ -104,10 +108,13 @@ drop app other; make app $W/one/old.language >/dev/null
 
 echo "- things that go wrong"
 r bash -c 'cd "$1"; cp -r one broken; f=$(ls -S broken/dump/*.dat* | head -1); head -c 1000 "$f" > x; cat x > "$f"' _ "$W"
-check "a damaged copy says so" 1 "" copy app broken put
+check "a damaged copy is not used, and the damaged file is named" 2 "broken is damaged.*dump/" copy app broken put
+r bash -c 'cd "$1/broken"; find . -type f ! -name complete | xargs sha256sum > x; mv x complete' _ "$W"
+check "a copy that was damaged before it was sealed fails too" 1 "" copy app broken put
 check "and leaves the new database empty" 0 "^0$" r psql -qAt -d "$A/app" -c "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where relkind='r' and nspname !~ '^(pg_|information_schema)'"
-r bash -c 'cd "$1"; cp -r one half; rm half/old.content' _ "$W"
+r bash -c 'cd "$1"; cp -r one half; rm half/old.content; cp -r one unsealed; rm unsealed/complete' _ "$W"
 check "an unfinished copy is not used" 2 "holds no finished copy" copy app half put
+check "nor one whose last step is missing" 2 "holds no finished copy" copy app unsealed put
 check "the old database did not change" 0 "yes" bash -c "[ '$before' = '$(print)' ] && echo yes"
 
 fi; if is live; then echo "- a practice copy while people work, then the real one"; fresh
@@ -119,9 +126,25 @@ drop app; make app_real $W/practice/old.language real >/dev/null # now the user 
 r psql -q -d "$O/postgres" -c 'create database small' >/dev/null; r psql -q -d "$O/small" -c "create table t as select 1 a" >/dev/null; make small_real - small >/dev/null
 r bash -c "echo '$O/app' > $W/a.old; echo '$O/small' > $W/s.old; printf 'app $W/a.old $W/app_real/OWNER_URL\nsmall $W/s.old $W/small_real/OWNER_URL OTHER_SORTING=yes\n' > $W/list"
 r psql -q -d "$O/small" -c 'select pg_sleep(60)' >/dev/null 2>&1 & sleeper=$!; sleep 1
-check "all at once: nothing starts while one app still runs" 2 "small: 1 programs are still connected" r move/all.sh $W/list $W/all0
+check "all at once: nothing starts while one app still runs" 2 "small: 1 programs are still connected" r env SOME=yes move/all.sh $W/list $W/all0
 r psql -q -d "$O/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='small'" >/dev/null; wait "$sleeper" 2>/dev/null || true
-check "all at once: refuses when a user of the rules is missing" 1 "NOT ALL are proven" r move/all.sh $W/list $W/all1
+check "all at once: refuses when a user of the rules is missing" 1 "NOT ALL are proven" r env SOME=yes move/all.sh $W/list $W/all1
 drop small_real small; make small_real - small >/dev/null; r psql -q -d "$A/postgres" -c 'create role app_api' >/dev/null
-check "all at once: both are copied and proven" 0 "All 2 databases are copied and proven" r move/all.sh $W/list $W/all2
+check "all at once: both are copied and proven" 0 "All 2 databases are copied and proven" r env SOME=yes move/all.sh $W/list $W/all2
+
+echo "- in parts, as when no place reaches both sides"
+drop small_real small; make small_real - small >/dev/null
+r bash -c "echo 'small $W/s.old -' > $W/old-side; echo 'small - $W/small_real/OWNER_URL OTHER_SORTING=yes' > $W/new-side"
+put_in() { r env SOME=yes move/all.sh put $W/new-side "$W/$1"; }
+check "practice: takes one" 0 "^All 1 databases are taken" r env PRACTICE=yes move/all.sh take $W/old-side $W/try
+check "a practice copy is never put in for real" 2 "only a practice copy" put_in try
+check "the old side: takes one" 0 "^All 1 databases are taken" r move/all.sh take $W/old-side $W/far
+r bash -c 'cd "$1"; cp -r far lost; rm "$(ls lost/small/dump/*.dat* | head -1)"; mkdir empty' _ "$W"
+check "the new side: refuses when a file got lost on the way" 2 "small.*is damaged" put_in lost
+check "refuses when a database never arrived" 2 "^STOPPED: not every copy is complete. Nothing was written" put_in empty
+check "refuses when databases are missing from the list" 2 "not in the list: accounts briefcase calc" r move/all.sh put $W/new-side $W/far
+check "puts it in and proves it" 0 "^All 1 databases are copied and proven" put_in far
+check "the old side: nobody wrote since" 0 "^Nobody wrote to any of these 1 databases" r move/all.sh still $W/old-side $W/far
+r psql -q -d "$O/small" -c 'insert into t values (2)' >/dev/null
+check "the old side: notices that somebody wrote" 1 "^SOMEBODY WROTE" r move/all.sh still $W/old-side $W/far
 fi; [ "$failed" = 0 ] && echo "All $n checks passed (${part:-all parts}, Postgres $old_v to $new_v)."; exit "$failed"

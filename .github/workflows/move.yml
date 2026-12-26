@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetching a file over a link that breaks
+        run: python3 -m unittest discover -s tests/move
       - name: From Postgres 16, 17 and 18 to 18, four parts each, side by side
         run: |
           docker pull -q postgres:16 & docker pull -q postgres:17 & docker pull -q postgres:18 & wait

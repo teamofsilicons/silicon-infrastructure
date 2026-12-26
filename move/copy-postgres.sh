@@ -5,6 +5,7 @@
 #   OLD_URL=... NEW_URL=... move/copy-postgres.sh FOLDER          the whole copy
 #   OLD_URL=...             move/copy-postgres.sh take FOLDER     only the first half: old database into the folder
 #   NEW_URL=...             move/copy-postgres.sh put FOLDER      only the second half: folder into the new database, and the proof
+#                           move/copy-postgres.sh whole FOLDER    is this copy finished, and did every byte of it arrive?
 #   OLD_URL=...             move/copy-postgres.sh still FOLDER    did anybody write to the old one since then?
 #   NEW_URL=...             move/copy-postgres.sh rights FOLDER   after the app's `migrate`: does every user have its old rights again?
 #
@@ -15,11 +16,11 @@
 #
 # Exit codes: 0 copied and proven, 1 not the same, 2 stopped before anything was changed. After an error: new empty database, start again.
 set -euo pipefail; umask 077; . "$(cd "$(dirname "$0")" && pwd)/facts.sh"
-do=all; case "${1:-}" in all|take|put|still|rights) do="$1"; shift;; esac
+do=all; case "${1:-}" in all|take|put|whole|still|rights) do="$1"; shift;; esac
 d="${1:?the folder for the copy is missing}"; began=$SECONDS
 stop() { echo "STOPPED: $*"; exit 2; }
 old() { : "${OLD_URL:?OLD_URL is missing}"; }; new() { : "${NEW_URL:?NEW_URL is missing}"; }
-[ "$do" = put ] || [ "$do" = rights ] || old; [ "$do" = take ] || [ "$do" = still ] || new
+case "$do" in all|take|still) old;; esac; case "$do" in all|put|rights) new;; esac
 major() { sql -d "$1" -c 'show server_version_num' | sed 's/....$//'; }
 tool=$(pg_dump --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')
 
@@ -27,10 +28,11 @@ take() {
   [ ! -e "$d/old.content" ] && [ ! -e "$d/dump" ] || stop "$d already holds a copy. Choose a new folder."
   mkdir -p "$d"; local version others
   version=$(major "$OLD_URL"); [ "$tool" -ge "$version" ] || stop "the old database is Postgres $version, but pg_dump here is $tool. Use $version or newer."
-  others=$(sql -d "$OLD_URL" -c "select count(*) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend'")
+  others=$(connected "$OLD_URL")
   [ "$others" = 0 ] || [ "${PRACTICE:-}" = yes ] || stop "$others other connections to the old database. Stop its programs first, or say PRACTICE=yes."
   [ "$(sql -d "$OLD_URL" -c 'select count(*) from pg_largeobject_metadata')" = 0 ] || stop "the old database holds large objects, and nobody has tested them with this tool."
   [ "$(sql -d "$OLD_URL" -c "select count(*) from pg_class where relkind = 'f'")" = 0 ] || stop "the old database holds foreign tables. Their rows are somewhere else."
+  [ "${PRACTICE:-}" = yes ] && echo practice > "$d/old.kind" || echo real > "$d/old.kind"
   echo "$version" > "$d/old.version"; writes "$OLD_URL" > "$d/old.writes"; counters "$OLD_URL" > "$d/old.counters"; extensions "$OLD_URL" > "$d/old.extensions"
   language "$OLD_URL" > "$d/old.language"; rights "$OLD_URL" > "$d/old.rights"; rule_users "$OLD_URL" > "$d/old.rule-users"
   # One connection holds a frozen moment. The copy and the fingerprints both look at it, so they fit together even while people work.
@@ -47,7 +49,16 @@ take() {
   mv "$d/content.part" "$d/old.content" # exists only when everything before it worked
   [ "${PRACTICE:-}" = yes ] || still
   server_numbers "$OLD_URL" > "$d/server-numbers.txt"; [ ! -s "$d/server-numbers.txt" ] || { echo "ASK THE APP'S MANAGER: these use numbers of the old server, and a new server counts from the beginning:"; sed 's/^/  /' "$d/server-numbers.txt"; }
+  # The seal: a sum of every file, written last. Without it a copy is not finished, and with it nothing can get lost on the way to another place.
+  ( cd "$d"; find . -type f ! -name 'complete*' | sort | while read -r f; do sums "$f"; done > complete.part; [ -s complete.part ]; mv complete.part complete )
   echo "Taken: $(wc -l < "$d/old.content" | tr -d ' ') tables, $(awk -F'\t' '{s+=$2} END{print s+0}' "$d/old.content") rows, $(du -sh "$d/dump" | cut -f1 | tr -d ' ') packed, $((SECONDS-began)) seconds."
+}
+
+whole() {
+  local lost
+  [ -e "$d/old.content" ] && [ -e "$d/complete" ] || stop "$d holds no finished copy."
+  lost=$(cd "$d" && sums -c --quiet complete 2>/dev/null) || stop "$d is damaged. Fetch it again. The first files that are wrong: $(head -3 <<< "$lost" | cut -d: -f1 | xargs)"
+  [ "$(cat "$d/old.kind")" = real ] || [ "${PRACTICE:-}" = yes ] || stop "$d is only a practice copy: its app kept running meanwhile. Take it again after the stop."
 }
 
 still() {
@@ -56,7 +67,7 @@ still() {
 }
 
 put() {
-  [ -e "$d/old.content" ] || stop "$d holds no finished copy."
+  whole
   local found missing me left version; version=$(major "$NEW_URL")
   [ "$version" -ge "$(cat "$d/old.version")" ] || stop "the new database is Postgres $version, older than the old one ($(cat "$d/old.version"))."
   [ "$tool" -ge "$version" ] || stop "the new database is Postgres $version, but pg_restore here is $tool."
@@ -101,4 +112,4 @@ rights_back() {
   echo "MISSING RIGHTS (thing, name, user, right, may pass it on):"; head -20 <<< "$gone"; return 1
 }
 
-case "$do" in all) take; put; [ "${PRACTICE:-}" = yes ] || still;; take) take;; put) put;; rights) rights_back;; still) still; echo "Nobody wrote to the old database since the copy.";; esac
+case "$do" in all) take; put; [ "${PRACTICE:-}" = yes ] || still;; take) take;; put) put;; whole) whole; echo "Whole: every file of this copy is here and undamaged.";; rights) rights_back;; still) still; echo "Nobody wrote to the old database since the copy.";; esac

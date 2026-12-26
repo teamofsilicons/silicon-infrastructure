@@ -12,6 +12,7 @@ Which apps there are, and what each may have, comes from `apps/*/needs.yaml`. A 
 | `production/4-checker` | Off. A private way to the server that checks Linux packages for Apps, which stays in its old region for now | 9 cents a GB |
 | `production/5-functions` | Off. Two small programs that AWS runs only when asked: previews for Briefcase, smaller videos for Browser | cents |
 | `production/6-sign-ins` | Off. Tables where 13 of our websites at Vercel remember who is signed in | cents |
+| `production/7-helper` | Off. A small server in the old region that reads the old databases on RDS. Only for the days of the move | less than 1 cent an hour |
 | `modules/` | The building blocks of the folders above | |
 
 The servers themselves and the load balancers are not here. The cluster makes them, after the settings in `platform/`.
