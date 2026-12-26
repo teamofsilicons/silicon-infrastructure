@@ -1,0 +1,27 @@
+{{- /* The page "We'll be back soon", for the hours of a move. Off, see `backSoon` in values.yaml.
+One rule without a host name, as the very last one (1000, the backends have 0): every address that no app has gets this page. So the
+23 page addresses can point here, and an address we forgot answers 503 and never 404, after which some programs throw away their sign-in.
+503 also tells programs to try again later. The load balancer answers by itself, no pod runs for it. It starts with this file alone,
+so no backend has to be there. AWS doesn't say whether Auto Mode allows the annotation `actions.`: try it in the rehearsal.
+Taking it away: switch off, then `kubectl -n platform delete ingress back-soon`, because Argo CD never deletes shared parts. */ -}}
+{{- if and .Values.switches.backSoon .Values.certificates }}
+{{- $page := .Files.Get "files/back-soon.html" | trim }}
+{{- if or (not $page) (gt (len $page) 1024) }}{{ fail "files/back-soon.html: AWS takes 1 to 1024 characters" }}{{ end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: back-soon
+  annotations:
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'   # these two lines as in chart/backend/values.yaml
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/group.order: "1000"
+    alb.ingress.kubernetes.io/actions.back-soon: {{ dict "type" "fixed-response" "fixedResponseConfig" (dict "contentType" "text/html" "statusCode" "503" "messageBody" $page) | toJson | quote }}
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: back-soon, port: { name: use-annotation } } }   # no such Service: the name of the action above
+{{- end }}

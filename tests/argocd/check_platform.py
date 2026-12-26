@@ -18,7 +18,7 @@ SETTINGS = {
     "certificates": '["arn:aws:acm:eu-west-1:000000000000:certificate/example"]', "certificate-zone": "", "certificate-zone-id": "", "log-group": "/silicon/production/apps"}
 SWITCHES = {
     "normal": {"spot": True, "cpuLimits": {"normal": 4, "spot": 8, "calls": 4}, "publicAddresses": True, "internalLoadBalancer": False, "certificates": False},
-    "other": {"spot": False, "cpuLimits": {"normal": 9, "spot": 0, "calls": 3}, "publicAddresses": False, "internalLoadBalancer": True, "certificates": True}}
+    "other": {"spot": False, "cpuLimits": {"normal": 9, "spot": 0, "calls": 3}, "publicAddresses": False, "internalLoadBalancer": True, "backSoon": True, "certificates": True}}
 bad = 0
 
 
@@ -74,6 +74,16 @@ check(public(now) == {True} and public(other) == {False}, "switch publicAddresse
 check(classes(now) == ["alb"] and classes(other) == ["alb", "alb-internal"], "switch internalLoadBalancer makes the second load balancer")
 check(app["loadBalancers"] == ["public"] and other_app["loadBalancers"] == ["public", "internal"], "and the backends use it")
 check([h["name"] for h in helpers] == ["external-secrets", "metrics-server"] and [h["name"] for h in more][2:] == ["cert-manager"], "switch certificates adds cert-manager")
+page = other["Ingress", "back-soon"]
+answer = json.loads(page["metadata"]["annotations"]["alb.ingress.kubernetes.io/actions.back-soon"])
+check(("Ingress", "back-soon") not in now and answer == {"type": "fixed-response", "fixedResponseConfig": {
+    "contentType": "text/html", "statusCode": "503", "messageBody": (ROOT / "platform/files/back-soon.html").read_text().strip()}}, "switch backSoon answers 503 with our page")
+back = page["spec"]["rules"]
+check(len(back) == 1 and "host" not in back[0] and back[0]["http"]["paths"][0]["backend"]["service"] == {"name": "back-soon", "port": {"name": "use-annotation"}}
+      and page["metadata"]["annotations"]["alb.ingress.kubernetes.io/group.order"] == "1000", "for every address, and as the very last rule")
+shared = yaml.safe_load((ROOT / "chart/backend/values.yaml").read_text())["ingress"]["annotations"]
+check(shared.items() <= page["metadata"]["annotations"].items() and "group.order" not in (ROOT / "chart/backend/templates/server.yaml").read_text(),
+      "the backends come before it, with the same ports")
 check(("ClusterIssuer", "letsencrypt") not in now and other["ClusterIssuer", "letsencrypt"]["spec"]["acme"]["solvers"][0]["dns01"]["route53"]["hostedZoneID"] == "ZEXAMPLE",
       "and the issuer with its zone")
 door = now["IngressClassParams", "alb"]["spec"]
@@ -95,7 +105,7 @@ check(waves.pop(("Application", "root")) > max(waves.values()), "root comes afte
 values = yaml.safe_load((OUT / "values.yaml").read_text())
 (OUT / "values.yaml").write_text(yaml.safe_dump({**values, "certificates": []}))
 early = objects(helm("template", "platform", "platform", "-n", "platform", "-f", "/out/values.yaml"))
-check(set(other) - set(early) == {(kind, name) for kind in ("IngressClass", "IngressClassParams") for name in ("alb", "alb-internal")},
+check(set(other) - set(early) == {(kind, name) for kind in ("IngressClass", "IngressClassParams") for name in ("alb", "alb-internal")} | {("Ingress", "back-soon")},
       "without a certificate only the load balancers are missing")
 
 # setup.sh itself, with the real Helm. kubectl and aws only write down what they are asked.

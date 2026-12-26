@@ -1,6 +1,6 @@
 # The final deployment, step by step
 
-Last updated: 2026-12-26, 16:44 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
+Last updated: 2026-12-26, 17:27 IST. For the CTO and the co-CTO. **Only the merges have begun (step 3). Nothing is live, and nothing else has been started.**
 More about the data: [MOVE-PLAN.md](MOVE-PLAN.md). Names of servers and exact commands are in the private notes, because this repo is public.
 
 **In one sentence:** we prepare everything while people keep working, then all 22 apps pause together, their data is copied and compared, and they start again in Mumbai.
@@ -50,9 +50,7 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 |---|---|
 | Not all 22 apps are in `main` yet | app managers |
 | 19 of 22 certificates still need their record at Namecheap (step 1). Extend also gets a new one, with its two addresses | co-CTO |
-| "We'll be back soon": the certificate for our page addresses, and the last rule of the load balancer. The page itself is ready | infrastructure manager |
-| 13 tables for the sign-ins on the websites. Without them, the new websites of 12 apps refuse every sign-in | infrastructure manager |
-| Vercel: 13 new projects (ten websites, three documentation sites) | Websites manager |
+| Vercel: 13 new projects (ten websites, three documentation sites). The sign-in tables of step 2 need their names | CTO, then Websites manager |
 | Two new keys must have the same value at AWS and at Vercel. How they get there without anybody seeing them isn't decided | AWS manager, Websites manager |
 | The test of all apps together, with their final versions | system test |
 
@@ -73,8 +71,8 @@ In a test cluster a new app was live after about 2 minutes. The rest is estimate
 ### Step 2. Finish AWS in Mumbai
 - Apply the newest Terraform, with this computer's address and GitHub's right to upload images. It may only add things, apart from who may reach the cluster and which websites may use the file buckets.
 - Make the two functions, for Briefcase's previews and Browser's videos (`terraform/production/5-functions`). Then put their addresses into `1-base`.
-- Make the sign-in tables for the websites. The websites are built with their names, so they must exist before step 4.
-- Make the certificate for the page "We'll be back soon".
+- Make the 13 sign-in tables for the websites (`terraform/production/6-sign-ins`). The code is ready and off. It needs the name of each project at Vercel, so the projects come first. The websites are built with the tables' names, so the tables must exist before step 4.
+- Switch on the page "We'll be back soon" (`page_certificate` in `1-base`, then `back_soon_page` in `2-cluster`). The code is ready and off. Its certificate needs one more record at Namecheap. No visitor sees the page before step 6.
 
 **Good when:** a second plan shows no changes.
 **If it fails:** nobody uses it yet. We repair it, or take it away again.
@@ -213,6 +211,7 @@ Errors, sign-ins, waiting messages. Switch on the two alarms of the load balance
 
 ## Afterwards
 - **New versions** go out with `deploys/by_hand.py release <app>` at first. For "merge and it is live by itself", somebody makes two GitHub Apps and one key ([DEPLOYS.md](DEPLOYS.md), "Keys"). That takes about a quarter of an hour, and can wait.
+- **The page "We'll be back soon":** `back_soon_page` off, `argocd/install/setup.sh` once more, then `kubectl -n platform delete ingress back-soon`. Its certificate is free and stays.
 - **Two copies** for the apps that can do it, if the CTO says yes.
 - **The checker for Linux packages,** if the CTO says yes: `terraform/production/4-checker`, one way back and one firewall rule on the old side, then its address in `2-cluster`.
   Test it with the largest package (180 MB): it must be done within 100 seconds. Way back: `terraform destroy` in that folder.

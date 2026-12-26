@@ -112,6 +112,12 @@ variable "internal_load_balancer" {
   default     = false
 }
 
+variable "back_soon_page" {
+  description = "For the hours of a move: the load balancer shows \"We'll be back soon\" for every address that no app has. Our page addresses also need page_certificate in ../1-base"
+  type        = bool
+  default     = false
+}
+
 variable "package_checker_address" {
   description = "The private address of the server that checks Linux packages for Apps, after ../4-checker. Empty: Apps' pods have no way there, and nobody can upload a Linux package"
   type        = string
