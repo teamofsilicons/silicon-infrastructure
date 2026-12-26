@@ -14,6 +14,9 @@ def expected():
                 out.add((a, b))
         if a != "accounts" and base.definition(a).get("webhook"):
             out.add(("accounts", a))
+    out.discard(("accounts", "interfaces"))  # Accounts uses this address only to check links
+    if "apps" not in up:
+        out.discard(("accounts", "organizations"))  # it asks only about apps of organizations, and those are made in Apps
     return out
 
 

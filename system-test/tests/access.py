@@ -35,6 +35,11 @@ def refused_everywhere(entries, what, seconds=90):
     return text + (f". SLOW: {', '.join(slow)}" if slow else "")
 
 
+def strict(entries):
+    """Some apps say in their docs that a token of a sign-in that ended still reads until it expires (30 minutes), as today. What changes something must be refused all the same."""
+    return {a: (base.definition(a)["strict"][1], v[1], base.definition(a)["strict"][0]) if base.definition(a).get("strict") else v for a, v in entries.items()}
+
+
 def base_copies(a):
     from st.stack import copies
     return copies(a)
@@ -88,7 +93,7 @@ def signed_out(w):
             continue
         r = Http("accounts", basic=(base.app_id(a), base.app_secret(a))).request("POST", "/v1/oauth/revoke", data={"token": token}, expect=200)
         assert r.json()["revoked"] is True, r.text
-    return refused_everywhere(entries, "signed out") + (f". Not tested here, they keep their own sign-in: {', '.join(own)}" if own else "")
+    return refused_everywhere(strict(entries), "signed out") + (f". Not tested here, they keep their own sign-in: {', '.join(own)}" if own else "")
 
 
 @test("access 31", needs=["accounts"])
@@ -97,7 +102,7 @@ def closed(w):
     entries = signed_in(p, sorted(running() - {"accounts"}))
     entries["accounts"] = ("/v1/me", p.bearer())
     p.accounts.delete("/v1/me", {"confirm": p.id})
-    return refused_everywhere(entries, "account closed")
+    return refused_everywhere(strict(entries), "account closed")
 
 
 @test("access 32", needs=["accounts"])

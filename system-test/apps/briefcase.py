@@ -19,7 +19,7 @@ def settings(c):
         "SILICON_BRIEFCASE_BACKEND_URL": c.url("briefcase"), "SILICON_BRIEFCASE_URL": c.site("briefcase"), "SILICON_ACCOUNTS_BACKEND_URL": c.url("accounts"),
         "SILICON_ORGANIZATIONS_BACKEND_URL": c.url("organizations"), "SILICON_CONTACTS_BACKEND_URL": c.url("contacts"),
         # Three users: the owner changes the tables, the server sees one drive at a time (row rules), the worker sees all.
-        "BRIEFCASE_DATABASE_URL": c.db("api"), "BRIEFCASE_WORKER_DATABASE_URL": c.db("worker"), "BRIEFCASE_MIGRATOR_DATABASE_URL": c.db(),
+        "BRIEFCASE_DATABASE_URL": c.db("briefcase_accounts_api"), "BRIEFCASE_WORKER_DATABASE_URL": c.db("briefcase_accounts_worker"), "BRIEFCASE_MIGRATOR_DATABASE_URL": c.db(),
         "BRIEFCASE_APP_SECRET": c.app_secret, "BRIEFCASE_ACCOUNTS_WEBHOOK_SECRET": c.webhook_secret(),
         "BRIEFCASE_PROOF_ISSUERS": " ".join(f"briefcase.{scope}={apps}" for scope, apps in MAY.items()), "BRIEFCASE_PROOF_FIRST_PARTY_ISSUERS": "interface",
         "BRIEFCASE_S3_REGION": c.region, "BRIEFCASE_S3_KEY_PREFIX": "accounts", "BRIEFCASE_POSTMARK_SERVER_TOKEN": "made-up",
@@ -29,8 +29,8 @@ def settings(c):
 
 def database(c, sql):
     # The worker refuses to start without BYPASSRLS (src/infrastructure/postgres/mod.rs, verify_cross_tenant_role). `migrate` runs as the owner of the tables and can't give it.
-    sql.execute(f'alter role "{c.key}_worker" bypassrls')
-    base.finding("briefcase", "a step by hand before the first migrate: an administrator of the database makes the users briefcase_api and briefcase_worker, "
+    sql.execute('alter role "briefcase_accounts_worker" bypassrls')
+    base.finding("briefcase", "a step by hand before the first migrate: an administrator of the database makes the users briefcase_accounts_api and briefcase_accounts_worker, "
                               "the second with BYPASSRLS (deploy/postgres/001_runtime_roles.sql, with other passwords)")
     base.finding("briefcase", "BRIEFCASE_PROOF_ISSUERS needs starter in production too. The list in docs/migration/decisions.md (S4) leaves it out, and then nobody can publish in Starter")
 

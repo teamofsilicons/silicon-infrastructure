@@ -21,5 +21,5 @@ def sign_in(person):
 
 
 # No org_check: Waveform knows no organizations, everything belongs to one account.
-APP = {"settings": settings, "sign_in": sign_in, "me": "/api/v1/me", "webhook": "/webhooks/accounts",
+APP = {"settings": settings, "sign_in": sign_in, "me": "/api/v1/me", "strict": ("DELETE", "/api/v1/storage-authorizations"), "webhook": "/webhooks/accounts",
        "outside": ["api.elevenlabs.io", "api.deepgram.com"]}

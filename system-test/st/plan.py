@@ -47,6 +47,8 @@ class Values:
     def db(self, user=None, params="?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt"):
         """The address of this app's database, with TLS as on AWS. user: one of needs.postgres_users, else the owner."""
         u = db_user(self.key, user) if user else self.key
+        if user and u not in [db_user(self.key, x) for x in names(self.pod["needs"].get("postgres_users"))]:
+            raise ValueError(f"deploy/pod.yaml of {self.app} has no database user {u}")
         return f"postgres://{u}:{base.secret('pg:' + u, 'hex')}@sst-postgres:5432/{self.key}{params}"
 
     def webhook_secret(self):
