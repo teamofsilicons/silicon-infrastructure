@@ -1,8 +1,9 @@
 import json, secrets
 from concurrent.futures import ThreadPoolExecutor
 import httpx
+from st import base
 from st.check import test
-from st.net import TLS, outside, outside_now, until
+from st.net import TLS, answer, outside, outside_now, until
 
 APP, API = "browser", "/api/v1"
 
@@ -21,7 +22,8 @@ def asked(since, method, path=""):
 
 
 def at(w, who):
-    return [w.direct(c, bearer=who.token(APP), ip=who.ip) for c in w.copies(APP)]
+    """This person at two copies, or twice at the same one if there is only one."""
+    return [w.direct(c, bearer=who.token(APP), ip=who.ip) for c in (w.copies(APP) * 2)[:2]]
 
 
 def watched(http, session):
@@ -106,6 +108,24 @@ def live_link(w):
         h.post(f"{API}/sessions/{s}/live/redeem", {"grant": grant}, expect=[400, 404, 409])
 
 
+@test("While AWS refuses to compress a recording, the recording waits and is not given up. Later it is there")
+def waits(w):
+    from st import stack
+    aws, scout, since = "lambda.us-east-1.amazonaws.com", w.silicon("scout"), outside_now()
+    one = at(w, scout)[0]
+    s = one.post(f"{API}/sessions", session(incognito=True), expect=[200, 201], key=True)["data"]["id"]
+    answer(aws, {"Message": "User is not authorized to perform: lambda:InvokeFunction"}, status=403, headers={"Content-Type": "application/json", "x-amzn-ErrorType": "AccessDeniedException"})
+    one.post(f"{API}/sessions/{s}/end", {"note": "done"})
+    mine = lambda: [x for x in outside(aws, since) if s in x["body"]]
+    until("Browser asked AWS to compress the recording", mine, 60, 1)
+    with stack.pg(base.app_id(APP).replace("-", "_")) as db:
+        look = lambda: db.execute("SELECT o.attempts, o.done_at, r.status FROM outbox o JOIN recordings r ON r.session_id=%s WHERE o.id=%s", (s, "recording.store:" + s)).fetchone()
+        until("the refused try does not count", lambda: look()[0] == 0, 20)
+        assert look() == (0, None, "pending") and len(mine()) == 1, (look(), len(mine()))
+        db.execute("UPDATE outbox SET next_attempt_at=created_at WHERE id=%s", ("recording.store:" + s,))  # its next look would be in five minutes
+    assert "a made-up video" in httpx.get(watched(one, s), verify=TLS, timeout=30).text
+
+
 @test("The copy that started a browser is killed: the browser goes on, ends at the other copy, and its recording is kept", last=True)
 def killed(w):
     from st import stack
@@ -114,6 +134,8 @@ def killed(w):
     s = one.post(f"{API}/sessions", session(incognito=True), expect=[200, 201], key=True)["data"]["id"]
     try:
         stack.get(copies[0]).kill()
+        if len(copies) == 1:
+            stack.get(copies[0]).start(); stack.ready(copies[0], 60)
         provider = two.get(f"{API}/sessions/{s}/connection")["data"]["cdp_url"].rsplit("/", 1)[1]
         assert two.get(f"{API}/sessions/{s}")["data"]["status"] == "active"
         two.post(f"{API}/sessions/{s}/end", {"note": "done"})

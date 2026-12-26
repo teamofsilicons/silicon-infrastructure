@@ -16,4 +16,5 @@ dm             6154982beae455fe28a0ea61c627dced7943db91  helper
 write          9f7735e32a449805acb374aef550c0cf0bf59e30  ready
 waveform       c117ac40c3c02d45d7ed724815e2a841dd99cbc1  ready
 present        c3d63b27a792bf7390a76bd286673fb0941e658f  ready
+browser        36d7968f817eb15e5564a9d5102d2ae0343798f2  helper
 connect        75b17abf67880a6274033d69d31df1f041164c38  ready
