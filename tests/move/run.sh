@@ -117,6 +117,26 @@ check "an unfinished copy is not used" 2 "holds no finished copy" copy app half 
 check "nor one whose last step is missing" 2 "holds no finished copy" copy app unsealed put
 check "the old database did not change" 0 "yes" bash -c "[ '$before' = '$(print)' ] && echo yes"
 
+echo "- a rehearsal in the same databases as the real day"; drop app
+again() { r env ADMIN_URL="postgres://rds_main:test-only@$NH/postgres" "$@"; }
+check "makes a database for a rehearsal" 0 "Made: database app" r env PRACTICE=yes ADMIN_URL="postgres://rds_main:test-only@$NH/postgres" HOST="$NH" SECRETS="$W/app" STORE="bash $W/store" URL_TAIL='' \
+  move/new-database.sh app $W/one/old.language app_migrator=OWNER_URL app_api=API_URL app_worker=WORKER_URL
+check "no real copy gets in" 2 "still marked for practice" copy app one put
+copy app try PRACTICE=yes take > "$out/try.txt"
+check "a practice copy does" 0 "^PROVEN THE SAME" copy app try PRACTICE=yes put
+as app/API_URL -c 'select pg_sleep(20)' >/dev/null 2>&1 & sleeper=$!; sleep 1
+check "is not emptied while a program is connected" 1 "being accessed by other users" again move/empty-databases.sh
+r psql -q -d "$A/postgres" -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='app'" >/dev/null; wait "$sleeper" 2>/dev/null || true
+check "is emptied when nobody is" 0 "^app is empty again" again move/empty-databases.sh
+check "then the real copy gets in, with the same users, addresses and sorting" 0 "^PROVEN THE SAME" copy app one put
+check "and nobody else may connect than before" 0 "^app_api app_migrator app_worker C.UTF-8$" r psql -qAt -F ' ' -d "$A/postgres" -c "select string_agg(distinct pg_get_userbyid(grantee)::text, ' ' order by pg_get_userbyid(grantee)::text), datcollate from pg_database, aclexplode(datacl) where datname = 'app' group by datcollate"
+check "real data is never emptied" 2 "app has no practice mark, so it may hold real data" again move/empty-databases.sh app
+check "not without a name either" 0 "^Done: 0 databases" again move/empty-databases.sh
+drop app; make app $W/one/old.language >/dev/null; copy app try PRACTICE=yes put > "$out/try2.txt"
+check "a practice copy marks its database itself, and it can stay marked for one more" 0 "^Done: 1 databases" again PRACTICE=yes move/empty-databases.sh app
+check "so no real copy gets in" 2 "still marked for practice" copy app one put
+drop app
+
 fi; if is live; then echo "- a practice copy while people work, then the real one"; fresh
 r bash -c "i=0; while :; do i=\$((i+1)); echo \"insert into people (name) values ('new \$i'); update orders set cents = cents + 1 where id = \$i % 500; delete from people where id = \$i + 600;\" || exit; done | psql -q -d '$O/app'" >/dev/null 2>&1 & writer=$!; sleep 1
 check "copies a database that is in use, and proves it" 0 "^PROVEN THE SAME" copy app practice PRACTICE=yes all

@@ -158,7 +158,7 @@ The live apps, their servers and databases are only read. Before we read a datab
 
 1. **Sample app:** start it, open it, then pause it. Paused, its address must answer 503, **never 404.** Extend's devices delete their pairing after a 404.
 2. **"We'll be back soon":** ask the load balancer directly for all 23 page addresses. Each must answer 503 with the page. AWS doesn't say whether our kind of cluster allows this rule, so we try it here. If not, a tiny program shows the page.
-3. **Stream's own entrance:** does AWS make the load balancer for UDP, and do packets arrive through it? Nobody has tried that with our kind of cluster yet.
+3. **Stream's own entrance:** does AWS make the load balancer for UDP, and do packets arrive through it (`tests/udp-entrance.sh`)? Nobody has tried that with our kind of cluster yet.
 4. **Contacts first and alone,** because it's small: read it, send it, put it into Mumbai, compare every row. This is the first real test of the new way (step 7).
 5. **The rest of the core:** its other four databases, and the files of Apps, Interfaces, Ting and Stream. Apps' files (10 GB) are the largest: its server sends them into our backup storage, which took about 2 minutes on 26 December, and its pod fetches them there.
 6. **The others:** their eleven databases, and all files of Briefcase, Browser and Ring into their new buckets. In the pause we then only copy what changed. Measure how long AWS needs to restore Briefcase's database.

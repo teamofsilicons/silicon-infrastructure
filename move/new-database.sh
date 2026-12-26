@@ -6,12 +6,13 @@
 # The first user owns the database: the migrator, if the app has one, because only the owner may make tables in it.
 # After each "=" stands the name under which its address is stored: SECRETS/NAME. NAME,NAME stores the same one twice. Nothing secret is printed.
 # LANGUAGE_FILE is `old.language` from copy-postgres.sh take, or "-" for the server's own.
+#   PRACTICE=yes                         for a rehearsal: marks it, so that empty-databases.sh may empty it, and no real copy gets in before
 #   SKIPS_ROW_RULES="app_worker"         users that may see all rows (BYPASSRLS)
 #   CONNECTIONS=40                       most connections for each user
 #   URL_TAIL='?sslmode=verify-full&sslrootcert=/certificates/rds.pem'
 #   STORE='command'                      gets the name as last argument and the value on its input. Without it: AWS Parameter Store, encrypted
-set -euo pipefail; umask 077; export LC_ALL=C
-: "${ADMIN_URL:?}" "${HOST:?}" "${SECRETS:?}"; db="${1:?name of the database}"; like="${2:?language file or -}"; shift 2; [ $# -gt 0 ] || { sed -n 2,13p "$0"; exit 2; }
+set -euo pipefail; umask 077; . "$(cd "$(dirname "$0")" && pwd)/facts.sh"
+: "${ADMIN_URL:?}" "${HOST:?}" "${SECRETS:?}"; db="${1:?name of the database}"; like="${2:?language file or -}"; shift 2; [ $# -gt 0 ] || { sed -n 2,14p "$0"; exit 2; }
 ok='^[a-z][a-z0-9_]{0,62}$'; tail="${URL_TAIL-?sslmode=verify-full&sslrootcert=/certificates/rds.pem}"
 admin() { psql -X -v ON_ERROR_STOP=1 -qAt -d "$ADMIN_URL" "$@"; }
 store() { if [ -n "${STORE:-}" ]; then $STORE "$1"; else aws ssm put-parameter --type SecureString --name "$1" --value file:///dev/stdin >/dev/null; fi; }
@@ -30,5 +31,6 @@ for u in "$@"; do
 done
 admin -c "create database $db owner $owner template template0 $words"
 admin -c "set role $owner" -c "revoke all on database $db from public"
+[ "${PRACTICE:-}" != yes ] || admin -c "set role $owner" -c "comment on database $db is '$PRACTICE_MARK'"
 for u in "$@"; do admin -c "set role $owner" -c "grant connect on database $db to ${u%%=*}"; done
 echo "Made: database $db, users ${*%%=*}. Their addresses are stored under $SECRETS/."

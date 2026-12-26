@@ -11,6 +11,7 @@ where it is, the copy goes through our backup storage, and a pod in the cluster 
 | `copy-postgres.sh` | Copies one database and proves it. Both halves at once, or `take` (old side) and `put` (new side) apart |
 | `new-database.sh` | Makes the empty database and its users, and stores their addresses in Parameter Store without showing them |
 | `new-databases.sh` | The same for all apps, from the list `databases.txt`: which users, who owns the database, how many connections. It stops at the first mistake |
+| `empty-databases.sh` | After a rehearsal: the new databases become empty again, with the same users and addresses. It touches only databases that are marked for practice |
 | `all.sh` | The real thing: checks that every app has stopped, then copies all databases from the same pause. In one go, or in parts: `connected`, `take`, `put`, `still` |
 | `pod.sh` | Makes the pod in the cluster for the second half. It fetches the copies over short-lived links and runs `all.sh put` |
 | `send-files.sh` | Gives an old server's files to the app's own `move-data` in the cluster, and waits for its result. With `LINK=yes` the pod fetches them itself |
@@ -32,6 +33,10 @@ NEW_URL=... PRACTICE=yes move/copy-postgres.sh put /work/hook
 ```
 The copy shows one frozen moment, so it can be compared although people keep working. The last line says how long it took: that is the length of the pause.
 **A practice copy holds real messages that wait to be sent.** Its pods must have practice mode on (`practice: true`), or real people get them.
+
+**A whole rehearsal in the real new databases,** while every app is still paused: make them with `PRACTICE=yes move/new-databases.sh`, and `take` and `put` with `PRACTICE=yes`. That marks each
+database, and no real copy gets in while the mark is there. Afterwards `move/empty-databases.sh` empties exactly the marked ones.
+Then `deploys/by_hand.py again APP` runs `migrate` once more, if the app's commit is still the same on the day.
 
 ## The real copy
 Every app has stopped, timers and backup timers too. Each list has one line per database: name, old address, new address ("-" where this side has none), settings.
