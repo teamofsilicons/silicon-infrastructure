@@ -6,8 +6,8 @@ group: app
 host: backend.briefcase.teamofsilicons.com
 postgres: true
 postgres_users:
-- briefcase_api
-- briefcase_worker
+- briefcase_accounts_api
+- briefcase_accounts_worker
 files:
 - name: files
   holds: Everything people and apps keep in Briefcase, previews, and uploads on their way to it
@@ -32,3 +32,4 @@ secrets:
 migrate_secrets:
 - BRIEFCASE_MIGRATOR_DATABASE_URL
 images: []
+also_hosts: []

@@ -79,6 +79,6 @@ From the project managers and the AWS manager's list of 26 December. `take` read
 | Waveform | 18, RDS | Audio up to 25 MB per row. Let running requests finish first (10 minutes) |
 | Remind | 17, RDS | Then `runtime-grants.sql`. A second database for tests, with one schema for each test environment and two owners |
 | DM | 17, RDS | Two schemas, audio in rows. Two users: `dm` and `dm_accounts_runtime`. Its `migrate` gives the rights again. Proven with its own test data from 17 to 18: 74 tables, 6,637 rows |
-| Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`. Three users with exactly their old names, the owner first, made before the copy. They stand in a private list (`LIST=FILE`); only the worker may skip row rules (`SKIPS_ROW_RULES`), the API may not. After its files are copied, run `/briefcase-check-files` from its image once, with the worker's settings |
+| Briefcase | 17, RDS | 38 tables with forced row rules, `RIGHTS=keep`. Three users with exactly their old names, the owner first, made before the copy. They stand in a private list (`LIST=FILE`); only the worker may skip row rules (`SKIPS_ROW_RULES`), the API may not. After its files are in the new bucket: `tar -cf - -T /dev/null \| move/send-files.sh briefcase`. That sends nothing, but starts its own check, which reads every file and compares it with the database |
 
 Every app's encryption keys move unchanged. A comparison can't notice a wrong key: read one encrypted record afterwards.

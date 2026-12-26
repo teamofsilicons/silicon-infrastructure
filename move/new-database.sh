@@ -6,7 +6,7 @@
 # The first user owns the database: the migrator, if the app has one, because only the owner may make tables in it.
 # After each "=" stands the name under which its address is stored: SECRETS/NAME. NAME,NAME stores the same one twice. Nothing secret is printed.
 # LANGUAGE_FILE is `old.language` from copy-postgres.sh take, or "-" for the server's own.
-#   SKIPS_ROW_RULES="briefcase_worker"   users that may see all rows (BYPASSRLS)
+#   SKIPS_ROW_RULES="app_worker"         users that may see all rows (BYPASSRLS)
 #   CONNECTIONS=40                       most connections for each user
 #   URL_TAIL='?sslmode=verify-full&sslrootcert=/certificates/rds.pem'
 #   STORE='command'                      gets the name as last argument and the value on its input. Without it: AWS Parameter Store, encrypted
