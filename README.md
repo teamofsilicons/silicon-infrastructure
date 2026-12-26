@@ -12,6 +12,7 @@ New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without tec
 | [EXPLAINED.md](EXPLAINED.md) | What is a pod, what starts more of them, where is the central file |
 | [COSTS.md](COSTS.md) | What it costs each month, and what makes it more |
 | [DEPLOYS.md](DEPLOYS.md) | What happens from a merge to production, and how to go back |
+| [FINAL-DEPLOYMENT.md](FINAL-DEPLOYMENT.md) | The steps of the final deployment in order, with the way back for each |
 | [MOVE-PLAN.md](MOVE-PLAN.md) | How each project moves without losing data |
 | [SPECIAL-CASES.md](SPECIAL-CASES.md) | Ring, Stream, and converters |
 | [terraform/README.md](terraform/README.md) | The AWS part, certificates, and why EKS Auto Mode |
