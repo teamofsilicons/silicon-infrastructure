@@ -61,7 +61,7 @@ variable "database_two_zones" {
 variable "database_backup_days" {
   description = "How far back the database can be brought back, to any minute"
   type        = number
-  default     = 7
+  default     = 14
 }
 
 variable "database_max_connections" {
