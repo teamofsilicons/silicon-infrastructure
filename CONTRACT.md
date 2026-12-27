@@ -70,6 +70,8 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 - Port 8080, `/healthz`, `/readyz`. User and group 65532, not root, read-only disk, all capabilities dropped, `RuntimeDefault` seccomp, no ServiceAccount token.
 - Every pod gets `AWS_REGION` and `AWS_EC2_METADATA_DISABLED=true` from the chart. An app doesn't list them.
 - The load balancer ends a silent connection after 900 seconds, the same as the longest `max_request_seconds`.
+- **An app keeps quiet connections longer than the load balancer does (900 seconds), or closes them right after each answer.** Otherwise a call that comes in the moment of closing gets a 502. `axum::serve` never closes them by itself; hyper
+  with a timer does it after 30 seconds and Node after 5, unless told otherwise.
 - Optional: `also_hosts` in pod.yaml, at most 9 older names below our domain that lead to the same server (approved through needs.yaml, not in a practice copy), and `paused: true` in settings.yaml: only `migrate` runs, everything else stays at 0 copies until the line is gone.
 - One copy of every program is normal. `update: stop_first` stops the old copy before the new one starts: then `max` is 1 and `stop_seconds` at most 30. Programs for live calls never use it.
 - Network rules: pods of one namespace may reach each other on every port (Stream passes frames between its copies). From outside only the load balancer reaches the server. A worker with `internet: false` has no way out except to answer.
