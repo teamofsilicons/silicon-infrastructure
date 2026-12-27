@@ -2,16 +2,15 @@
 app: dm
 environment: production
 group: app
-commit: cf279ef7bf69b47d2e6dde4a132409cada2695dd
+commit: 6d10f84a3445056fdfd5feea73cc8234214f005e
 host: backend.dm.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/dm
-  digest: sha256:ea5169e43648d271d28e1904ccfeea071ffaaf97f7e8cc45a349126fa6c7a175
+  digest: sha256:f95df3bf828befa88481f03ae903bd58e7d61a201289372f103dd5d24ba99828
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server
