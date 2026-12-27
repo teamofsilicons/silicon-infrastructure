@@ -75,6 +75,29 @@ run "an_open_app_leads_to_the_public_load_balancer" {
   }
 }
 
+run "the_internal_load_balancer_can_go_when_all_are_open" {
+  command = apply
+  module {
+    source = "../../terraform/production/3-names"
+  }
+  variables {
+    state_bucket = "example-terraform-state"
+    open         = ["accounts", "ting"]
+  }
+  override_data {
+    target = data.aws_lb.public
+    values = { dns_name = "public.example.com", zone_id = "ZPUBLIC" }
+  }
+  assert {
+    condition     = length(data.aws_lb.internal) == 0
+    error_message = "Nobody may ask for the internal load balancer any more, or every plan fails once it is gone."
+  }
+  assert {
+    condition     = alltrue([for r in aws_route53_record.backend : one(r.alias).name == "public.example.com"]) && length(aws_route53_record.backend) == 2
+    error_message = "All names stay and lead to the public load balancer."
+  }
+}
+
 run "refuses_to_open_an_unknown_app" {
   command = plan
   module {

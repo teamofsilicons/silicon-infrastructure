@@ -7,7 +7,7 @@
 # While a name is on, no app can report anything to that app: our apps refuse private addresses, and try again later. So a name must go
 # as soon as its app is open to people (`only`).
 # Safer in a running move is `open`: the name stays, but leads to the public load balancer. AWS swaps a record in one go. A deleted one says "no such
-# address" for a moment, and our servers would remember that for up to 15 minutes.
+# address" for a moment, and our servers would remember that for up to 15 minutes. When all names are in `open`, the internal load balancer isn't needed.
 # Price: 50 cents for each name, about 11 dollars for 22, once per month that it exists. AWS takes nothing for a name that is
 # deleted within 12 hours. The internal load balancer itself costs about a dollar a day.
 
@@ -83,8 +83,10 @@ locals {
   hosts   = { for app, host in local.cluster.hosts : app => host if var.only == null ? true : contains(var.only, app) }
 }
 
+# Not asked for any more when every name leads to the public one: then the internal load balancer can go.
 data "aws_lb" "internal" {
-  name = local.cluster.load_balancer
+  count = length(setsubtract(keys(local.hosts), var.open)) > 0 ? 1 : 0
+  name  = local.cluster.load_balancer
 }
 
 data "aws_lb" "public" {
@@ -108,8 +110,8 @@ resource "aws_route53_record" "backend" {
   name     = each.value
   type     = "A"
   alias {
-    name                   = contains(var.open, each.key) ? data.aws_lb.public[0].dns_name : data.aws_lb.internal.dns_name
-    zone_id                = contains(var.open, each.key) ? data.aws_lb.public[0].zone_id : data.aws_lb.internal.zone_id
+    name                   = contains(var.open, each.key) ? data.aws_lb.public[0].dns_name : data.aws_lb.internal[0].dns_name
+    zone_id                = contains(var.open, each.key) ? data.aws_lb.public[0].zone_id : data.aws_lb.internal[0].zone_id
     evaluate_target_health = false
   }
 }
