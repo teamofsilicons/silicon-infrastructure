@@ -2,16 +2,15 @@
 app: ring
 environment: production
 group: app
-commit: 4ac61aa0ce725f3e5c26cec6b02549468233454f
+commit: db8467cb09ca7b7d3a153ea5c8c3d3dd8fab2378
 host: backend.ring.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/ring
-  digest: sha256:39a08e1c99115fd7c7a91e6662455c55c80f0ffa1c6ca05656683cf0944e2390
+  digest: sha256:2ffa483112f14aa4e93d4f8e97e3fea385114116e30f0d8b45b01f34dfbeaf28
 cpuRequest: ''
-strictSpread: false
 ownValkey: true
 server:
   command:
@@ -62,7 +61,7 @@ workers:
   - /livekit-server
   - --config
   - /etc/livekit.yaml
-  health: false
+  health: port
   reachable: false
   internet: true
   innerPorts:
