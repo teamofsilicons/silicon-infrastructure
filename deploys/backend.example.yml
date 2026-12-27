@@ -1,11 +1,11 @@
-# .github/workflows/backend.yml in the app's repo. Checks every pull request, and brings every merge to main live.
+# .github/workflows/backend.yml in the app's repo. Checks pull requests, stores a tested candidate on staging, and promotes it on main.
 # How it works and what to do when it is stuck: DEPLOYS.md in teamofsilicons/silicon-infrastructure.
 name: Backend
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
 
 permissions: {}
 
@@ -22,11 +22,11 @@ jobs:
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/check.yml@main
 
   deploy:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
     permissions:
       contents: read
       id-token: write
-      statuses: read
+      statuses: write
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
     secrets:
       aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}

@@ -228,6 +228,30 @@ class Images(unittest.TestCase):
         self.assertIsNone(code)
         self.assertEqual(pushed, [f"registry/silicon/present-renderer:{C1}"])
 
+    def test_promote_copies_each_tested_image_to_the_production_commit(self):
+        tags = {("silicon/present", C1): D1, ("silicon/present-renderer", C1): D2}
+        calls = []
+
+        def run(command, **_):
+            calls.append(command)
+            if command[:3] == ["aws", "ecr", "describe-images"]:
+                repo, tag = command[4], command[6].split("=", 1)[1]
+                digest = tags.get((repo, tag))
+                return subprocess.CompletedProcess(command, 0 if digest else 254,
+                                                   json.dumps({"imageDetails": [{"imageDigest": digest}]}) if digest else "",
+                                                   "" if digest else "ImageNotFoundException")
+            if command[:3] == ["aws", "ecr", "batch-get-image"]:
+                return subprocess.CompletedProcess(command, 0, '{"manifest":"image"}', "")
+            if command[:3] == ["aws", "ecr", "put-image"]:
+                repo, tag = command[4], command[6]
+                tags[(repo, tag)] = D1 if repo == "silicon/present" else D2
+                return subprocess.CompletedProcess(command, 0, "", "")
+            raise AssertionError(command)
+
+        with mock.patch.object(images, "run", run):
+            self.assertEqual(images.promote("present", ["server", "renderer"], C1, C2), {"server": D1, "renderer": D2})
+        self.assertEqual([c[2] for c in calls if c[:3] == ["aws", "ecr", "put-image"]], ["put-image", "put-image"])
+
 
 class Gate(unittest.TestCase):
     """test.sh is the only thing between a mistake and production, so it must end red whenever the tests didn't all run and pass."""
