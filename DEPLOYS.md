@@ -49,8 +49,6 @@ that was there just before has been watched already, so it is green as soon as i
 3. `.github/workflows/backend.yml`, exactly this file (it is `deploys/backend.example.yml`):
 
 ```yaml
-# .github/workflows/backend.yml in the app's repo. Checks pull requests, stores a tested candidate on staging, and promotes it on main.
-# How it works and what to do when it is stuck: DEPLOYS.md in teamofsilicons/silicon-infrastructure.
 name: Backend
 
 on:
