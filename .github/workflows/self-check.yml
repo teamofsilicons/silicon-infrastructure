@@ -4,6 +4,7 @@ name: Check this repo
 
 on:
   pull_request:
+    branches: [staging]
     paths-ignore: ["move/**", "costs/**", "**.md"]
   push:
     branches: [main]
