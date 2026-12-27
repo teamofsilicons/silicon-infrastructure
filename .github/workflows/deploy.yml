@@ -69,7 +69,10 @@ jobs:
           WORKERS: ${{ steps.plan.outputs.worker_images }}
         run: |
           read -ra workers <<< "$WORKERS"
+          python3 "$RUNNER_TEMP/infrastructure/deploys/quiet.py" watch "$IMAGE" "$RUNNER_TEMP/quiet.json" > /dev/null 2>&1 &
           bash "$RUNNER_TEMP/infrastructure/deploys/test.sh" "$IMAGE" "${workers[@]}"
+      - name: Does the server keep a quiet connection?
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/quiet.py" result "$RUNNER_TEMP/quiet.json"
       - name: Are deploys switched on?
         id: switch
         env:

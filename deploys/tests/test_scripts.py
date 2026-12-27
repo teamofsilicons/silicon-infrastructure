@@ -3,6 +3,8 @@ import contextlib
 import io
 import json
 import os
+import select
+import socket
 import ssl
 import subprocess
 import sys
@@ -16,6 +18,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "deploys"), str(ROOT / "chart/backend/files")]
 import images  # noqa: E402
+import quiet as quiet_check  # noqa: E402
 import release  # noqa: E402
 import watch  # noqa: E402
 
@@ -227,6 +230,54 @@ class Images(unittest.TestCase):
             code, _ = quiet(lambda: self.assertEqual(images.push("present", ["server", "renderer"], C1, "registry"), {"server": D1, "renderer": D2}))
         self.assertIsNone(code)
         self.assertEqual(pushed, [f"registry/silicon/present-renderer:{C1}"])
+
+
+class Quiet(unittest.TestCase):
+    """A server that closes a quiet connection sooner than the load balancer gives a 502 now and then."""
+
+    def server(self, closes_after=None, header="", dies=False):
+        listener, dead = socket.create_server(("127.0.0.1", 0)), threading.Event()
+
+        def serve(connection):
+            with connection:
+                while connection.recv(4096) and not dead.is_set():
+                    connection.sendall(f"HTTP/1.1 200 OK\r\n{header}Content-Length: 2\r\n\r\nok".encode())
+                    if header:
+                        return
+                    if closes_after is not None and not select.select([connection], [], [], closes_after)[0]:
+                        if dies:
+                            dead.set()
+                        return
+
+        def accept():
+            while True:
+                try:
+                    threading.Thread(target=serve, args=(listener.accept()[0],), daemon=True).start()
+                except OSError:
+                    return
+        threading.Thread(target=accept, daemon=True).start()
+        self.addCleanup(listener.close)
+        return listener.getsockname()[1]
+
+    def look(self, **server):
+        with mock.patch.object(quiet_check, "PORT", self.server(**server)), mock.patch.object(quiet_check, "QUIET", 1), mock.patch.object(quiet_check.time, "sleep"):
+            return quiet_check.look("127.0.0.1")
+
+    def test_what_it_sees(self):
+        self.assertEqual(self.look(), "kept")
+        self.assertEqual(self.look(header="Connection: close\r\n"), "closes after each answer")
+        self.assertAlmostEqual(self.look(closes_after=0.3), 0.3, delta=0.25)
+
+    def test_a_server_that_the_tests_stopped_says_nothing(self):
+        self.assertIsNone(self.look(closes_after=0.2, dies=True))
+
+    def test_only_closing_too_early_is_red(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, "quiet.json")
+            self.assertEqual(quiet(lambda: self.assertEqual(quiet_check.result(file), 0))[0], None)
+            for text, code in (('"kept"', 0), ('"closes after each answer"', 0), ("10.02", 1)):
+                file.write_text(text)
+                self.assertEqual(quiet(lambda code=code: self.assertEqual(quiet_check.result(file), code))[0], None)
 
 
 class Gate(unittest.TestCase):
