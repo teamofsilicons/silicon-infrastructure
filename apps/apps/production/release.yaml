@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/apps
-  digest: sha256:a4ebd079f580aefaf6bf97daadad8d46f52b2aef9629a43b3f7c6e390ee4502e
-commit: a12dc02068414500f70e18b88a026fd5696665f9
+  digest: sha256:4d2411ae62a936e271d3f40ad7edc9e6fad33a8c4c412ef9d75e9eebf64af8e8
+commit: a3ff759638384a90fc2360e2bb8ad68ae1093782
 repo: teamofsilicons/silicon-apps
-released_at: '2026-12-26T13:48:44Z'
+released_at: '2026-12-27T04:29:31Z'
