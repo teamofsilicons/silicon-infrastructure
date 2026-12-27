@@ -350,9 +350,9 @@ class Render(Base):
 
     def test_signed_in_path(self):
         self.assertEqual(self.values()["signedInPath"], "")
-        self.assertEqual(self.values(pod=POD + "signed_in_path: /v1/me\n")["signedInPath"], "/v1/me")
+        self.assertEqual(self.values(pod=POD + "signed_in_path: /me\n")["signedInPath"], "/me")
         (self.root / "apps/hook/production/values.yaml").unlink()
-        self.refused("must be a path like /v1/me", pod=POD + "signed_in_path: https://example.com/v1/me\n", needs=False)
+        self.refused("must be a path like /me", pod=POD + "signed_in_path: https://example.com/me\n", needs=False)
 
     def test_update_and_stop_seconds(self):
         pod = POD.replace("scale: {", "# scale: {") + "update: stop_first\n" + WORKER + ", stop_seconds: 600 }\n"

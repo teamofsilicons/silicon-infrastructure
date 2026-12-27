@@ -517,7 +517,7 @@ def check_pod(data, file="pod.yaml"):
             p.error("practice_stand_ins", f"`{name}` is neither in env nor in secrets")
     pod["signed_in_path"] = data.get("signed_in_path") or ""   # answers 401 without a sign-in. The job that watches a release asks it
     if pod["signed_in_path"] and not re.match(r"^/[A-Za-z0-9/._~-]*$", str(pod["signed_in_path"])):
-        p.error("signed_in_path", f"`{pod['signed_in_path']}` must be a path like /v1/me")
+        p.error("signed_in_path", f"`{pod['signed_in_path']}` must be a path like /me")
     names(p, "calls", data.get("calls"), NAME, "accounts")
     pod["live"] = yes_no(p, "live_connections", data, "live_connections", False)
     if "data_today" in data and (not isinstance(data["data_today"], str) or len(data["data_today"]) > 200):

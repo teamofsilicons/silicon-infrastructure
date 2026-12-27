@@ -1,17 +1,13 @@
-# For the app repos: brings a merge to main live. Build once, test, push, record, wait until the cluster has watched it for
-# 15 minutes. On trouble the last good release comes back by itself. Every step in plain words: DEPLOYS.md.
-#
-# Everything after the tests depends on the variable SILICON_DEPLOYS in the app's repo or in the organization:
-#   on       the whole way to production
-#   images   the images are uploaded, and nothing goes live. Only for the day we move, see FINAL-DEPLOYMENT.md
-#   else     nothing leaves GitHub. deploys/tests/test_switch.py proves it for everybody who could start this
-name: Deploy a backend
+# A push to staging builds and tests the candidate image, then stores it in ECR. A merge to main
+# promotes that exact image without running the code tests again, records the release, and watches
+# production for 15 minutes before keeping it or rolling it back.
+name: Build and release a backend
 
 on:
   workflow_call:
     secrets:
       aws_account:
-        description: The number of our AWS account. A secret only so that GitHub hides it in public logs. Not needed while deploys are off
+        description: The number of our AWS account. A secret only so that GitHub hides it in public logs
         required: false
 
 permissions: {}
@@ -20,16 +16,16 @@ env:
   AWS_REGION: ${{ vars.SILICON_AWS_REGION }}
 
 jobs:
-  build:
-    # A second lock. The first one is in AWS: the role trusts only the main branch of this one repo.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  candidate:
+    name: Candidate image and tests
+    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     permissions:
       contents: read
-      id-token: write # the short-lived sign-in to AWS
+      id-token: write
+      statuses: write
     outputs:
-      live: ${{ steps.switch.outputs.live }}
       app: ${{ steps.plan.outputs.app }}
       images: ${{ steps.push.outputs.images }}
     steps:
@@ -47,6 +43,7 @@ jobs:
       - name: Is pod.yaml right?
         id: plan
         run: |
+          set -euo pipefail
           mv .infrastructure "$RUNNER_TEMP/infrastructure"
           bash "$RUNNER_TEMP/infrastructure/deploys/check-project.sh"
           python3 "$RUNNER_TEMP/infrastructure/deploys/images.py" plan --bake "$RUNNER_TEMP/build.json"
@@ -70,19 +67,8 @@ jobs:
         run: |
           read -ra workers <<< "$WORKERS"
           bash "$RUNNER_TEMP/infrastructure/deploys/test.sh" "$IMAGE" "${workers[@]}"
-      - name: Are deploys switched on?
-        id: switch
-        env:
-          SILICON_DEPLOYS: ${{ vars.SILICON_DEPLOYS }}
-        run: |
-          case "$SILICON_DEPLOYS" in
-            on) printf 'store=true\nlive=true\n' >> "$GITHUB_OUTPUT" ;;
-            images) echo "store=true" >> "$GITHUB_OUTPUT"; echo "::notice::Built, tested and uploaded. Nothing goes live." ;;
-            *) echo "::notice::Built and tested. Deploys are switched off, so nothing was pushed and nothing goes live." ;;
-          esac
-      - name: Sign in to AWS, only now that all project code has run
+      - name: Sign in to AWS for the candidate image
         id: aws
-        if: steps.switch.outputs.store == 'true'
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::${{ secrets.aws_account }}:role/silicon-build-${{ steps.plan.outputs.app }}
@@ -91,9 +77,8 @@ jobs:
           mask-aws-account-id: true
           output-credentials: true
           output-env-credentials: false
-      - name: Push the images
+      - name: Store the tested image
         id: push
-        if: steps.switch.outputs.store == 'true'
         timeout-minutes: 15
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
@@ -101,73 +86,163 @@ jobs:
           AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
           REGISTRY: ${{ secrets.aws_account }}.dkr.ecr.${{ vars.SILICON_AWS_REGION }}.amazonaws.com
         run: python3 "$RUNNER_TEMP/infrastructure/deploys/images.py" push --commit "$GITHUB_SHA"
+      - name: Mark the tested candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success \
+            -f context=silicon/staging \
+            -f description='Candidate image passed backend tests and is stored in ECR' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   production:
-    needs: build
-    if: needs.build.outputs.live == 'true'
+    name: Promote and watch production
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 80
-    permissions: &permissions
+    permissions:
       contents: read
-      id-token: write # the short-lived sign-in to AWS
-      statuses: read # Argo CD's answer
+      id-token: write
+      statuses: write
+    outputs:
+      live: ${{ steps.mark.outputs.live }}
+      app: ${{ steps.plan.outputs.app }}
+      images: ${{ steps.promote.outputs.images }}
     steps:
-      - &scripts
-        name: Get our scripts
+      - name: Get the project history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Get our scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
+          path: .infrastructure
           persist-credentials: false
-      - &aws
-        name: Sign in to AWS
+      - name: Identify the tested staging commit
+        id: source
+        run: |
+          set -euo pipefail
+          mapfile -t parents < <(git rev-list --parents -n 1 "$GITHUB_SHA")
+          if [ "${#parents[@]}" -ne 3 ]; then
+            echo 'main must be updated by a merge commit from staging' >&2
+            exit 1
+          fi
+          source="${parents[2]}"
+          git fetch --no-tags origin staging
+          git merge-base --is-ancestor "$source" origin/staging
+          echo "commit=$source" >> "$GITHUB_OUTPUT"
+      - name: Read the app name
+        id: plan
+        run: |
+          set -euo pipefail
+          bash "$RUNNER_TEMP/infrastructure/deploys/check-project.sh"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import yaml
+          print('app=' + str(yaml.safe_load(open('deploy/pod.yaml', encoding='utf-8'))['name']))
+          PY
+      - name: Sign in to AWS for promotion
         id: aws
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: arn:aws:iam::${{ secrets.aws_account }}:role/silicon-build-${{ needs.build.outputs.app }}
+          role-to-assume: arn:aws:iam::${{ secrets.aws_account }}:role/silicon-build-${{ steps.plan.outputs.app }}
           aws-region: ${{ vars.SILICON_AWS_REGION }}
           role-duration-seconds: 900
           mask-aws-account-id: true
           output-credentials: true
           output-env-credentials: false
-      - name: Record the release
-        id: record
-        timeout-minutes: 12
+      - name: Promote the tested image without rebuilding
+        id: promote
         env:
-          APP: ${{ needs.build.outputs.app }}
-          IMAGES: ${{ needs.build.outputs.images }}
           AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
           AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
-        run: python3 deploys/release.py record --action release --app "$APP" --commit "$GITHUB_SHA" --images "$IMAGES"
-      - &wait
-        name: Wait until the new copies are ready and were watched
+        run: |
+          python3 "$RUNNER_TEMP/infrastructure/deploys/images.py" promote \
+            --source "${{ steps.source.outputs.commit }}" --commit "$GITHUB_SHA"
+      - name: Record the production release
+        id: record
+        timeout-minutes: 12
+        env:
+          APP: ${{ steps.plan.outputs.app }}
+          IMAGES: ${{ steps.promote.outputs.images }}
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" record --action release --app "$APP" --commit "$GITHUB_SHA" --images "$IMAGES"
+      - name: Mark the main image as promoted
+        id: mark
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=pending \
+            -f context=silicon/production-image \
+            -f description='The tested staging image is being rolled out' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          echo 'live=true' >> "$GITHUB_OUTPUT"
+      - name: Wait until the new copies are ready and watched
         timeout-minutes: 62
         env:
           COMMIT: ${{ steps.record.outputs.commit }}
           RELEASED_AT: ${{ steps.record.outputs.released_at }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 deploys/release.py wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600
+      - name: Mark the stable production release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success \
+            -f context=silicon/production-image \
+            -f description='The tested image is live and passed the stability watch' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   back:
     name: Put the last good release back
-    # Its own job, so that it also runs when the job before it died or was cancelled. Without a failure it never starts.
-    # If this one fails as well, nothing else starts: then a person looks.
-    needs: [build, production]
-    if: always() && needs.build.outputs.live == 'true' && needs.build.result == 'success' && needs.production.result != 'success'
+    needs: production
+    if: always() && needs.production.outputs.live == 'true' && needs.production.result != 'success'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 80
-    permissions: *permissions
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
     steps:
-      - *scripts
-      - *aws
-      - name: Put it back
+      - name: Get our scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infrastructure
+          persist-credentials: false
+      - name: Sign in to AWS
+        id: aws
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.aws_account }}:role/silicon-build-${{ needs.production.outputs.app }}
+          aws-region: ${{ vars.SILICON_AWS_REGION }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          output-credentials: true
+          output-env-credentials: false
+      - name: Put the last good release back
         id: record
         timeout-minutes: 12
         env:
-          APP: ${{ needs.build.outputs.app }}
+          APP: ${{ needs.production.outputs.app }}
           AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
           AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
-        run: python3 deploys/release.py record --action back --app "$APP" --failed "$GITHUB_SHA"
-      - *wait
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" record --action back --app "$APP" --failed "$GITHUB_SHA"
+      - name: Wait for the rollback
+        timeout-minutes: 62
+        env:
+          COMMIT: ${{ steps.record.outputs.commit }}
+          RELEASED_AT: ${{ steps.record.outputs.released_at }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600

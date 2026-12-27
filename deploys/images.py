@@ -121,16 +121,49 @@ def push(app, images, commit, registry):
     return digests
 
 
+def promote(app, images, source, commit):
+    """Give the already-tested source images the production commit's immutable tag."""
+    if not COMMIT.match(source) or not COMMIT.match(commit):
+        raise Stop("--source and --commit must be full commits")
+    digests = {}
+    for name in images:
+        digest = stored(app, name, source)
+        if not digest:
+            raise Stop(f"{repository(app, name)} has no tested image for {source}")
+        existing = stored(app, name, commit)
+        if existing and existing != digest:
+            raise Stop(f"{repository(app, name)} already has a different image for {commit}")
+        if not existing:
+            manifest = run(["aws", "ecr", "batch-get-image", "--repository-name", repository(app, name),
+                            "--image-ids", f"imageTag={source}", "--query", "images[0].imageManifest", "--output", "text"],
+                           capture_output=True, timeout=60)
+            if manifest.returncode != 0 or not manifest.stdout.strip():
+                raise Stop(f"{repository(app, name)} has no manifest for {source}")
+            copied = run(["aws", "ecr", "put-image", "--repository-name", repository(app, name),
+                          "--image-tag", commit, "--image-manifest", manifest.stdout.strip()],
+                         capture_output=True, timeout=60)
+            if copied.returncode != 0:
+                raise Stop(f"{repository(app, name)} could not be promoted")
+            existing = stored(app, name, commit)
+        if existing != digest:
+            raise Stop(f"{repository(app, name)} was promoted with a different digest")
+        digests[name] = digest
+    return digests
+
+
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("plan", "push"):
+    for name in ("plan", "push", "promote"):
         sub = commands.add_parser(name)
         sub.add_argument("--pod", default="deploy/pod.yaml")
         if name == "plan":
             sub.add_argument("--bake", required=True)
             sub.add_argument("--commit", default=os.environ.get("GITHUB_SHA") or "unknown")
+        elif name == "push":
+            sub.add_argument("--commit", required=True)
         else:
+            sub.add_argument("--source", required=True)
             sub.add_argument("--commit", required=True)
     options = parser.parse_args(arguments)
     try:
@@ -140,8 +173,10 @@ def main(arguments=None):
             workers = " ".join(f"{n.upper().replace('-', '_')}_IMAGE={local(app, n)}" for n in images if n != "server")
             result = {"app": app, "server_image": local(app, "server"), "worker_images": workers}
             print(f"{app}: " + ", ".join(f"{repository(app, n)} from {f}" for n, f in images.items()))
-        else:
+        elif options.command == "push":
             result = {"images": json.dumps(push(app, images, options.commit, os.environ["REGISTRY"]), sort_keys=True)}
+        else:
+            result = {"images": json.dumps(promote(app, images, options.source, options.commit), sort_keys=True)}
     except (Stop, yaml.YAMLError, OSError, subprocess.TimeoutExpired) as problem:
         print(f"Stopped: {problem}", file=sys.stderr)
         return 1

@@ -1,7 +1,8 @@
 # How a backend goes live
 
-You merge to `main` in the app's repo. Everything after that happens by itself: build, test, release, 15 minutes of watching, and on trouble the way back
-to the last good version. You only look when the run in the **Actions** tab is red.
+You merge into `staging` in the app's repo. The candidate is tested and its image is stored in ECR. Nothing in the cluster changes.
+When that branch is ready, merge it into `main`. GitHub promotes the tested image, records the release, watches production for 15 minutes,
+and goes back to the last good version when needed. You only look when the run in the **Actions** tab is red.
 
 Some words: an **image** is the packed program. The **cluster** is the group of servers that runs all backends. A **copy** is one running program; most
 backends have one. **Argo CD** is a program inside the cluster. It reads this repo every minute and makes the cluster look like the files here.
@@ -11,16 +12,14 @@ Nobody outside can give the cluster orders, not even GitHub: it only reads.
 
 | | What happens | What stops it |
 |---|---|---|
-| 1 | You merge. `backend.yml` in the app's repo calls `deploy.yml` of this repo | Another commit than one on `main`: nothing starts |
-| 2 | `deploy/pod.yaml` is checked, and every image is built once, for ARM | A mistake in the file, or a build that fails |
-| 3 | `deploy/pods/test.sh` runs **all** backend tests, with exactly this image | One failing test, or no such file. Nothing has been uploaded yet |
-| 4 | Is the variable `SILICON_DEPLOYS` set to `on`? | If not, the run ends here, green, and says "deploys are switched off". With `images` it also does step 5 and ends then |
-| 5 | The run signs in to AWS, for minutes and without a stored password, and uploads the images. Their tag is the commit | AWS accepts only `main` of this one repo, and the role can upload only this app's images |
-| 6 | It asks this repo to record the release (`record-release.yml`). That run checks everything again and writes `apps/<app>/production/` | The commit isn't on `main` or is older than what runs; an image is missing or belongs to another commit; pod.yaml wants more than `needs.yaml` allows |
-| 7 | Argo CD sees the new files within about a minute and runs `migrate`, the change to the database | `migrate` fails: nothing else changes, the old copies stay |
-| 8 | New copies start next to the old ones. An old copy goes only when a new one is ready. With `update: stop_first` the old copy stops first, and the app is away for about 30 seconds | Not ready, and no progress for 5 minutes: the old version stays, or is started again |
-| 9 | A small job watches the new version for 15 minutes | See "What counts as trouble" |
-| 10 | Argo CD writes a green or red mark `silicon/production` on your commit. The run was waiting for it | Red, or no answer within an hour: the job "Put the last good release back" starts |
+| 1 | A push to `staging` calls `deploy.yml` in candidate mode | A branch other than `staging` or `main`: nothing starts |
+| 2 | `deploy/pod.yaml` is checked, every image is built for ARM, and `deploy/pods/test.sh` runs | A file, build, or test fails. Nothing has been uploaded |
+| 3 | The run signs in to AWS and stores the tested images under the staging commit | AWS accepts only the app's `main` or `staging` ref, and the role can upload only this app's images |
+| 4 | A merge commit from `staging` to `main` calls production mode. It copies the exact ECR manifests to the main commit tag without rebuilding or retesting code | Main was updated without a staging merge, or a tested image is missing |
+| 5 | It asks this repo to record the release and Argo CD sees the new files within about a minute | The image is missing or belongs to another commit; `pod.yaml` wants more than `needs.yaml` allows |
+| 6 | New copies start next to the old ones. An old copy goes only when a new one is ready | `migrate` fails, or a copy is not ready. The old version stays |
+| 7 | A small job watches the new version for 15 minutes | See "What counts as trouble" |
+| 8 | Argo CD writes a green or red mark `silicon/production` on your commit | Red, or no answer within an hour: the job "Put the last good release back" starts |
 
 Green means: exactly this commit's images run, all copies are ready, and they were watched for 15 minutes. A mark that arrives late, from an earlier release,
 doesn't count: each mark carries the time of its release.
@@ -55,7 +54,7 @@ name: Backend
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
 
 permissions: {}
 
@@ -72,12 +71,14 @@ jobs:
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/check.yml@main
 
   deploy:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
     permissions:
       contents: read
       id-token: write
-      statuses: read
+      statuses: write
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
+    with:
+      mode: ${{ github.ref == 'refs/heads/staging' && 'candidate' || 'production' }}
     secrets:
       aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}
 ```
@@ -143,7 +144,7 @@ You need `kubectl`, `helm`, `terraform`, `aws` and `python3`, and a sign-in to o
 4. **Start:** `argocd/install/setup.sh "$(kubectl config current-context)"`. It takes about five minutes and does this, in this order: which servers AWS may start; Argo CD with Terraform's
    settings; a test whether network rules really hold (without them a practice copy could reach real apps, so it stops if they don't); everything else, from Git. The last lines say what is still missing.
 5. **Look:** `kubectl -n argocd get applications` shows `platform`, `external-secrets`, `metrics-server` and `cert-manager` as Synced and Healthy. `kubectl get clustersecretstore aws` says Ready.
-6. **The first app:** put its secrets into Parameter Store, set `SILICON_DEPLOYS` to `on` only in its repo, and merge. `kubectl -n <app> get ingress` then shows the load balancer's address.
+6. **The first app:** put its secrets into Parameter Store and merge a tested `staging` branch into `main`. `kubectl -n <app> get ingress` then shows the load balancer's address.
    Try the app there first: `curl --connect-to ::<that address>:443 https://<app's address>/readyz`. Only then change the DNS record at Namecheap.
 7. **Alarms:** set `load_balancer_ready = true` in `2-cluster` and apply.
 
@@ -152,20 +153,21 @@ The shared parts are in `platform/` and `argocd/production/platform.yaml`, each 
 
 ## Switching it on, and settings a person makes
 
-`SILICON_DEPLOYS` is a variable, for one repo or for the whole organization. Only `on` means on. `off` stops new releases at once, also going back; what runs keeps running.
+The production path is enabled for every app that has a valid AWS role and `deploy/pod.yaml`. A failed stability watch rolls back automatically.
 
 **This repo is public.** These settings make that safe:
 
 1. **Rule for `main`** (Settings, Rules): only through a pull request with one approval, no force push, no deletion. On the bypass list: **deploy keys**, nothing else. As long as somebody
-   releases with `deploys/by_hand.py`, that person must be on it too, because the script pushes to `main` directly. Allow only squash
-   merging, because Argo CD compares the times of commits and a rebased commit keeps its old one. Don't make `check` a required check: it doesn't run for changes of texts only, and would then block them for ever.
+   releases with `deploys/by_hand.py`, that person must be on it too, because the script pushes to `main` directly. Allow merge commits from
+   `staging` and require the source check. Do not allow squash or rebase merges for release pull requests because the production workflow
+   uses the second parent to identify the tested staging commit.
 2. **Actions, General**: approval for **all external contributors**; the workflow token may only read; actions must be pinned to a full commit.
-3. **Who may start a workflow**: GitHub allows it to people and Apps with write access. So keep that list short. Even they get nothing from AWS on another branch than `main`.
+3. **Who may start a workflow**: GitHub allows it to people and Apps with write access. So keep that list short. AWS accepts the `main` and `staging` refs only.
 4. No workflow here gives anything to a pull request: no secrets, no AWS, no `pull_request_target`.
 
 **In every app repo** protect `main` in the same way: whoever can merge there can change production.
 
-**Values**, best for the whole organization: variables `SILICON_AWS_REGION` and `SILICON_DEPLOYS`, secret `SILICON_AWS_ACCOUNT` (not really secret, but this hides it in public logs).
+**Values**, best for the whole organization: variable `SILICON_AWS_REGION`, secret `SILICON_AWS_ACCOUNT` (not really secret, but this hides it in public logs).
 Don't add GitHub "environments" to these jobs: they change the name under which AWS knows the job, and the sign-in fails.
 
 **Keys**, each stored in AWS Parameter Store as a SecureString, and nowhere else:

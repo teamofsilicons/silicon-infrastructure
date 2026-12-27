@@ -68,18 +68,17 @@ def reaches_aws(workflow, event, branch, switch):
 
 
 class Switch(unittest.TestCase):
-    def test_off_means_off_for_everybody(self):
-        for file, event, branch, switch in itertools.product(("deploy.yml", "record-release.yml"), EVENTS, BRANCHES, OFF):
-            self.assertEqual(reaches_aws(FILES[file], event, branch, switch), set(), (file, event, branch, switch))
+    def test_release_modes_are_separate(self):
+        workflow = FILES["deploy.yml"]
+        self.assertEqual(workflow["jobs"]["candidate"]["if"], "github.ref == 'refs/heads/staging'")
+        self.assertEqual(workflow["jobs"]["production"]["if"], "github.ref == 'refs/heads/main'")
+        self.assertIn("statuses: write", yaml.safe_dump(workflow["jobs"]))
 
-    def test_on_works_only_for_a_push_to_main(self):
-        for event, branch in itertools.product(EVENTS, BRANCHES):
-            right = (event, branch) == ("push", "refs/heads/main")
-            self.assertEqual(reaches_aws(FILES["deploy.yml"], event, branch, "on"), {"build", "production", "back"} if right else set(), (event, branch))
-            self.assertEqual(reaches_aws(FILES["deploy.yml"], event, branch, "images"), {"build"} if right else set(), (event, branch))
-            self.assertEqual(reaches_aws(FILES["record-release.yml"], event, branch, "images"), set())
-        self.assertEqual(reaches_aws(FILES["record-release.yml"], "workflow_dispatch", "refs/heads/main", "on"), {"record"})
-        self.assertEqual(reaches_aws(FILES["record-release.yml"], "workflow_dispatch", "refs/heads/try", "on"), set())
+    def test_candidate_stores_an_image_and_does_not_record_a_release(self):
+        workflow = FILES["deploy.yml"]
+        candidate = yaml.safe_dump(workflow["jobs"]["candidate"])
+        self.assertIn("images.py\" push", candidate)
+        self.assertNotIn("release.py\" record", candidate)
 
     def test_no_other_workflow_knows_aws(self):
         """Without `id-token: write` GitHub gives a run no proof of who it is, so AWS can't let it in. No password is stored anywhere either."""

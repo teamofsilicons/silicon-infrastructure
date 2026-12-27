@@ -67,7 +67,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 - **The commit** arrives in every build as the argument `GIT_COMMIT_SHA`. An image that wants to say its version takes it with `ARG GIT_COMMIT_SHA=unknown`, as late as possible in the Dockerfile, because everything after it is built anew each time.
 - **Addresses of our apps** stand in one file, `chart/backend/files/addresses.yaml`. Every pod gets the whole list: `SILICON_<APP>_BACKEND_URL` and `SILICON_<APP>_URL`. An app can't set these names itself; only a practice copy may put a
   harmless value in their place (`practice_stand_ins`).
-- Port 8080, `/healthz`, `/readyz`. User and group 65532, not root, read-only disk, all capabilities dropped, `RuntimeDefault` seccomp, no ServiceAccount token.
+- Port 8080, unauthenticated `/health` metrics, `/healthz`, `/readyz`. User and group 65532, not root, read-only disk, all capabilities dropped, `RuntimeDefault` seccomp, no ServiceAccount token. Kubernetes probes stay on `/healthz` and `/readyz`.
 - Every pod gets `AWS_REGION` and `AWS_EC2_METADATA_DISABLED=true` from the chart. An app doesn't list them.
 - The load balancer ends a silent connection after 900 seconds, the same as the longest `max_request_seconds`.
 - **An app keeps quiet connections longer than the load balancer does (900 seconds), or closes them right after each answer.** Otherwise a call that comes in the moment of closing gets a 502. `axum::serve` never closes them by itself; hyper
