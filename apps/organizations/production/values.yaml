@@ -2,16 +2,15 @@
 app: organizations
 environment: production
 group: core
-commit: 291d0e0962cbf5bea7de3310f72fb375696ae2c9
+commit: 7af12597720f05953fe0ea624e3ada5a5f20c5a3
 host: backend.organizations.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/organizations
-  digest: sha256:e464bcd6f917dc6fa98703c9209afc2675ecf1a9b0a3a45b4f34d35c438c6b95
+  digest: sha256:9862cc13527569f10ae64dcce6c617e3b4939737592b20e873dc1d794ddfc2a2
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server
@@ -23,9 +22,9 @@ server:
     tmp: 64Mi
   scale:
     min: 1
-    max: 1
+    max: 6
     cpu_percent: 70
-  update: stop_first
+  update: start_first
   secrets:
     ORGANIZATIONS_APP_SECRET: ORGANIZATIONS_APP_SECRET
     ORGANIZATIONS_DATABASE_URL: ORGANIZATIONS_DATABASE_URL
