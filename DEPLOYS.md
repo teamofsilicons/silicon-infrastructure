@@ -77,8 +77,6 @@ jobs:
       id-token: write
       statuses: write
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
-    with:
-      mode: ${{ github.ref == 'refs/heads/staging' && 'candidate' || 'production' }}
     secrets:
       aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}
 ```
