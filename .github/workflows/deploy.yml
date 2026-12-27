@@ -47,6 +47,15 @@ jobs:
           mv .infrastructure "$RUNNER_TEMP/infrastructure"
           bash "$RUNNER_TEMP/infrastructure/deploys/check-project.sh"
           python3 "$RUNNER_TEMP/infrastructure/deploys/images.py" plan --bake "$RUNNER_TEMP/build.json"
+      - name: Mark the candidate as running
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=pending \
+            -f context=silicon/staging \
+            -f description='Candidate image tests are running; nothing is deployed' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Prepare the build cache
         id: builder
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -94,6 +103,16 @@ jobs:
             -f state=success \
             -f context=silicon/staging \
             -f description='Candidate image passed backend tests and is stored in ECR' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Mark the failed candidate
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=failure \
+            -f context=silicon/staging \
+            -f description='Candidate image tests failed; nothing was deployed' \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   production:
