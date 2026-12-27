@@ -179,9 +179,11 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
           AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
         run: |
           python3 "$RUNNER_TEMP/infrastructure/deploys/images.py" promote \
-            --source "${{ steps.source.outputs.commit }}" --commit "$GITHUB_SHA"
+            --source "$SOURCE_COMMIT" --commit "$GITHUB_SHA"
       - name: Record the production release
         id: record
         timeout-minutes: 12
