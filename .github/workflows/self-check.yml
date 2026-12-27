@@ -7,7 +7,7 @@ on:
     branches: [staging]
     paths-ignore: ["move/**", "costs/**", "**.md"]
   push:
-    branches: [main]
+    branches: [staging]
     paths-ignore: ["move/**", "costs/**", "**.md", "apps/**"] # apps/: record-release.yml has checked it already
 
 permissions: {}
