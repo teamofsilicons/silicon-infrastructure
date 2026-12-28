@@ -71,7 +71,7 @@ class Switch(unittest.TestCase):
     def test_release_modes_are_separate(self):
         workflow = FILES["deploy.yml"]
         self.assertEqual(workflow["jobs"]["candidate"]["if"], "github.ref == 'refs/heads/staging'")
-        self.assertEqual(workflow["jobs"]["production"]["if"], "github.ref == 'refs/heads/main'")
+        self.assertEqual(workflow["jobs"]["production"]["if"], "github.ref == 'refs/heads/main' && vars.SILICON_DEPLOYS == 'on'")
         self.assertIn("statuses: write", yaml.safe_dump(workflow["jobs"]))
 
     def test_candidate_stores_an_image_and_does_not_record_a_release(self):
@@ -79,6 +79,11 @@ class Switch(unittest.TestCase):
         candidate = yaml.safe_dump(workflow["jobs"]["candidate"])
         self.assertIn("images.py\" push", candidate)
         self.assertNotIn("release.py\" record", candidate)
+
+    def test_promotion_keeps_aws_credentials_and_source_commit_in_one_env(self):
+        workflow = FILES["deploy.yml"]
+        promote = next(step for step in workflow["jobs"]["production"]["steps"] if step.get("id") == "promote")
+        self.assertTrue({"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "SOURCE_COMMIT"} <= set(promote["env"]))
 
     def test_no_other_workflow_knows_aws(self):
         """Without `id-token: write` GitHub gives a run no proof of who it is, so AWS can't let it in. No password is stored anywhere either."""
