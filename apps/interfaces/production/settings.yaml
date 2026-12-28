@@ -1,5 +1,5 @@
 # Measured on 26 December 2026: 4 to 7 MiB at most, under light use.
 env: {}
-from_store: [INTERFACES_DEVELOPER_PROXY_IP, INTERFACES_UPLOAD_CONCURRENCY, INTERFACES_UPLOAD_QUOTA_BYTES, INTERFACES_UPLOAD_TIMEOUT_SECONDS]
+from_store: [INTERFACES_UPLOAD_CONCURRENCY, INTERFACES_UPLOAD_QUOTA_BYTES, INTERFACES_UPLOAD_TIMEOUT_SECONDS]
 optional_secrets: [INTERFACES_CELLS_LINK_TOKEN, INTERFACES_SITE_TOKEN]      # the second: new, the same value as for the public pages at Vercel
 size: { memory: 64Mi }
