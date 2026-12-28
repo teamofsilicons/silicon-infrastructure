@@ -2,7 +2,7 @@
 # ACCOUNTS_REPORT_RECIPIENTS stays out: without it the same people as today get the bug reports.
 env:
   ACCOUNTS_ENVIRONMENT: production
-  ACCOUNTS_DOCS_URL: https://docs.teamofsilicons.com
+  ACCOUNTS_DOCS_URL: https://developers.teamofsilicons.com/docs/accounts
   ACCOUNTS_COOKIE_SECURE: "true"
   ACCOUNTS_DELIVERY: providers
   ACCOUNTS_DATABASE_MAX_CONNECTIONS: "15"     # some requests need a second one while they hold the first. With 5, five of them at once would block a copy
