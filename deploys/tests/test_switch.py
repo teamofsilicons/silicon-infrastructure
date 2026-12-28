@@ -71,7 +71,7 @@ class Switch(unittest.TestCase):
     def test_release_modes_are_separate(self):
         workflow = FILES["deploy.yml"]
         self.assertEqual(workflow["jobs"]["candidate"]["if"], "github.ref == 'refs/heads/staging'")
-        self.assertEqual(workflow["jobs"]["production"]["if"], "github.ref == 'refs/heads/main'")
+        self.assertEqual(workflow["jobs"]["production"]["if"], "github.ref == 'refs/heads/main' && vars.SILICON_DEPLOYS == 'on'")
         self.assertIn("statuses: write", yaml.safe_dump(workflow["jobs"]))
 
     def test_candidate_stores_an_image_and_does_not_record_a_release(self):
