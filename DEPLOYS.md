@@ -43,6 +43,8 @@ Vercel builds one branch of the app's repo, `website`, and puts every build of i
 built from has changed, and back when the backend fails (`release-website.yml` and `deploys/website.py`; it reads in the same run how far the backend is). Nobody pushes to it by hand. In Vercel, the project's production branch is `website`, and new
 builds get the domain by themselves (**Settings**, **Environments**, **Production**). A website without a backend, such as the one for developers, uses `main` there.
 
+How the build went, the run reads from Vercel's deployment entry on GitHub, or from its mark on the commit when the project at Vercel writes no entries. A build that Vercel skips counts as failed, although its mark is green.
+
 Pages and server never change at the same moment. New copies are ready first, then the pages follow about two minutes later. So a server must also work with the
 pages of the release before.
 
