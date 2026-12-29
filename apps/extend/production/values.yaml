@@ -2,7 +2,7 @@
 app: extend
 environment: production
 group: app
-commit: 4b058eb85041fbad5833becc4133098106a205e9
+commit: 677c5e84fff53a37694a534ea8738359243beef7
 host: backend.extend.teamofsilicons.com
 alsoHosts:
 - api.extend.teamofsilicons.com
@@ -10,7 +10,7 @@ practice: false
 paused: false
 image:
   repository: silicon/extend
-  digest: sha256:332283e286f0feb40e0ef6c8687cd2b59cdb0acf16b147eaf4eb54bee422f7e1
+  digest: sha256:724b077ed5183e27a95cd990cc2d25352b1d1440597cf895383cb1d622cb82ea
 cpuRequest: ''
 server:
   command:
