@@ -1,3 +1,6 @@
+# OLD, only for the projects that still call it: it doesn't wait for the backend and doesn't come back with it. New: release-website.yml.
+# Delete this file when no project calls it any more.
+#
 # For the app repos: a website is built only when a merge has changed it. A merge that touches only the backend costs no build.
 #
 # Vercel builds a branch of its own, `website`, and not `main`. After every merge this workflow compares that branch with `main`,

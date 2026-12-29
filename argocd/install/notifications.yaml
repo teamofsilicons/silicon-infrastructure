@@ -1,4 +1,5 @@
 # Tells GitHub how a release went: a status `silicon/production` on the app's commit. The deploy workflow waits for it.
+# Yellow: the new copies are ready, and the watch begins. The workflow publishes the website then.
 # Green: these images run, are ready, and were watched. Red: something failed, and the workflow puts the last good release back.
 # The app repos are public, so the text only says what failed, never a message from the cluster.
 #
@@ -14,6 +15,16 @@ data:
     appID: $github-appID
     installationID: $github-installationID
     privateKey: $github-privateKey
+  trigger.release-watched: |
+    # The watch job is alone in the last wave. So Argo CD waits for it only when everything before it is ready. It waits at all only
+    # because the watch job of the release before must go afterwards. An app's very first release gets no yellow mark, only the green one.
+    - when: >-
+        app.status?.operationState?.phase == 'Running'
+        and (app.status?.operationState?.message ?? '') contains 'batch/Job/watch-'
+        and app.status?.operationState?.operation?.sync?.revision != nil
+        and repo.GetCommitMetadata(app.status.operationState.operation.sync.revision).Date.Unix() >= time.Parse(app.metadata.annotations['silicon/released-at']).Unix()
+      oncePer: app.metadata.annotations['silicon/released-at']
+      send: [release-watched]
   trigger.release-ready: |
     - when: >-
         app.status?.sync?.status == 'Synced'
@@ -41,6 +52,15 @@ data:
         and repo.GetCommitMetadata(app.status.sync.revision).Date.Unix() >= time.Parse(app.metadata.annotations['silicon/released-at']).Unix()
       oncePer: app.metadata.annotations['silicon/released-at']
       send: [release-failed]
+  template.release-watched: |
+    message: '[{{index .app.metadata.annotations "silicon/released-at"}}] ready, and now being watched'
+    github:
+      repoURLPath: 'https://github.com/{{index .app.metadata.annotations "silicon/repo"}}'
+      revisionPath: '{{index .app.metadata.annotations "silicon/commit"}}'
+      status:
+        state: pending
+        label: silicon/production
+        targetURL: 'https://github.com/{{index .app.metadata.annotations "silicon/repo"}}/commit/{{index .app.metadata.annotations "silicon/commit"}}'
   template.release-ready: |
     message: '[{{index .app.metadata.annotations "silicon/released-at"}}] live: ready, watched, and well'
     github:
