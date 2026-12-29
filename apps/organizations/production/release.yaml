@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/organizations
-  digest: sha256:1d910aeb346cabd61c0a33566cb3026a14f1733f924471eaba1d33e0f5173856
-commit: 14b4e2a69cf485c9dd8bc9baa173d983ebcdc87d
+  digest: sha256:f50c9a6c49eb4bd5a90089292f8f8e0726e52c5589b82740eec488aabac3882b
+commit: bbab7fcd4e3951fa2f63b8f07678a317de22833d
 repo: teamofsilicons/silicon-organizations
-released_at: '2026-12-29T04:20:39Z'
+released_at: '2026-12-29T13:36:27Z'
