@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/ting
-  digest: sha256:3ef0583c9c0c8c898c7b3bdd31c1ca34c08dd4d23d8a67ad44ae58f8c11df81c
-commit: fa64a413f2b83d7d956ed7c1f960de9c5dae3424
+  digest: sha256:675cbbb4cf3f2a4ac1ecdd3b8f6a74d800a9b4e8d3d18c9869452ecd2018461f
+commit: d24b186e6949c5aa2546ad1bcb47df8568333031
 repo: teamofsilicons/silicon-ting
-released_at: '2026-12-29T04:24:18Z'
+released_at: '2026-12-29T07:27:03Z'
