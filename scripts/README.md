@@ -12,6 +12,10 @@ scripts/pod_values.py render --all --check                              # is eve
 python3 -m unittest discover -s scripts/tests                           # its own tests
 ```
 
+## look.mjs
+
+Opens live pages in a real browser, without any sign-in, and lists what fails there: `node scripts/look.mjs FOLDER https://<app>.teamofsilicons.com/ --press "Log in"`. Use it after every release. Its first lines say what the answers mean.
+
 ## Files of an app
 
 | File in `apps/<app>/` | Written by | What it holds |
