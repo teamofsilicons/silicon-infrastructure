@@ -49,8 +49,8 @@ class Later(Stop):
     """GitHub gave no usable answer: too many requests, a short problem, no network. This says nothing about the release."""
 
 
-def call(method, path, token, body=None, tries=6):
-    """One request to GitHub. Tries again when GitHub or the network has a short problem."""
+def call(method, path, token, body=None, tries=6, short=()):
+    """One request to GitHub. Tries again when GitHub or the network has a short problem. `short` adds codes that are one here."""
     for attempt in range(1, tries + 1):
         request = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
         request.add_header("Accept", "application/vnd.github+json")
@@ -63,7 +63,7 @@ def call(method, path, token, body=None, tries=6):
                 text = response.read()
                 return json.loads(text) if text else {}
         except urllib.error.HTTPError as error:
-            again = error.code >= 500 or error.code in (403, 429)    # both can mean "too many requests"
+            again = error.code >= 500 or error.code in (403, 429, *short)    # 403 and 429 can mean "too many requests"
             if not again or attempt == tries:
                 raise (Later if again else Stop)(f"GitHub answered {error.code} to {method} {path.split('?')[0]}") from None
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
@@ -72,10 +72,10 @@ def call(method, path, token, body=None, tries=6):
         time.sleep(min(POLL, 2 ** attempt))
 
 
-def ask(path, token):
+def ask(path, token, short=()):
     """For questions that are asked again and again anyway. No answer from GitHub is None, never an error."""
     try:
-        return call("GET", path, token, tries=1)
+        return call("GET", path, token, tries=1, short=short)
     except Later as problem:
         print(f"no answer, asking again later: {problem}", flush=True)
         time.sleep(POLL * 2)
@@ -149,7 +149,8 @@ def record(options):
         print(f"asked for: {options.action} {options.app} (run {number} in the infrastructure repo)", flush=True)
         end = time.monotonic() + options.limit
         while True:
-            state = ask(f"/repos/{INFRASTRUCTURE}/actions/runs/{number}", access) or {"status": "unknown"}
+            # GitHub can answer 404 for a run that it has just started.
+            state = ask(f"/repos/{INFRASTRUCTURE}/actions/runs/{number}", access, short=(404,)) or {"status": "unknown"}
             if state["status"] == "completed":
                 break
             if time.monotonic() > end:
