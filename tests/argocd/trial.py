@@ -447,7 +447,9 @@ def good():
     check("good", len(watched) == 1 and seconds(watched[0]["status"]["completionTime"]) <= green["created_at"] + 1, "green came only after the watch had ended")
     check("good", len(job("good", "watch-")) == 1, "the watch job of version 1 is gone")
     # The newest is first. Yellow comes when the new copies are ready, and says to the workflow: now the website.
-    check("good", all([s["state"] for s in statuses[commit("good", n)]] == ["success", "pending"] for n in (1, 2)), "each release has exactly two statuses: ready, then watched")
+    check("good", [s["state"] for s in statuses[commit("good", 2)]] == ["success", "pending"], "a release has exactly two statuses: ready, then watched")
+    # Argo CD waits for the watch job only to remove the one of the release before. The very first release has none, so it gets only the green one.
+    check("good", [s["state"] for s in statuses[commit("good", 1)]] == ["success"], "the very first release of an app has only the last one")
     yellow = statuses[answer["commit"]][-1]
     check("good", seconds(watched[0]["status"]["startTime"]) <= yellow["created_at"] + 1 and yellow["created_at"] < seconds(watched[0]["status"]["completionTime"]),
           f"yellow came while it was being watched, {yellow['created_at'] - seconds(watched[0]['status']['startTime']):.0f} s after the watch began")

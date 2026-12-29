@@ -16,7 +16,8 @@ data:
     installationID: $github-installationID
     privateKey: $github-privateKey
   trigger.release-watched: |
-    # The watch job is alone in the last wave. So Argo CD waits for it only when everything before it is ready.
+    # The watch job is alone in the last wave. So Argo CD waits for it only when everything before it is ready. It waits at all only
+    # because the watch job of the release before must go afterwards. An app's very first release gets no yellow mark, only the green one.
     - when: >-
         app.status?.operationState?.phase == 'Running'
         and (app.status?.operationState?.message ?? '') contains 'batch/Job/watch-'

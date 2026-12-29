@@ -1,24 +1,12 @@
 # A push to staging builds and tests the candidate image, then stores it in ECR. Nothing is deployed.
-# A merge to main promotes that exact image without running the code tests again and records the release. When the new copies
-# are ready, the website goes live too, and both are watched for 15 minutes. If the backend fails, the last good release and the
-# website of before come back together. All of this requires SILICON_DEPLOYS=on.
+# A merge to main promotes that exact image without running the code tests again, records the release, and watches the new copies
+# for 15 minutes. If they fail, the last good release comes back. All of this requires SILICON_DEPLOYS=on.
+# release-website.yml publishes the website in the same run. It waits for the jobs `production` and `watch` here, by their names.
+# AWS gives its roles only to the jobs of this file, so it must keep its name (github_build_workflows in terraform/production/1-base).
 name: Build and release a backend
 
 on:
   workflow_call:
-    inputs:
-      website:
-        description: Files and folders the website is built from, with spaces between them, also those outside its own folder. Empty means no website
-        type: string
-        default: ""
-      website_branch:
-        description: The branch Vercel builds and puts live. It must exist already
-        type: string
-        default: website
-      website_address:
-        description: The address people open. It is looked at once after the website went live
-        type: string
-        default: ""
     secrets:
       aws_account:
         description: The number of our AWS account. A secret only so that GitHub hides it in public logs
@@ -233,53 +221,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --until ready --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 2700
 
-  website:
-    name: Publish the website
-    needs: production
-    if: inputs.website != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 65
-    permissions:
-      contents: write # moves the website's branch, and nothing else
-      deployments: read # Vercel writes there how its build went
-    outputs:
-      moved: ${{ steps.publish.outputs.moved }}
-      before: ${{ steps.publish.outputs.before }}
-    steps:
-      - name: Get the project history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          filter: blob:none # names and commits are enough
-          persist-credentials: false
-      - name: Get our scripts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .infrastructure
-          persist-credentials: false
-      - name: Keep them apart from the project
-        run: mv .infrastructure "$RUNNER_TEMP/infrastructure"
-      - name: Publish it if it has changed
-        id: publish
-        timeout-minutes: 30
-        env:
-          BRANCH: ${{ inputs.website_branch }}
-          BUILT_FROM: ${{ inputs.website }}
-          ADDRESS: ${{ inputs.website_address }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 "$RUNNER_TEMP/infrastructure/deploys/website.py" publish --branch "$BRANCH" --paths "$BUILT_FROM" --address "$ADDRESS"
-      # At once, without waiting for the backend: the page may be broken for everybody right now.
-      - name: Put the website of before back
-        if: failure() && steps.publish.outputs.moved == 'true'
-        timeout-minutes: 30
-        env:
-          BRANCH: ${{ inputs.website_branch }}
-          BEFORE: ${{ steps.publish.outputs.before }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 "$RUNNER_TEMP/infrastructure/deploys/website.py" back --branch "$BRANCH" --before "$BEFORE"
-
   watch:
     name: Watch production for 15 minutes
     needs: production
@@ -370,31 +311,3 @@ jobs:
           RELEASED_AT: ${{ steps.record.outputs.released_at }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600
-
-  # Next to the backend, not after it: new pages must not stay any longer than the server they were made for.
-  website_back:
-    name: Put the website of before back
-    needs: [production, watch, website]
-    if: always() && needs.website.outputs.moved == 'true' && needs.watch.result != 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    permissions:
-      contents: write # moves the website's branch, and nothing else
-      deployments: read
-    steps:
-      - name: Get our scripts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .infrastructure
-          persist-credentials: false
-      - name: Keep them apart from the project
-        run: mv .infrastructure "$RUNNER_TEMP/infrastructure"
-      - name: Put the website of before back
-        timeout-minutes: 30
-        env:
-          BRANCH: ${{ inputs.website_branch }}
-          BEFORE: ${{ needs.website.outputs.before }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 "$RUNNER_TEMP/infrastructure/deploys/website.py" back --branch "$BRANCH" --before "$BEFORE"

@@ -18,7 +18,7 @@ class World:
 
     def __init__(self, at, builds=(["pending", "success"],), page=200):
         self.at, self.plans, self.page = at, list(builds), page
-        self.moves, self.deployments, self.looked = [], [], 0
+        self.moves, self.deployments, self.looked, self.jobs = [], [], 0, []
 
     def answers(self, method, path, body=None):
         if path == "/page":
@@ -34,6 +34,11 @@ class World:
                     self.deployments.insert(0, {"id": len(self.deployments) + 10, "sha": self.at, "environment": "Preview", "states": ["success"]})
                     self.deployments.insert(0, {"id": len(self.deployments) + 10, "sha": self.at, "environment": "Production", "states": states})
             return 200, {}
+        if "/actions/runs/7/jobs?" in path:
+            now = self.jobs[0]
+            if len(self.jobs) > 1:
+                self.jobs.pop(0)
+            return (502, {}) if now is None else (200, {"jobs": [{"name": name, "conclusion": end} for name, end in now.items()]})
         if path.endswith("/git/ref/heads/website"):
             return 200, {"object": {"sha": self.at}}
         if found := re.search(r"/deployments\?sha=(\w+)", path):
@@ -78,12 +83,12 @@ class Website(unittest.TestCase):
         here = os.getcwd()
         with Server(lambda method, path, _: world.answers(method, path, server.asked[-1][2])) as server:
             more = ["--address", f"{server.url}/page"] if address else []
-            env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": commit, "GITHUB_OUTPUT": str(said), "GITHUB_STEP_SUMMARY": str(self.folder / "summary")}
+            env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": commit, "GITHUB_RUN_ID": "7", "GITHUB_OUTPUT": str(said), "GITHUB_STEP_SUMMARY": str(self.folder / "summary")}
             os.chdir(self.repo)
             try:
                 with mock.patch.object(release, "API", server.url), mock.patch.object(release, "POLL", 0.01), mock.patch.object(website, "POLL", 0.01), \
                         mock.patch.dict(os.environ, env):
-                    code, text = quiet(website.main, [*arguments, "--branch", "website", "--limit", "1", *more])
+                    code, text = quiet(website.main, [*arguments, *(() if arguments[0] == "after" else ("--branch", "website")), "--limit", "1", *more])
             finally:
                 os.chdir(here)
         return code, text, dict(line.split("=", 1) for line in said.read_text().splitlines())
@@ -135,6 +140,22 @@ class Website(unittest.TestCase):
         world = World(self.before)
         code, said, _ = self.publish(world, commit)
         self.assertEqual((code, world.moves), (1, []), said)
+
+    def test_after_waits_for_exactly_this_job(self):
+        name, others = "Watch it", {"deploy / Watch it again": "failure", "check / Something": "success"}
+        for jobs, code, words in (
+                ([{}, None, {**others, f"deploy / {name}": None}, {**others, f"deploy / {name}": "success"}], 0, "ended well"),   # not there yet, no answer, running
+                ([{**others, name: "success"}], 0, "ended well"),
+                ([{**others, f"deploy / {name}": "failure"}], 1, "ended with: failure"),
+                ([{f"deploy / {name}": "cancelled"}], 1, "ended with: cancelled"),
+                ([{f"deploy / {name}": "skipped"}], 1, "ended with: skipped"),
+                ([{**others, f"deploy / {name}": None}], 1, "not finished"),
+                ([None], 1, "not finished")):
+            world = World(self.before)
+            world.jobs = jobs
+            found, said, _ = self.run_it(world, self.before, "after", "--job", name)
+            self.assertEqual((found, world.moves), (code, []), said)
+            self.assertIn(words, said)
 
     def test_back(self):
         commit = self.merge("web/page")

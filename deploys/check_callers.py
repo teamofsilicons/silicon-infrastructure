@@ -26,6 +26,9 @@ def rights(value):
 
 def problems_of(file, ours=OURS):
     workflow = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+    called = {found[1] for job in (workflow.get("jobs") or {}).values() if (found := CALL.match(str(job.get("uses") or "")))}
+    if "release-website.yml" in called and "deploy.yml" not in called:
+        yield f"{file.name}: release-website.yml waits for the jobs of deploy.yml, so the same file must call both"
     for name, job in (workflow.get("jobs") or {}).items():
         found = CALL.match(str(job.get("uses") or ""))
         if not found:

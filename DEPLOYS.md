@@ -23,7 +23,7 @@ Nobody outside can give the cluster orders, not even GitHub: it only reads.
 | 9 | Argo CD writes a green or red mark on your commit | Red, or no answer within an hour: the last good release comes back, and the website of before with it |
 
 Green means: exactly this commit's images run, all copies are ready, and they were watched for 15 minutes. A mark that arrives late, from an earlier release,
-doesn't count: each mark carries the time of its release.
+doesn't count: each mark carries the time of its release. The very first release of an app gets no yellow mark, so its website goes live after the 15 minutes.
 
 ### What counts as trouble
 
@@ -40,7 +40,7 @@ The numbers of errors come from the load balancer through CloudWatch. If somethi
 ### The website
 
 Vercel builds one branch of the app's repo, `website`, and puts every build of it live. It doesn't look at `main`. The run moves that branch to your merge when something the website is
-built from has changed, and back when the backend fails (`deploys/website.py`). Nobody pushes to it by hand. In Vercel, the project's production branch is `website`, and new
+built from has changed, and back when the backend fails (`release-website.yml` and `deploys/website.py`; it reads in the same run how far the backend is). Nobody pushes to it by hand. In Vercel, the project's production branch is `website`, and new
 builds get the domain by themselves (**Settings**, **Environments**, **Production**). A website without a backend, such as the one for developers, uses `main` there.
 
 Pages and server never change at the same moment. New copies are ready first, then the pages follow about two minutes later. So a server must also work with the
@@ -84,17 +84,27 @@ jobs:
   deploy:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
     permissions:
-      contents: write # moves the branch `website`, and nothing else
-      deployments: read
+      contents: read
       id-token: write
       statuses: write
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
-    with: # leave it out when the project has no website
-      website: web docs # everything the build reads
-      website_address: https://hook.teamofsilicons.com
     secrets:
       aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}
+
+  # Leave it out when the project has no website. It waits for `deploy` by itself, so it has no `needs`.
+  website:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: write # moves the branch `website`, and nothing else
+      deployments: read
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/release-website.yml@main
+    with:
+      paths: web docs # everything the build reads
+      address: https://hook.teamofsilicons.com
 ```
+
+Some projects still have the older file with a separate `website.yml`. It keeps working, but their website doesn't wait for the backend and doesn't come back with it.
 
 The rights in it must be at least those that our jobs ask for. With fewer, GitHub refuses the whole run on `main` before it starts and writes no log. The check of a pull request
 finds that (`deploys/check_callers.py`).

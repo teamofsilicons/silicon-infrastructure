@@ -1,0 +1,86 @@
+# OLD, only for the projects that still call it: it doesn't wait for the backend and doesn't come back with it. New: release-website.yml.
+# Delete this file when no project calls it any more.
+#
+# For the app repos: a website is built only when a merge has changed it. A merge that touches only the backend costs no build.
+#
+# Vercel builds a branch of its own, `website`, and not `main`. After every merge this workflow compares that branch with `main`,
+# only in the paths the website is built from. It moves the branch to `main`'s commit when they differ, and otherwise does nothing.
+# It compares with what was built last, not with the merge before. So a run that failed is made up for by the next one.
+# It needs no key: GitHub's own permission of the run is enough. It only ever moves the branch forward, to a commit of `main`.
+#
+# In the app's repo, as .github/workflows/website.yml:
+#
+#   name: Website
+#   on:
+#     push:
+#       branches: [main]
+#   permissions: {}
+#   jobs:
+#     website:
+#       permissions:
+#         contents: write
+#       uses: teamofsilicons/silicon-infrastructure/.github/workflows/website.yml@main
+#       with:
+#         paths: web docs
+#
+# `paths` names everything the build reads, also outside the website's own folder. A second project in the same repo, such as
+# the docs, gets a second job with a `branch` of its own.
+name: Move a website's branch
+
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: Files and folders the website is built from, with spaces between them
+        type: string
+        required: true
+      branch:
+        description: The branch Vercel builds. It must exist already
+        type: string
+        default: website
+
+permissions: {}
+
+jobs:
+  move:
+    name: Has it changed?
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # moves this one branch
+    concurrency:
+      group: website-${{ inputs.branch }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none # names and commits are enough
+          persist-credentials: false
+      - name: Compare, and move the branch if the website has changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          BUILT_FROM: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          stop() { echo "::error::$1 Nothing was moved."; exit 1; }
+          [ "$BRANCH" != main ] || stop "The branch can't be main."
+          built=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH") || stop "There is no branch $BRANCH."
+          read -ra paths <<< "$BUILT_FROM"
+          [ "${#paths[@]}" -gt 0 ] || stop "No paths were given."
+          for path in "${paths[@]}"; do
+            git rev-parse --verify --quiet "$GITHUB_SHA:$path" > /dev/null || stop "main has no $path. Is the list of paths right?"
+          done
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$built"; then
+            echo "$BRANCH is already at this commit or a newer one."; exit 0
+          fi
+          git merge-base --is-ancestor "$built" "$GITHUB_SHA" || stop "$BRANCH holds a commit that isn't on main."
+          changed=$(git diff-tree -r --name-only --no-renames "$built" "$GITHUB_SHA" -- "${paths[@]}")
+          if [ -z "$changed" ]; then
+            echo "The website is the same as in ${built:0:8}. No build." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          echo "$changed"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" -f sha="$GITHUB_SHA" -F force=false --silent
+          echo "$BRANCH moved from ${built:0:8} to ${GITHUB_SHA:0:8}. Vercel builds it now." | tee -a "$GITHUB_STEP_SUMMARY"

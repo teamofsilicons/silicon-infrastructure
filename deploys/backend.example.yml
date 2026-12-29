@@ -26,13 +26,21 @@ jobs:
   deploy:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
     permissions:
-      contents: write # moves the branch `website`, and nothing else
-      deployments: read
+      contents: read
       id-token: write
       statuses: write
     uses: teamofsilicons/silicon-infrastructure/.github/workflows/deploy.yml@main
-    with: # leave it out when the project has no website
-      website: web docs # everything the build reads
-      website_address: https://hook.teamofsilicons.com
     secrets:
       aws_account: ${{ secrets.SILICON_AWS_ACCOUNT }}
+
+  # Leave it out when the project has no website. It waits for `deploy` by itself, so it has no `needs`.
+  website:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: write # moves the branch `website`, and nothing else
+      deployments: read
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/release-website.yml@main
+    with:
+      paths: web docs # everything the build reads
+      address: https://hook.teamofsilicons.com

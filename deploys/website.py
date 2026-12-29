@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""The website part of a release. deploy.yml runs it in the app's repo, after the new copies of the backend are ready.
+"""The website part of a release. release-website.yml runs it in the app's repo, next to the jobs of deploy.yml.
 
+  website.py after   --job "Watch production for 15 minutes" --limit 4500
   website.py publish --branch website --paths "web docs" --address https://hook.example.com
   website.py back    --branch website --before C
 
 Vercel builds one branch of the app's repo, `website`, and puts every build of it live. It does not look at `main`. So whoever moves
 that branch publishes the website, and nobody needs a key of Vercel for it: GitHub gives this run the right to move it.
+
+after waits until the job of that name in this same run has ended, and fails unless it ended well.
 
 publish compares the branch with this merge, only in the paths the website is built from. When nothing changed, there is no build.
 Otherwise it moves the branch here, waits until Vercel says that the build is live, and looks at the address. It writes `before`
@@ -62,8 +65,30 @@ class GitHub:
         found = release.ask(f"/repos/{self.repo}/deployments?sha={commit}&per_page=100", self.access)
         return None if found is None else [d["id"] for d in found if str(d.get("environment")).startswith("Production")]
 
+    def job(self, run, name):
+        """How the run's job of this name ended, "" while it hasn't, None when GitHub gave no answer. The name stands behind the name of
+        the job that calls our workflow: "deploy / NAME". After "Re-run failed jobs", GitHub lists the good ones of before again."""
+        found = release.ask(f"/repos/{self.repo}/actions/runs/{run}/jobs?filter=latest&per_page=100", self.access)
+        if found is None:
+            return None
+        return next((job["conclusion"] or "" for job in found["jobs"] if job["name"].split(" / ")[-1] == name), "")
+
     def states(self, build):
         return {s["state"] for s in release.ask(f"/repos/{self.repo}/deployments/{build}/statuses?per_page=100", self.access) or []}
+
+
+def after(github, options, _):
+    start = time.monotonic()
+    while True:
+        passed, ended = int(time.monotonic() - start), github.job(os.environ["GITHUB_RUN_ID"], options.job)
+        if ended == "success":
+            print(f"{passed} s: \"{options.job}\" ended well", flush=True)
+            return
+        if ended:
+            raise release.Stop(f"the backend's job \"{options.job}\" ended with: {ended}")
+        if passed >= options.limit:
+            raise release.Stop(f"the backend's job \"{options.job}\" was not finished after {options.limit} seconds")
+        time.sleep(POLL * 2)
 
 
 def build_and_wait(github, branch, commit, force, limit):
@@ -156,6 +181,9 @@ def back(github, options, commit):
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
+    sub = commands.add_parser("after")
+    sub.add_argument("--job", required=True)
+    sub.add_argument("--limit", type=int, required=True)
     sub = commands.add_parser("publish")
     sub.add_argument("--branch", required=True)
     sub.add_argument("--paths", required=True)
@@ -168,7 +196,7 @@ def main(arguments=None):
     options = parser.parse_args(arguments)
     github = GitHub(os.environ["GITHUB_REPOSITORY"], os.environ.get("GITHUB_TOKEN"))
     try:
-        (publish if options.command == "publish" else back)(github, options, os.environ["GITHUB_SHA"])
+        {"after": after, "publish": publish, "back": back}[options.command](github, options, os.environ["GITHUB_SHA"])
     except release.Stop as problem:
         print(f"::error::{problem}", flush=True)
         return 1
