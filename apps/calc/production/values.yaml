@@ -2,16 +2,15 @@
 app: calc
 environment: production
 group: app
-commit: 334dbe3021a075773604635acf426dff46cc32e9
+commit: d50fd99767fbfdc6a34c0a432c330e13043412be
 host: backend.calc.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/calc
-  digest: sha256:2f40422d82eb477bd655376660dbecd7e8c4f7c8db6d0a3dcf7f3e47a2ce1657
+  digest: sha256:59a4641d73a137b2fdd202dce4548cb2836c57c5e72e68d23527a7ca0bf25eee
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server
@@ -59,7 +58,7 @@ privateAccess:
 stop:
   seconds: 180
 maxRequestSeconds: 170
-signedInPath: ''
+signedInPath: /v1/me
 peers:
   tcp: []
   udp: []
