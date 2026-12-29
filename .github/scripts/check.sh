@@ -13,7 +13,7 @@ kubectl=alpine/k8s:1.37.4@sha256:cab28545efcaa712d0493994d01040683f625ee4db65aa4
 inside() { docker run --rm --name "silicon-infra-argo-check-$$-$RANDOM" -v "$root:/repo:ro" -w /repo "$@"; }
 
 workflows() { # also finds mistakes in the shell parts, with shellcheck
-  local ours=(.github/workflows/{check,deploy,record-release,releases,self-check,website}.yml deploys/backend.example.yml)
+  local ours=(.github/workflows/{check,deploy,record-release,releases,self-check}.yml deploys/backend.example.yml)
   # actionlint 1.7.12 is older than job.workflow_repository and job.workflow_sha
   inside "$actionlint" -no-color -ignore 'property "workflow_(repository|sha)" is not defined' .github/workflows/*.yml deploys/backend.example.yml || return 1
   # Every action of somebody else at a full commit. No pull_request_target. No values placed directly into a script.

@@ -446,7 +446,11 @@ def good():
     green = next(s for s in statuses[answer["commit"]] if s["state"] == "success")
     check("good", len(watched) == 1 and seconds(watched[0]["status"]["completionTime"]) <= green["created_at"] + 1, "green came only after the watch had ended")
     check("good", len(job("good", "watch-")) == 1, "the watch job of version 1 is gone")
-    check("good", len(statuses[answer["commit"]]) == 1 and len(statuses[commit("good", 1)]) == 1, "each release has exactly one status")
+    # The newest is first. Yellow comes when the new copies are ready, and says to the workflow: now the website.
+    check("good", all([s["state"] for s in statuses[commit("good", n)]] == ["success", "pending"] for n in (1, 2)), "each release has exactly two statuses: ready, then watched")
+    yellow = statuses[answer["commit"]][-1]
+    check("good", seconds(watched[0]["status"]["startTime"]) <= yellow["created_at"] + 1 and yellow["created_at"] < seconds(watched[0]["status"]["completionTime"]),
+          f"yellow came while it was being watched, {yellow['created_at'] - seconds(watched[0]['status']['startTime']):.0f} s after the watch began")
     wrong = [a for a in answers["good"] if begun <= a[0] <= ended and a[1] != 200]
     check("good", not wrong, f"visitors noticed nothing: {len(wrong)} wrong answers in {ended - begun:.0f} s")
     # Changes by hand. Argo CD looks after everything that our files say. Something that was only added is none of that.

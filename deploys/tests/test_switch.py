@@ -91,8 +91,10 @@ class Switch(unittest.TestCase):
         values = yaml.safe_load((FOLDER.parents[1] / "chart/backend/values.yaml").read_text(encoding="utf-8"))
         watched = values["platform"]["watch"]["minutes"] * 60
         waits = [step for job in FILES["deploy.yml"]["jobs"].values() for step in job["steps"] if 'release.py" wait' in step.get("run", "")]
-        self.assertEqual(len(waits), 2)
-        for step in waits:
+        self.assertEqual(len(waits), 3)
+        first = next(step for step in waits if "--until ready" in step["run"])     # it only waits for the new copies
+        self.assertGreater(first["timeout-minutes"] * 60, int(re.search(r"--limit (\d+)", first["run"])[1]))
+        for step in (step for step in waits if step is not first):
             limit = int(re.search(r"--limit (\d+)", step["run"])[1])
             self.assertGreaterEqual(limit, watched + 30 * 60, step["name"])
             self.assertGreater(step["timeout-minutes"] * 60, limit, step["name"])

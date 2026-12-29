@@ -40,7 +40,7 @@ class Server:
                 self.send_header("content-length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
-            do_GET = do_POST = do_DELETE = handle_any
+            do_GET = do_POST = do_PATCH = do_DELETE = handle_any
 
             def log_message(self, *_):
                 pass
@@ -68,13 +68,23 @@ def status(state, text, context="silicon/production"):
 
 
 class Wait(unittest.TestCase):
-    def run_wait(self, answers, limit="1", released_at=T2):
+    def run_wait(self, answers, limit="1", released_at=T2, until="watched"):
         with Server(answers) as server, mock.patch.object(release, "API", server.url), mock.patch.object(release, "POLL", 0.05), \
                 mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r"}):
-            return quiet(release.main, ["wait", "--commit", C1, "--released-at", released_at, "--limit", limit])
+            return quiet(release.main, ["wait", "--commit", C1, "--released-at", released_at, "--limit", limit, "--until", until])
 
     def test_green_of_this_release(self):
         self.assertEqual(self.run_wait(lambda *_: (200, [status("success", f"[{T2}] ready")]))[0], 0)
+
+    def test_ready_is_enough_for_the_website_but_not_for_the_release(self):
+        ready = [status("pending", f"[{T2}] ready, and now being watched")]
+        self.assertEqual(self.run_wait(lambda *_: (200, ready), until="ready")[0], 0)
+        self.assertEqual(self.run_wait(lambda *_: (200, ready))[0], 3)
+        self.assertEqual(self.run_wait(lambda _m, _p, number: (200, ready if number < 4 else [status("success", f"[{T2}] live"), *ready]), limit="5")[0], 0)
+        self.assertEqual(self.run_wait(lambda _m, _p, number: (200, ready if number < 4 else [status("failure", f"[{T2}] crashed"), *ready]), limit="5")[0], 1)
+        # Another release is ready, or this one failed before it was: no website.
+        self.assertEqual(self.run_wait(lambda *_: (200, [status("pending", f"[{T1}] ready, and now being watched")]), until="ready")[0], 3)
+        self.assertEqual(self.run_wait(lambda *_: (200, [status("failure", f"[{T2}] migrate did not finish")]), until="ready")[0], 1)
 
     def test_red_of_this_release(self):
         code, text = self.run_wait(lambda *_: (200, [status("failure", f"[{T2}] the update failed Job hook-migrate")]))

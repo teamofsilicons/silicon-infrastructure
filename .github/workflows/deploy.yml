@@ -1,10 +1,24 @@
-# A push to staging builds and tests the candidate image, then stores it in ECR. A merge to main
-# promotes that exact image without running the code tests again, records the release, and watches
-# production for 15 minutes before keeping it or rolling it back. Promotion requires SILICON_DEPLOYS=on.
+# A push to staging builds and tests the candidate image, then stores it in ECR. Nothing is deployed.
+# A merge to main promotes that exact image without running the code tests again and records the release. When the new copies
+# are ready, the website goes live too, and both are watched for 15 minutes. If the backend fails, the last good release and the
+# website of before come back together. All of this requires SILICON_DEPLOYS=on.
 name: Build and release a backend
 
 on:
   workflow_call:
+    inputs:
+      website:
+        description: Files and folders the website is built from, with spaces between them, also those outside its own folder. Empty means no website
+        type: string
+        default: ""
+      website_branch:
+        description: The branch Vercel builds and puts live. It must exist already
+        type: string
+        default: website
+      website_address:
+        description: The address people open. It is looked at once after the website went live
+        type: string
+        default: ""
     secrets:
       aws_account:
         description: The number of our AWS account. A secret only so that GitHub hides it in public logs
@@ -116,11 +130,11 @@ jobs:
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   production:
-    name: Promote and watch production
+    name: Promote the image and start it
     # `images` is the rehearsal mode. It may store a tested candidate, but it must never change the cluster.
     if: github.ref == 'refs/heads/main' && vars.SILICON_DEPLOYS == 'on'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 80
+    timeout-minutes: 65
     permissions:
       contents: read
       id-token: write
@@ -129,6 +143,8 @@ jobs:
       live: ${{ steps.mark.outputs.live }}
       app: ${{ steps.plan.outputs.app }}
       images: ${{ steps.promote.outputs.images }}
+      commit: ${{ steps.record.outputs.commit }}
+      released_at: ${{ steps.record.outputs.released_at }}
     steps:
       - name: Get the project history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,6 +158,8 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .infrastructure
           persist-credentials: false
+      - name: Keep them apart from the project
+        run: mv .infrastructure "$RUNNER_TEMP/infrastructure"
       - name: Identify the tested staging commit
         id: source
         run: |
@@ -184,6 +202,10 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/infrastructure/deploys/images.py" promote \
             --source "$SOURCE_COMMIT" --commit "$GITHUB_SHA"
+      # Also when recording fails or takes too long: it may still arrive. The job `back` does nothing when it never did.
+      - name: From here on, a failure brings the last good release back
+        id: mark
+        run: echo 'live=true' >> "$GITHUB_OUTPUT"
       - name: Record the production release
         id: record
         timeout-minutes: 12
@@ -195,7 +217,6 @@ jobs:
           AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
         run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" record --action release --app "$APP" --commit "$GITHUB_SHA" --images "$IMAGES"
       - name: Mark the main image as promoted
-        id: mark
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -204,16 +225,87 @@ jobs:
             -f context=silicon/production-image \
             -f description='The tested staging image is being rolled out' \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          echo 'live=true' >> "$GITHUB_OUTPUT"
-      - name: Wait until the new copies are ready and watched
-        timeout-minutes: 62
+      - name: Wait until the new copies are ready
+        timeout-minutes: 47
         env:
           COMMIT: ${{ steps.record.outputs.commit }}
           RELEASED_AT: ${{ steps.record.outputs.released_at }}
           GITHUB_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --until ready --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 2700
+
+  website:
+    name: Publish the website
+    needs: production
+    if: inputs.website != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    permissions:
+      contents: write # moves the website's branch, and nothing else
+      deployments: read # Vercel writes there how its build went
+    outputs:
+      moved: ${{ steps.publish.outputs.moved }}
+      before: ${{ steps.publish.outputs.before }}
+    steps:
+      - name: Get the project history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none # names and commits are enough
+          persist-credentials: false
+      - name: Get our scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infrastructure
+          persist-credentials: false
+      - name: Keep them apart from the project
+        run: mv .infrastructure "$RUNNER_TEMP/infrastructure"
+      - name: Publish it if it has changed
+        id: publish
+        timeout-minutes: 30
+        env:
+          BRANCH: ${{ inputs.website_branch }}
+          BUILT_FROM: ${{ inputs.website }}
+          ADDRESS: ${{ inputs.website_address }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/website.py" publish --branch "$BRANCH" --paths "$BUILT_FROM" --address "$ADDRESS"
+      # At once, without waiting for the backend: the page may be broken for everybody right now.
+      - name: Put the website of before back
+        if: failure() && steps.publish.outputs.moved == 'true'
+        timeout-minutes: 30
+        env:
+          BRANCH: ${{ inputs.website_branch }}
+          BEFORE: ${{ steps.publish.outputs.before }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/website.py" back --branch "$BRANCH" --before "$BEFORE"
+
+  watch:
+    name: Watch production for 15 minutes
+    needs: production
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Get our scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infrastructure
+          persist-credentials: false
+      - name: Keep them apart from the project
+        run: mv .infrastructure "$RUNNER_TEMP/infrastructure"
+      - name: Wait until the new copies were watched
+        timeout-minutes: 62
+        env:
+          COMMIT: ${{ needs.production.outputs.commit }}
+          RELEASED_AT: ${{ needs.production.outputs.released_at }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600
       - name: Mark the stable production release
-        if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -225,8 +317,8 @@ jobs:
 
   back:
     name: Put the last good release back
-    needs: production
-    if: always() && needs.production.outputs.live == 'true' && needs.production.result != 'success'
+    needs: [production, watch]
+    if: always() && needs.production.outputs.live == 'true' && (needs.production.result != 'success' || needs.watch.result != 'success')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 80
     permissions:
@@ -241,6 +333,17 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .infrastructure
           persist-credentials: false
+      - name: Keep them apart from the project
+        run: mv .infrastructure "$RUNNER_TEMP/infrastructure"
+      - name: Mark the failed production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=failure \
+            -f context=silicon/production-image \
+            -f description='The release failed, and the last good one is put back' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Sign in to AWS
         id: aws
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
@@ -267,3 +370,31 @@ jobs:
           RELEASED_AT: ${{ steps.record.outputs.released_at }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600
+
+  # Next to the backend, not after it: new pages must not stay any longer than the server they were made for.
+  website_back:
+    name: Put the website of before back
+    needs: [production, watch, website]
+    if: always() && needs.website.outputs.moved == 'true' && needs.watch.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: write # moves the website's branch, and nothing else
+      deployments: read
+    steps:
+      - name: Get our scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infrastructure
+          persist-credentials: false
+      - name: Keep them apart from the project
+        run: mv .infrastructure "$RUNNER_TEMP/infrastructure"
+      - name: Put the website of before back
+        timeout-minutes: 30
+        env:
+          BRANCH: ${{ inputs.website_branch }}
+          BEFORE: ${{ needs.website.outputs.before }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/website.py" back --branch "$BRANCH" --before "$BEFORE"
