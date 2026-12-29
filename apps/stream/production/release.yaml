@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/stream
-  digest: sha256:ba137b38553239d952315123725f8521a703190727c1c5b2234ea5af1794cc92
-commit: bcf6670d776f75c5fee2d8d68d779202c09c86d7
+  digest: sha256:13868bb0d4aa701c47480c1c1bc6a993451df35a2ec0d5ec4b4a15e31796cd81
+commit: e896271f48df5df667a83da16313dbbe532ff3e7
 repo: teamofsilicons/silicon-stream
-released_at: '2026-12-26T13:48:52Z'
+released_at: '2026-12-29T04:24:11Z'
