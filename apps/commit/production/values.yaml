@@ -2,16 +2,15 @@
 app: commit
 environment: production
 group: app
-commit: e45c2f27cc7d41f98eb0c5ad9a656c20c5defa3d
+commit: 9a403bed767435702d5da40127ed76f3aa5701db
 host: backend.commit.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/commit
-  digest: sha256:38b900c1c32015a045411560e05f071d87ad60f0ade8c72e570e986e912ca891
+  digest: sha256:b527b4f2ed44e7e83e8f53b3bbef781b6081bf516fbf93dd31aabb39b19f497c
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server
