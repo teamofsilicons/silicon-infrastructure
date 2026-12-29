@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/payments
-  digest: sha256:f448322ae626887a4d260f05bad9e608eca72a20e713fd55f20305a8ca96e04d
-commit: 132fa98822edafd63669c8baef2262524615439b
+  digest: sha256:0c36bdaa7ede822804a1e85765e2c527ef6563cfc5d511e48294025d5ca1eb4d
+commit: 431d002a1d6da661e9efc4ec27c04b37d872236e
 repo: teamofsilicons/silicon-payments
-released_at: '2026-12-26T13:48:24Z'
+released_at: '2026-12-29T04:14:25Z'

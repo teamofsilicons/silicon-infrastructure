@@ -2,16 +2,15 @@
 app: payments
 environment: production
 group: core
-commit: 132fa98822edafd63669c8baef2262524615439b
+commit: 431d002a1d6da661e9efc4ec27c04b37d872236e
 host: backend.payments.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/payments
-  digest: sha256:f448322ae626887a4d260f05bad9e608eca72a20e713fd55f20305a8ca96e04d
+  digest: sha256:0c36bdaa7ede822804a1e85765e2c527ef6563cfc5d511e48294025d5ca1eb4d
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server
