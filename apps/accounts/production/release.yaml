@@ -2,6 +2,6 @@
 image:
   repository: silicon/accounts
   digest: sha256:e7cfafba96be1c6e6fb28746c5686c22ebe57f20052ff11f19dddcfeae5a916d
-commit: 7a7444816b14c979defc38bae89a60627415e6a2
+commit: 542b9de9171a6026e18cb095a806a3a00408da87
 repo: teamofsilicons/silicon-accounts
-released_at: '2026-12-29T03:55:20Z'
+released_at: '2026-12-29T07:47:28Z'

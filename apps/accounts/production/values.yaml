@@ -2,7 +2,7 @@
 app: accounts
 environment: production
 group: core
-commit: 7a7444816b14c979defc38bae89a60627415e6a2
+commit: 542b9de9171a6026e18cb095a806a3a00408da87
 host: backend.accounts.teamofsilicons.com
 alsoHosts: []
 practice: false
