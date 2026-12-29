@@ -2,6 +2,6 @@
 image:
   repository: silicon/starter
   digest: sha256:e40cb949a249e4779e5fa1ad2082996a215e251912c4a103c8f35f8c5075aff1
-commit: fba6d74d260af8cdac19cd2b5b0d183b5a32cd11
+commit: 03dc984b14130767cb3e2106e39142b144336bb0
 repo: teamofsilicons/silicon-starter
-released_at: '2026-12-29T16:29:36Z'
+released_at: '2026-12-29T22:08:45Z'
