@@ -64,7 +64,7 @@ privateAccess:
 stop:
   seconds: 600
 maxRequestSeconds: 620
-signedInPath: ''
+signedInPath: /v1/me
 peers:
   tcp: []
   udp: []
