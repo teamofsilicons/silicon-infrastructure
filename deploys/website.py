@@ -65,6 +65,11 @@ class GitHub:
         found = release.ask(f"/repos/{self.repo}/deployments?sha={commit}&per_page=100", self.access)
         return None if found is None else [d["id"] for d in found if str(d.get("environment")).startswith("Production")]
 
+    def marks(self, commit):
+        """Vercel's marks on the commit, newest first: number, name, state, words. None: GitHub gave no answer."""
+        found = release.ask(f"/repos/{self.repo}/commits/{commit}/statuses?per_page=100", self.access)
+        return None if found is None else [(s["id"], s["context"], s["state"], s.get("description") or "") for s in found if str(s.get("context")).startswith("Vercel")]
+
     def job(self, run, name):
         """How the run's job of this name ended, "" while it hasn't, None when GitHub gave no answer. The name stands behind the name of
         the job that calls our workflow: "deploy / NAME". After "Re-run failed jobs", GitHub lists the good ones of before again."""
@@ -91,11 +96,32 @@ def after(github, options, _):
         time.sleep(POLL * 2)
 
 
+def by_marks(marks, before):
+    """How the build goes, read from Vercel's marks alone: "" while it isn't finished, otherwise "success", "failure" or "skipped"."""
+    names = {}
+    for number, name, state, words in marks:
+        if number not in before:
+            names.setdefault(name, []).append((state, words))
+    if not names:
+        return ""
+    if any(marks[0][0] in ("failure", "error") for marks in names.values()):
+        return "failure"
+    if any("Ignored Build Step" in marks[0][1] for marks in names.values()):
+        return "skipped"      # green as well, but nothing was built
+    # A build begins with a pending mark. A green one without it is from a build that began before the branch was moved.
+    done = all(marks[0][0] == "success" and any(state == "pending" for state, _ in marks) for marks in names.values())
+    return "success" if done else ""
+
+
 def build_and_wait(github, branch, commit, force, limit):
-    """Moves the branch and waits for the build that this starts. A build of the same commit from before doesn't count."""
+    """Moves the branch and waits for the build that this starts. A build of the same commit from before doesn't count.
+
+    Vercel says how it goes in two places: a deployment, and a mark on the commit. A project at Vercel can be set to write no deployments
+    (Payments and Stream, December 2026), so the marks decide when a build has ended without any deployment."""
     old = next((found for found in (github.builds(commit) for _ in range(5)) if found is not None), None)
     if old is None:
         raise release.Stop("GitHub doesn't say which builds there are. The website's branch was not moved")
+    marks = github.marks(commit)
     github.move(branch, commit, force)
     start, seen = time.monotonic(), None
     while True:
@@ -112,6 +138,13 @@ def build_and_wait(github, branch, commit, force, limit):
                 return
             if states & {"failure", "error"}:
                 raise release.Stop(f"Vercel could not build the website at {commit[:8]}. The page of the build says why")
+        if seen is None and marks is not None:
+            end = by_marks(github.marks(commit) or [], {mark[0] for mark in marks})
+            if end == "success":
+                print(f"{passed} s: Vercel's mark on the commit says it is live", flush=True)
+                return
+            if end:
+                raise release.Stop(f"Vercel {'skipped the build of' if end == 'skipped' else 'could not build'} the website at {commit[:8]}. Its mark on the commit leads to the reason")
         if passed >= limit:
             raise release.Stop(f"Vercel {'was not finished' if seen else 'started no build'} after {limit} seconds")
         time.sleep(POLL)

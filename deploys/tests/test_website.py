@@ -16,8 +16,9 @@ import website
 class World:
     """GitHub with one branch `website`. `builds` says how each build that a move starts goes: a list of the states it gets."""
 
-    def __init__(self, at, builds=(["pending", "success"],), page=200):
-        self.at, self.plans, self.page = at, list(builds), page
+    def __init__(self, at, builds=(["pending", "success"],), page=200, marks=None):
+        """marks: Vercel writes no deployments, only marks on the commit. Then `builds` are lists of marks, and `marks` those from before."""
+        self.at, self.plans, self.page, self.marks, self.coming = at, list(builds), page, marks, []
         self.moves, self.deployments, self.looked, self.jobs = [], [], 0, []
 
     def answers(self, method, path, body=None):
@@ -27,7 +28,9 @@ class World:
         if method == "PATCH":
             self.moves.append((body["sha"], body["force"]))
             self.at = body["sha"]
-            if self.plans:
+            if self.plans and self.marks is not None:
+                self.coming = [(self.at, *mark) for mark in self.plans.pop(0)]
+            elif self.plans:
                 states = self.plans.pop(0)
                 if states is not None:
                     # Newer deployments first, as GitHub sends them. A preview of the same commit is no production build.
@@ -41,6 +44,14 @@ class World:
             return (502, {}) if now is None else (200, {"jobs": [{"name": name, "conclusion": end} for name, end in now.items()]})
         if path.endswith("/git/ref/heads/website"):
             return 200, {"object": {"sha": self.at}}
+        if found := re.search(r"/commits/(\w+)/statuses\?", path):
+            if self.marks is None:
+                return 403, {}
+            if self.coming:
+                self.marks.insert(0, self.coming.pop(0))
+            # The last one is the first that was written. GitHub sends the newest first.
+            return 200, [{"id": len(self.marks) - n, "context": name, "state": state, "description": words}
+                         for n, (commit, name, state, words) in enumerate(self.marks) if commit == found[1]]
         if found := re.search(r"/deployments\?sha=(\w+)", path):
             return 200, [{"id": d["id"], "environment": d["environment"]} for d in self.deployments if d["sha"] == found[1]]
         if found := re.search(r"/deployments/(\d+)/statuses", path):
@@ -104,6 +115,21 @@ class Website(unittest.TestCase):
             self.assertEqual((code, world.moves, out), (0, [(commit, False)], {"before": self.before, "moved": "true"}), said)
             self.assertEqual(world.looked, 1)
             self.git("reset", "-q", "--hard", self.before)
+
+    def test_vercel_writes_only_marks(self):
+        good, wait = ("Vercel", "success", "Deployment has completed"), ("Vercel", "pending", "Vercel is deploying your app")
+        bad, skipped = ("Vercel", "failure", "Deployment has failed"), ("Vercel", "success", "Canceled by Ignored Build Step")
+        commit = self.merge("web/page")
+        older = [(commit, *good), (commit, *wait)]           # this very commit was built once before
+        other = (commit, "silicon/production", "success", "live")
+        for before, build, code, words in (([], [wait, good], 0, "says it is live"), (older, [wait, good], 0, "says it is live"), (older, [], 1, "started no build"),
+                                           ([], [wait, bad], 1, "could not build"), ([], [skipped], 1, "skipped the build"), ([], [good], 1, "started no build"),
+                                           ([other], [wait], 1, "started no build"), ([], [wait, ("Vercel – two", "pending", ""), good], 1, "started no build")):
+            with self.subTest(build=build, before=len(before)):
+                world = World(self.before, builds=[build], marks=list(before))
+                got, said, out = self.publish(world, commit)
+                self.assertEqual((got, world.moves), (code, [(commit, False)]), said)
+                self.assertIn(words, said)
 
     def test_only_the_server_changed(self):
         world = World(self.before)
