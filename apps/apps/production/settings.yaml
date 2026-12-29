@@ -2,6 +2,6 @@ env:
   APPS_BIND: 0.0.0.0:8080
 # The package checker is a server of its own, terraform/production/9-checker. The way there is private and leads to that one server only.
 # If it's ever switched off, take APPS_RUNNER_TARGETS and APPS_RUNNER_URL out of this list FIRST: with an address that doesn't answer, one
-# uploaded Linux package holds up every other change in Apps for minutes. /capabilities must say "reachable": true.
+# uploaded Linux package holds up every other change in Apps for minutes. /v1/capabilities must say "reachable": true.
 from_store: [APPS_ALLOWED_ORIGINS, APPS_FRIENDLINESS_REVIEWERS, APPS_HISTORICAL_APP_IDS, APPS_IMPORT_ACCOUNTS, APPS_RUNNER_TARGETS, APPS_RUNNER_URL]
 optional_secrets: [APPS_RUNNER_TOKEN]

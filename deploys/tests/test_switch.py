@@ -85,6 +85,18 @@ class Switch(unittest.TestCase):
         promote = next(step for step in workflow["jobs"]["production"]["steps"] if step.get("id") == "promote")
         self.assertTrue({"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "SOURCE_COMMIT"} <= set(promote["env"]))
 
+    def test_a_release_is_waited_for_longer_than_it_is_watched(self):
+        """The cluster says "good" only after watching, and before that the new copies must start. Whoever stops waiting earlier brings the
+        last version back although the new one is healthy."""
+        values = yaml.safe_load((FOLDER.parents[1] / "chart/backend/values.yaml").read_text(encoding="utf-8"))
+        watched = values["platform"]["watch"]["minutes"] * 60
+        waits = [step for job in FILES["deploy.yml"]["jobs"].values() for step in job["steps"] if 'release.py" wait' in step.get("run", "")]
+        self.assertEqual(len(waits), 2)
+        for step in waits:
+            limit = int(re.search(r"--limit (\d+)", step["run"])[1])
+            self.assertGreaterEqual(limit, watched + 30 * 60, step["name"])
+            self.assertGreater(step["timeout-minutes"] * 60, limit, step["name"])
+
     def test_no_other_workflow_knows_aws(self):
         """Without `id-token: write` GitHub gives a run no proof of who it is, so AWS can't let it in. No password is stored anywhere either."""
         for name, workflow in FILES.items():

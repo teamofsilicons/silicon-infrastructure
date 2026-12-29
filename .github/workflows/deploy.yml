@@ -206,12 +206,12 @@ jobs:
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           echo 'live=true' >> "$GITHUB_OUTPUT"
       - name: Wait until the new copies are ready and watched
-        timeout-minutes: 20
+        timeout-minutes: 62
         env:
           COMMIT: ${{ steps.record.outputs.commit }}
           RELEASED_AT: ${{ steps.record.outputs.released_at }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 900
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600
       - name: Mark the stable production release
         if: success()
         env:
@@ -261,9 +261,9 @@ jobs:
           AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
         run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" record --action back --app "$APP" --failed "$GITHUB_SHA"
       - name: Wait for the rollback
-        timeout-minutes: 20
+        timeout-minutes: 62
         env:
           COMMIT: ${{ steps.record.outputs.commit }}
           RELEASED_AT: ${{ steps.record.outputs.released_at }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 900
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/release.py" wait --commit "$COMMIT" --released-at "$RELEASED_AT" --limit 3600

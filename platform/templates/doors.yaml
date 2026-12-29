@@ -23,7 +23,9 @@ spec:
   inboundCIDRs: [{{ required "networkCidr is missing" $.Values.networkCidr }}]
   {{- end }}
   certificateARNs: {{ toJson $.Values.certificates }}
-  sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+  # The same versions and ciphers as ELBSecurityPolicy-TLS13-1-2-2021-06, plus a key exchange that a quantum computer can't undo
+  # later (X25519MLKEM768). A client that doesn't know it connects as before.
+  sslPolicy: ELBSecurityPolicy-TLS13-1-2-PQ-2025-09
   loadBalancerAttributes:
     - { key: idle_timeout.timeout_seconds, value: "900" }   # a connection may be quiet for 15 minutes
   tags:
