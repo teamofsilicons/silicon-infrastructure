@@ -138,10 +138,10 @@ class Record(unittest.TestCase):
                 return 201, {"token": "short-lived"}
             if path.endswith("/dispatches"):
                 return 200, {"workflow_run_id": 99, "run_url": "", "html_url": ""}
-            if path.endswith("/runs/99") and number == 3:
-                return 403, {}                                   # too many requests: the run goes on, so we ask again
+            if path.endswith("/runs/99") and number in (3, 4):
+                return (403 if number == 3 else 404), {}         # too many requests, or GitHub doesn't know its new run yet: we ask again
             if path.endswith("/runs/99"):
-                return 200, {"status": "completed" if number > 4 else "queued", "conclusion": conclusion}
+                return 200, {"status": "completed" if number > 5 else "queued", "conclusion": conclusion}
             if path.endswith("/artifacts"):
                 return 200, {"artifacts": [{"name": n} for n in files]}
             return 200, {}
