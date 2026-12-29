@@ -2,7 +2,7 @@
 app: payments
 environment: production
 group: core
-commit: 431d002a1d6da661e9efc4ec27c04b37d872236e
+commit: 2cada051e19de63649e3974447d731856c800724
 host: backend.payments.teamofsilicons.com
 alsoHosts: []
 practice: false

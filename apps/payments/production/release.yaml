@@ -2,6 +2,6 @@
 image:
   repository: silicon/payments
   digest: sha256:0c36bdaa7ede822804a1e85765e2c527ef6563cfc5d511e48294025d5ca1eb4d
-commit: 431d002a1d6da661e9efc4ec27c04b37d872236e
+commit: 2cada051e19de63649e3974447d731856c800724
 repo: teamofsilicons/silicon-payments
-released_at: '2026-12-29T04:14:25Z'
+released_at: '2026-12-29T06:17:08Z'
