@@ -2,14 +2,14 @@
 app: accounts
 environment: production
 group: core
-commit: 1f8728d5e8357399bef7deb853f9c17cd7db965a
+commit: 7a7444816b14c979defc38bae89a60627415e6a2
 host: backend.accounts.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/accounts
-  digest: sha256:df9384bfea419b03f7bf7e06114fb8f5f16678fa091a0fab70e4a702786be14f
+  digest: sha256:e7cfafba96be1c6e6fb28746c5686c22ebe57f20052ff11f19dddcfeae5a916d
 cpuRequest: ''
 server:
   command:
