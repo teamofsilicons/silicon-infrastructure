@@ -251,6 +251,15 @@ jobs:
           mask-aws-account-id: true
           output-credentials: true
           output-env-credentials: false
+      - name: Mark the failed production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=failure \
+            -f context=silicon/production-image \
+            -f description='The release failed; the last good one is put back' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Put the last good release back
         id: record
         timeout-minutes: 12
