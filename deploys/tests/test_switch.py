@@ -104,7 +104,10 @@ class Switch(unittest.TestCase):
         for name, workflow in FILES.items():
             rights = [job.get("permissions", workflow.get("permissions")) for job in workflow["jobs"].values()]
             may = any(right == "write-all" or isinstance(right, dict) and right.get("id-token") == "write" for right in rights)
-            self.assertEqual(may, name in ("deploy.yml", "record-release.yml"), name)
+            # publish-packages.yml proves who it is to crates.io and Silicon Accounts. AWS has no role for it, and it must not ask for one.
+            self.assertEqual(may, name in ("deploy.yml", "record-release.yml", "publish-packages.yml"), name)
+            if name not in ("deploy.yml", "record-release.yml"):
+                self.assertNotIn("aws-actions/", str(workflow), name)
             self.assertNotIn(None, rights, f"{name}: a job without `permissions` gets the repo's default")
             starts = workflow.get("on", workflow.get(True))
             self.assertFalse({"pull_request_target", "workflow_run"} & set(starts), name)
