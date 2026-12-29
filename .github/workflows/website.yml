@@ -3,9 +3,6 @@
 # Vercel builds a branch of its own, `website`, and not `main`. After every merge this workflow compares that branch with `main`,
 # only in the paths the website is built from. It moves the branch to `main`'s commit when they differ, and otherwise does nothing.
 # It compares with what was built last, not with the merge before. So a run that failed is made up for by the next one.
-# New pages may need the new server. So when a merge changed the server too (`server` below), the branch waits until deploy.yml has
-# marked that release as live and stable. When the release fails, the website stays as it is; run this workflow again after the
-# repair, or let the next merge make up for it.
 # It needs no key: GitHub's own permission of the run is enough. It only ever moves the branch forward, to a commit of `main`.
 #
 # In the app's repo, as .github/workflows/website.yml:
@@ -38,10 +35,6 @@ on:
         description: The branch Vercel builds. It must exist already
         type: string
         default: website
-      server:
-        description: Files and folders the server is built from. Those that a project doesn't have are left out
-        type: string
-        default: crates migrations vendor Cargo.toml Cargo.lock Dockerfile deploy/pod.yaml
 
 permissions: {}
 
@@ -50,7 +43,7 @@ jobs:
     name: Has it changed?
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90 # a release of the server takes about 20 minutes, 60 at most
+    timeout-minutes: 5
     permissions:
       contents: write # moves this one branch
     concurrency:
@@ -67,9 +60,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ inputs.branch }}
           BUILT_FROM: ${{ inputs.paths }}
-          SERVER_FROM: ${{ inputs.server }}
-          DEPLOYS: ${{ vars.SILICON_DEPLOYS }}
-          PAUSE: 30
         run: |
           set -euo pipefail
           stop() { echo "::error::$1 Nothing was moved."; exit 1; }
@@ -89,15 +79,5 @@ jobs:
             echo "The website is the same as in ${built:0:8}. No build." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
           fi
           echo "$changed"
-          read -ra server <<< "$SERVER_FROM"
-          if [ "$DEPLOYS" = on ] && [ "${#server[@]}" -gt 0 ] && [ -n "$(git diff-tree -r --name-only --no-renames "$built" "$GITHUB_SHA" -- "${server[@]}")" ]; then
-            echo "The server has changed too. The website waits until its release is live and stable."
-            for try in $(seq 160); do
-              state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context == "silicon/production-image")][0].state // "none"') || state=unknown
-              case "$state" in success) break ;; failure|error) stop "The release of the server failed." ;; esac
-              [ "$try" -lt 160 ] || stop "The server was not live in time (last seen: $state)."
-              sleep "$PAUSE"
-            done
-          fi
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" -f sha="$GITHUB_SHA" -F force=false --silent
           echo "$BRANCH moved from ${built:0:8} to ${GITHUB_SHA:0:8}. Vercel builds it now." | tee -a "$GITHUB_STEP_SUMMARY"
