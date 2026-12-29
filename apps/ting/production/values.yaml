@@ -2,14 +2,14 @@
 app: ting
 environment: production
 group: core
-commit: d24b186e6949c5aa2546ad1bcb47df8568333031
+commit: 5f522db15346b4219371b032b03dcc4fd03b5a7c
 host: backend.ting.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/ting
-  digest: sha256:675cbbb4cf3f2a4ac1ecdd3b8f6a74d800a9b4e8d3d18c9869452ecd2018461f
+  digest: sha256:506cddba9afe0b99ae116c541b7becaf03027e21bf589db05bc717fd58dc7d29
 cpuRequest: ''
 server:
   command:
