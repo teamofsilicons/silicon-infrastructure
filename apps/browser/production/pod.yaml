@@ -82,4 +82,4 @@ max_request_seconds: 300
 stop_seconds: 180
 live_connections: false
 jobs: []                       # the server does its timed work itself, once for all copies
-data_today: sqlite             # /move-data in the same image copies it
+data_today: rds
