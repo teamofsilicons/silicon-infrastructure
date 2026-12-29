@@ -3,14 +3,15 @@
 
   release.py record --action release --app hook --commit C --images '{"server":"sha256:..."}'
   release.py record --action back    --app hook --failed C          (puts the last good release back, if C is still there)
-  release.py wait   --commit C --released-at T --limit 3600
+  release.py wait   --commit C --released-at T --limit 3600 [--until ready]
 
 record takes the key of our release App from AWS (SSM Parameter Store), makes a token that may only start workflows in the
 infrastructure repo, starts record-release.yml there and waits for it. It prints what is recorded now, and writes it to
 $GITHUB_OUTPUT as `commit` and `released_at`.
 
-wait reads the status that Argo CD writes on the app's commit. Only a status of exactly this release counts.
-Exit codes: 0 watched and well, 1 failed, 2 wrong use, 3 too late.
+wait reads the status that Argo CD writes on the app's commit. Only a status of exactly this release counts. It is `pending` once the
+new copies are ready and the watch begins, and `success` after the watch. With `--until ready` the first one is enough.
+Exit codes: 0 watched and well (or ready), 1 failed, 2 wrong use, 3 too late.
 
 It needs Python 3, openssl and the AWS command line. Nothing secret is printed.
 """
@@ -191,7 +192,7 @@ def wait(options, repo, access):
             if status["state"] != said:
                 said = status["state"]
                 print(f"{passed} s: {said}: {status['description']}", flush=True)
-            if said == "success":
+            if said == "success" or (said == "pending" and options.until == "ready"):
                 return 0
             if said in ("failure", "error"):
                 return 1
@@ -215,6 +216,7 @@ def main(arguments=None):
     sub.add_argument("--commit", required=True)
     sub.add_argument("--released-at", required=True)
     sub.add_argument("--limit", type=int, default=3600)
+    sub.add_argument("--until", choices=("ready", "watched"), default="watched")
     options = parser.parse_args(arguments)
     try:
         if options.command == "wait":

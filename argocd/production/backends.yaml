@@ -36,6 +36,7 @@ spec:
         silicon/commit: "{{ .commit }}"
         silicon/released-at: "{{ .released_at }}"
         silicon/digests: '{{ .image.digest }}{{ range (dig "images" (dict) .) }},{{ .digest }}{{ end }}'
+        notifications.argoproj.io/subscribe.release-watched.github: ""
         notifications.argoproj.io/subscribe.release-ready.github: ""
         notifications.argoproj.io/subscribe.release-failed.github: ""
         # A release of one app doesn't touch the others: only these folders count for this app.

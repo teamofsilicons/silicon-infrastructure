@@ -28,7 +28,7 @@ The chart, the Terraform and the deploy workflow are made separately. They fit t
 | `terraform/production/10-beetle` | Beetle's server, in the cluster's network, but without a way into it |
 | `terraform/production/11-uploads` | Bucket and role for large files on their way from the website for developers to Apps |
 | `terraform/production/12-small-files` | Bucket for the files of the older programs on the small server |
-| `.github/workflows/` | `deploy.yml` and `check.yml`, which every app repo calls; `record-release.yml`; this repository's own checks |
+| `.github/workflows/` | `deploy.yml` and `check.yml`, which every app repo calls, and `release-website.yml` for those with a website; `record-release.yml`; this repository's own checks |
 | `deploys/` | Scripts of the deploy workflow |
 | `move/` | Copying and comparing databases |
 | `sample-app/` | The small program used for the tests |
