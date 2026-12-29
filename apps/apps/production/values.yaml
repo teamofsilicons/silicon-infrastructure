@@ -2,14 +2,14 @@
 app: apps
 environment: production
 group: core
-commit: ffb60e3f806c40f5ae541e8fde6a97d1db65ad07
+commit: e7b83df781913c4d9396d4fc975693c7e8d6ef81
 host: backend.apps.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/apps
-  digest: sha256:8428b0364da62e010703743967eff7e847b3444d27a2228fa087e9f85e71aed5
+  digest: sha256:3536804ac3ecae37f08c54ae3a8ebc84aaf9b1c895d55e06422a13476ac91808
 cpuRequest: ''
 server:
   command:
