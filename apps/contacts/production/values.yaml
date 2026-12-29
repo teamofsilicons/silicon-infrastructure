@@ -2,16 +2,15 @@
 app: contacts
 environment: production
 group: core
-commit: 25790199cae1860e7b2b576812402ad6110893dc
+commit: f28c98976018f6dff6f82eb013d1f674a3650d12
 host: backend.contacts.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/contacts
-  digest: sha256:a2642b906a49f3b8576a63a10d5a09355a379c5b3b734694039d9613ff018db3
+  digest: sha256:6586538b8818648cd3f56f38b5a12732d3833057e56cabc924da6295a254b954
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server

@@ -2,16 +2,15 @@
 app: present
 environment: production
 group: app
-commit: 16588a8afbe9146586df4f19b755e346d9dc3e3d
+commit: 66c891a4d652d5dfc4c98c19f330ef04a1ac9b1e
 host: backend.present.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/present
-  digest: sha256:3f7f48d38c57b66478fd3751d2960fb0dcf54777bdabd466e0a5e4aad8c35dea
+  digest: sha256:43d2ae901db6dd39bb54780a4a95d60d74744e1f33d3d866aba0573c297a8848
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server
@@ -70,7 +69,7 @@ workers:
     PRESENT_MAIL_FROM: PRESENT_MAIL_FROM
   image:
     repository: silicon/present-converter
-    digest: sha256:078f81738ab969c9e8390f8075a85a361c021446a63def416169471b3f178fa9
+    digest: sha256:c098735fe99878bdee824296998c745a0ef0519c1434e097908ba1368e716076
   ports:
     tcp: []
     udp: []

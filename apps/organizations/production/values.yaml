@@ -2,14 +2,14 @@
 app: organizations
 environment: production
 group: core
-commit: 7af12597720f05953fe0ea624e3ada5a5f20c5a3
+commit: bbab7fcd4e3951fa2f63b8f07678a317de22833d
 host: backend.organizations.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/organizations
-  digest: sha256:9862cc13527569f10ae64dcce6c617e3b4939737592b20e873dc1d794ddfc2a2
+  digest: sha256:f50c9a6c49eb4bd5a90089292f8f8e0726e52c5589b82740eec488aabac3882b
 cpuRequest: ''
 server:
   command:

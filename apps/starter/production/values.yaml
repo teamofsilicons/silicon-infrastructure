@@ -2,16 +2,15 @@
 app: starter
 environment: production
 group: core
-commit: a8f1967cca91e8d9630ce9ee79b80fdef5f1bae0
+commit: fba6d74d260af8cdac19cd2b5b0d183b5a32cd11
 host: backend.starter.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/starter
-  digest: sha256:870a8928a50710cba4f6b36a880f05b85714702b43dcccc933f4c0a622364a2c
+  digest: sha256:e40cb949a249e4779e5fa1ad2082996a215e251912c4a103c8f35f8c5075aff1
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server

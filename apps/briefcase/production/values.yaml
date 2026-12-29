@@ -2,14 +2,14 @@
 app: briefcase
 environment: production
 group: app
-commit: fabb5b107ba76e9f205ba40bbf8712c3930da45f
+commit: 1e823803f1a86cd8b92aa556a3b87dd6e1b8815c
 host: backend.briefcase.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/briefcase
-  digest: sha256:b46f0c83d1e9bf8a5a2ee171ed5fcdc7f883db073e5c5313e4e0fac34f383f33
+  digest: sha256:4cef35f8bd928f64f3c2b8ead2143ca949573eb9d80f57fe464fabdb119ed6b7
 cpuRequest: ''
 server:
   command:

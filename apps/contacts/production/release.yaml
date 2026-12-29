@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/contacts
-  digest: sha256:a2642b906a49f3b8576a63a10d5a09355a379c5b3b734694039d9613ff018db3
-commit: 25790199cae1860e7b2b576812402ad6110893dc
+  digest: sha256:6586538b8818648cd3f56f38b5a12732d3833057e56cabc924da6295a254b954
+commit: f28c98976018f6dff6f82eb013d1f674a3650d12
 repo: teamofsilicons/silicon-contacts
-released_at: '2026-12-26T13:39:26Z'
+released_at: '2026-12-29T06:59:42Z'
