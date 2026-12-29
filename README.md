@@ -1,9 +1,10 @@
 # Silicon infrastructure
 
-Last updated: 2026-12-26
+Last updated: 2026-12-29
 
 Everything that describes where and how the backends of all Silicon projects run: the servers and databases on AWS, the Kubernetes setup, and the automatic
-deploys. **State: prepared, nothing is running yet, and deploys are switched off.** Only production exists; staging may be added later.
+deploys. **State: production is running.** A merge into an app's `main` goes live by itself once that app's `SILICON_DEPLOYS` is `on`. There is no staging cluster: the branch `staging` tests and stores
+images, and nothing runs from it.
 
 New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without technical words.
 
@@ -11,6 +12,7 @@ New to this? Start with [EXPLAINED.md](EXPLAINED.md). It is one page without tec
 |---|---|
 | [EXPLAINED.md](EXPLAINED.md) | What is a pod, what starts more of them, where is the central file |
 | [COSTS.md](COSTS.md) | What it costs each month, and what makes it more |
+| [ALL-PROJECTS.md](ALL-PROJECTS.md) | What every project needs before it goes live: rules, checks, and what may differ |
 | [DEPLOYS.md](DEPLOYS.md) | What happens from a merge to production, and how to go back |
 | [FINAL-DEPLOYMENT.md](FINAL-DEPLOYMENT.md) | The steps of the final deployment in order, with the way back for each |
 | [MOVE-PLAN.md](MOVE-PLAN.md) | How each project moves without losing data |
