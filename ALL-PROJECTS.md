@@ -175,4 +175,5 @@ Stop and ask the owner before you:
 | 29 Dec 2026 | GitHub had no free ARM Mac for almost half of the jobs | Section 6 |
 | 29 Dec 2026 | Installed programs had saved an old address. The newest version translates it, older ones can't update themselves | Section 1, the address your published program uses |
 | 29 Dec 2026 | The Accounts program up to 0.8.1 has the page's address built in. It stopped working as announced, but it only says "not allowed", and nobody learns from it that an update helps | Section 1. Publish the new program first, and let the old address answer "please update" in the shape of your errors |
+| 29 Dec 2026 | A required check was skipped for changes that touch only documents. Such a change could never be merged | A check that `staging` or `main` requires runs for every change, without path filters |
 | 29 Dec 2026 | The cluster's reporter had never run, because its key didn't exist. Releases looked automatic, but a person had written the green marks | Section 6, who writes the mark |
