@@ -9,23 +9,20 @@
 //!   server connect HOST:PORT    can this pod open a connection? (for the tests, because the image has no shell)
 //!   server connect https://...  the same with a whole request. It trusts only the certificates in /certificates/rds.pem
 use axum::{
-    extract::{MatchedPath, Query, Request, State},
+    extract::{Query, State},
     http::StatusCode,
-    middleware::Next,
-    response::Response,
     routing::{get, post},
     Json, Router,
 };
 use serde_json::{json, Value};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::HashMap,
     env,
-    fs,
     future::Future,
     process::exit,
-    process::Command,
-    sync::{Arc, Mutex, OnceLock, atomic::{AtomicBool, AtomicU64, Ordering}},
+    sync::atomic::{AtomicBool, Ordering},
+    sync::Arc,
     time::{Duration, Instant},
 };
 use tokio::{
@@ -105,68 +102,6 @@ async fn home() -> (StatusCode, Json<Value>) {
         status,
         Json(json!({ "pod": pod(), "greeting": env::var("SAMPLE_GREETING").unwrap_or_default() })),
     )
-}
-
-static STARTED: OnceLock<Instant> = OnceLock::new();
-static REQUESTS_TOTAL: AtomicU64 = AtomicU64::new(0);
-static REQUESTS_BY_ENDPOINT: OnceLock<Mutex<BTreeMap<String, u64>>> = OnceLock::new();
-
-async fn count_requests(request: Request, next: Next) -> Response {
-    STARTED.get_or_init(Instant::now);
-    let endpoint = request
-        .extensions()
-        .get::<MatchedPath>()
-        .map(|matched| matched.as_str().to_owned())
-        .unwrap_or_else(|| "<unmatched>".to_owned());
-    if !matches!(endpoint.as_str(), "/health" | "/healthz" | "/readyz") {
-        REQUESTS_TOTAL.fetch_add(1, Ordering::Relaxed);
-        if let Ok(mut by_endpoint) = REQUESTS_BY_ENDPOINT
-            .get_or_init(|| Mutex::new(BTreeMap::new()))
-            .lock()
-        {
-            *by_endpoint.entry(endpoint).or_default() += 1;
-        }
-    }
-    next.run(request).await
-}
-
-async fn health() -> Json<Value> {
-    let by_endpoint = REQUESTS_BY_ENDPOINT
-        .get_or_init(|| Mutex::new(BTreeMap::new()))
-        .lock()
-        .map(|values| values.clone())
-        .unwrap_or_default();
-    let memory_used = fs::read_to_string("/proc/self/status").ok().and_then(|status| {
-        status.lines().find_map(|line| {
-            line.strip_prefix("VmRSS:")?.split_whitespace().next()?.parse::<u64>().ok().map(|kb| kb * 1024)
-        })
-    });
-    let memory_total = fs::read_to_string("/proc/meminfo").ok().and_then(|info| {
-        info.lines().find_map(|line| {
-            line.strip_prefix("MemTotal:")?.split_whitespace().next()?.parse::<u64>().ok().map(|kb| kb * 1024)
-        })
-    });
-    let (storage_used, storage_total) = match Command::new("df").args(["-kP", "/"]).output() {
-        Ok(output) => match String::from_utf8_lossy(&output.stdout).lines().nth(1) {
-            Some(line) => {
-                let mut fields = line.split_whitespace();
-                let total = fields.nth(1).and_then(|value| value.parse::<u64>().ok()).map(|kb| kb * 1024);
-                let used = fields.next().and_then(|value| value.parse::<u64>().ok()).map(|kb| kb * 1024);
-                (used, total)
-            }
-            None => (None, None),
-        },
-        Err(_) => (None, None),
-    };
-    Json(json!({
-        "status": "ok", "service": "silicon-infrastructure-sample",
-        "uptime_seconds": STARTED.get_or_init(Instant::now).elapsed().as_secs(),
-        "memory": {"used_bytes": memory_used, "total_bytes": memory_total},
-        "storage": {"used_bytes": storage_used, "total_bytes": storage_total},
-        "requests_total": REQUESTS_TOTAL.load(Ordering::Relaxed),
-        "requests_by_endpoint": by_endpoint,
-        "process": {"pid": std::process::id()}
-    }))
 }
 
 async fn visit(State(app): State<Arc<App>>) -> Result<Json<Value>, StatusCode> {
@@ -250,10 +185,8 @@ async fn listen(
     also: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), Failure> {
     let router = router
-        .route("/health", get(health))
         .route("/healthz", get(|| async { "ok" }))
         .route("/readyz", get(ready))
-        .layer(axum::middleware::from_fn(count_requests))
         .with_state(app.clone());
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
     log("started");

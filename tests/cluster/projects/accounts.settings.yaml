@@ -2,7 +2,7 @@
 env:
   ACCOUNTS_ENVIRONMENT: test
   ACCOUNTS_PUBLIC_URL: https://accounts.teamofsilicons.com
-  ACCOUNTS_DOCS_URL: https://docs.teamofsilicons.com
+  ACCOUNTS_DOCS_URL: https://developers.teamofsilicons.com/docs/accounts
   ACCOUNTS_COOKIE_SECURE: "true"
   ACCOUNTS_DELIVERY: local
   ACCOUNTS_POSTMARK_FROM: nobody@example.com

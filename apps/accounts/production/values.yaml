@@ -64,7 +64,7 @@ settings:
   ACCOUNTS_COOKIE_SECURE: 'true'
   ACCOUNTS_DATABASE_MAX_CONNECTIONS: '15'
   ACCOUNTS_DELIVERY: providers
-  ACCOUNTS_DOCS_URL: https://docs.teamofsilicons.com
+  ACCOUNTS_DOCS_URL: https://developers.teamofsilicons.com/docs/accounts
   ACCOUNTS_ENVIRONMENT: production
 buckets: []
 secrets:
