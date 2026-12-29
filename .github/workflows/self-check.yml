@@ -3,12 +3,11 @@
 name: Check this repo
 
 on:
+  # Every change, documents too: staging and main accept nothing without the check `check`, and a check that is skipped never arrives.
   pull_request:
     branches: [staging]
-    paths-ignore: ["move/**", "costs/**", "**.md"]
   push:
     branches: [staging]
-    paths-ignore: ["move/**", "costs/**", "**.md", "apps/**"] # apps/: record-release.yml has checked it already
 
 permissions: {}
 
