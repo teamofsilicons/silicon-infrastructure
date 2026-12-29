@@ -36,6 +36,8 @@ Read the code that runs, not the documents. Change nothing yet.
 - The backend allows exactly the page's origin (CORS) for requests with a cookie, and any origin only for requests with a bearer token.
 - The sign-in cookie belongs to the backend's host and is `HttpOnly`, `Secure` and `SameSite`. A request that changes something with a cookie checks where it came from.
 - `https://<app>…/v1/health` doesn't answer JSON from the backend.
+- **Who else sends something to the page's address?** Payment providers, sign-in providers, webhooks of other apps, installed programs. What the page used to pass on stops arriving, and the sender rarely complains.
+  Look at the setting in the provider's own dashboard, not only in your documents.
 
 **May differ:** the framework, whether there is a website at all, and what it renders on the server without the backend.
 
@@ -86,6 +88,8 @@ Read the code that runs, not the documents. Change nothing yet.
 5. A heartbeat shows that the connection lives. Say why you close one, and tell a receiver that was away too long to read everything anew.
 6. An event can arrive twice. The receiver saves its number together with its own change, and skips a number it has.
 7. Copies that share a database share one name. Copies that remember things in memory each need a name of their own.
+
+**What it saves:** Organizations asked Accounts for news 30 times a minute, day and night. Since it is told, it asks zero times and hears of a change at once.
 
 **Check**
 - Search for timers, `sleep` in loops, "last updated" questions and `setInterval`. For each: who needs the answer, how fast, and what does it cost per day?
@@ -161,7 +165,8 @@ Stop and ask the owner before you:
 - [ ] A copy can stop under load without losing a request
 - [ ] The version before works with the new database
 - [ ] The documents match, and somebody tried their examples
-- [ ] After the release: page, API, sign-in and the installed program were tried on the real addresses
+- [ ] After the release: page, API, sign-in and the installed program were tried on the real addresses. `node scripts/look.mjs FOLDER https://<app>.teamofsilicons.com/` opens the page in a real browser and lists what
+      fails; with `--press "Log in"` it follows the sign-in, and nobody has to sign in for it
 
 ## 11. What the releases taught
 
@@ -175,5 +180,6 @@ Stop and ask the owner before you:
 | 29 Dec 2026 | GitHub had no free ARM Mac for almost half of the jobs | Section 6 |
 | 29 Dec 2026 | Installed programs had saved an old address. The newest version translates it, older ones can't update themselves | Section 1, the address your published program uses |
 | 29 Dec 2026 | The Accounts program up to 0.8.1 has the page's address built in. It stopped working as announced, but it only says "not allowed", and nobody learns from it that an update helps | Section 1. Publish the new program first, and let the old address answer "please update" in the shape of your errors |
+| 29 Dec 2026 | Before Payments' page stopped passing requests on, somebody had to know where the payment provider sends its messages. It was the backend's address already | Section 2, who else sends something to the page |
 | 29 Dec 2026 | A required check was skipped for changes that touch only documents. Such a change could never be merged | A check that `staging` or `main` requires runs for every change, without path filters |
 | 29 Dec 2026 | The cluster's reporter had never run, because its key didn't exist. Releases looked automatic, but a person had written the green marks | Section 6, who writes the mark |
