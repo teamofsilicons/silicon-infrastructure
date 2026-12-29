@@ -111,6 +111,114 @@ finds that (`deploys/check_callers.py`).
 
 In this repo, once per app: a line in `deploys/known-apps.json`, and `needs.yaml` and `settings.yaml` in `apps/<app>/`.
 
+## Packages
+
+Some projects also make programs for people's computers, which come from Silicon Apps, and crates. They go out in the same release, after the backend:
+
+| | What happens | What stops it |
+|---|---|---|
+| 1 | A push to `staging` compares the project with what is published | The code of the package has changed, but its version hasn't. A new version has no release notes |
+| 2 | On `staging`, a new version is built for every system, each on its own kind of machine, and started there | A build or a start fails, or a system is missing. Then `main` doesn't take the commit |
+| 3 | `staging` keeps these files for 90 days, with their SHA-256 | |
+| 4 | On `main`, after the 15 minutes of watching, exactly these files are taken | The backend failed: nothing is published. A file is missing or is another one |
+| 5 | Crates go to crates.io, then the release to GitHub if the project makes one there, then the packages to Silicon Apps as a test release | Silicon Apps can't start a package |
+| 6 | The run installs the test release once, in an empty home, and starts it. Then everybody gets it | It doesn't install, or says another version |
+
+So a new version is an ordinary change: raise the version in `Cargo.toml` and write `release-notes/VERSION.md`, what people should know about it. Without a new version nothing is
+built and nothing is published. If publishing fails, the backend and the website stay. **Re-run failed jobs** goes on where it stopped: what is there already is left alone.
+
+Publishing remembers its commit as the tag `packages-VERSION`. The comparison in step 1 needs that tag, so before the first automatic release it only warns.
+
+**What a project adds.** `deploy/packages.toml`:
+
+```toml
+app = "hook"                                # its ID on Silicon Apps
+crate = "silicon-hook-cli"                  # whose version the packages carry
+targets = ["linux-x86_64", "macos-aarch64", "windows-x86_64"]   # one package for each, no more and no less
+code = ["crates/cli", "crates/client"]      # a change here needs a new version. Paths as git takes them, also ":(exclude)crates/cli/tests"
+crates = ["silicon-hook-client"]            # on crates.io, in the order in which they need each other
+# notes = "release-notes/{version}.md"      # another place for the notes
+# checked_in_build = true                   # the build starts each program itself, and writes no *.verification.json
+# [github]                                  # also a release on GitHub, with SHA256SUMS
+# tag = "v{version}"
+# title = "Hook {version}"
+# files = ["hook-*"]                        # which of the built files
+# add = ["scripts/install.sh"]              # and which of the project's own
+```
+
+The workflow that builds the packages also starts with a push to `staging`, and asks first:
+
+```yaml
+name: Packages
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch: # builds them to look at, whatever the version is
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/packages.yml@main
+    with:
+      step: plan
+      by_hand: ${{ github.event_name != 'push' }}
+
+  package:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      matrix:
+        include:
+          - { target: linux-x86_64, os: ubuntu-24.04 }
+          - { target: macos-aarch64, os: macos-15 }
+          - { target: windows-x86_64, os: windows-2022 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python scripts/package-cli.py --target ${{ matrix.target }} # a .tar.gz with apps.yaml, and NAME.verification.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hook-${{ matrix.target }}
+          path: dist/*
+
+  keep:
+    needs: [plan, package]
+    uses: teamofsilicons/silicon-infrastructure/.github/workflows/packages.yml@main
+    with:
+      step: record
+```
+
+And one more job in `backend.yml`:
+
+```yaml
+packages:
+  needs: deploy
+  if: github.ref == 'refs/heads/main'
+  permissions:
+    actions: read # the files that staging kept
+    contents: write # the release on GitHub, and the tag packages-VERSION
+    id-token: write # the sign-in at crates.io and Silicon Accounts, instead of a stored key
+  uses: teamofsilicons/silicon-infrastructure/.github/workflows/publish-packages.yml@main
+```
+
+**What a person does once per project.** No key is stored anywhere; three places must know this repo instead:
+
+1. GitHub, **Settings**, **Environments**: an environment `release` that only the branch `main` may use.
+2. Silicon Accounts, as the custodian of the Silicon that publishes, which must be an author of the app:
+   `silicon-accounts silicon trust add si:tos --github teamofsilicons/REPO --claim ref=refs/heads/main --claim environment=release --name packages`
+3. crates.io, for each crate, as its owner: **Settings**, **Trusted Publishing**, **Add**: this repo, workflow `backend.yml`, environment `release`. A crate that is new there gets its
+   first version by hand.
+
+Then set the variable `SILICON_PACKAGES` to `on`. Until then a run on `main` only says what it would have published. The first version of an app on Silicon Apps is also published by hand.
+
 ## Going back by hand
 
 ```
@@ -158,6 +266,9 @@ requests" while a run waits, it asks again later; that never brings an old versi
 | Red in "Wait until...", the way back is green | The old version runs. The mark on the commit says what failed: `migrate`, not ready, crashed, or too many errors |
 | Red in "Publish the website" | The old pages are live, with the new backend. Fix it and merge again: the next release makes up for it, even if it changes no page |
 | The run on `main` is red after 0 seconds and has no log | GitHub refused to start it ("startup failure"). Compare `backend.yml` with the example above |
+| Red in "Is there a new version?" | The lines say which version to raise, or which notes are missing |
+| "The job was not acquired by Runner" while a package is built | GitHub had no free computer of that kind, most often a Mac. **Re-run failed jobs** builds only the missing ones |
+| Red in "Publish the packages" | The new backend is live, and people still get the packages of before. Read the last lines, then **Re-run failed jobs** |
 | The way back is red too | Look now: `kubectl -n <app> get pods`, then `kubectl -n <app> logs deployment/<app>`. Then `deploys/back.sh <app> <a version that worked>` |
 | No mark after an hour | `kubectl -n argocd get applications`. Not "Synced"? `kubectl -n argocd describe application <app>`. No Argo CD at all? Run `argocd/install/setup.sh` again |
 | You want to see Argo CD's website | It is off to save memory. The two commands are in `argocd/install/sizes.yaml` |

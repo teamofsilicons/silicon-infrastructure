@@ -1,0 +1,112 @@
+# For the app repos: the packages part of a release. It runs on main after the backend was watched, and publishes exactly the files that
+# staging built and tested: crates, the release on GitHub, and Silicon Apps. When it fails, the backend and the website stay as they are;
+# start the failed jobs again. How to use it: DEPLOYS.md, "Packages".
+name: Publish packages
+
+on:
+  workflow_call:
+    inputs:
+      silicon:
+        description: The Silicon that publishes. Its custodian has trusted this repo once
+        type: string
+        default: si:tos
+
+permissions: {}
+
+jobs:
+  look:
+    name: What is there to publish?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # the files that staging kept
+      contents: read
+    outputs:
+      publish: ${{ steps.look.outputs.publish }}
+      fresh: ${{ steps.look.outputs.fresh }}
+      crates: ${{ steps.look.outputs.crates }}
+    steps:
+      - name: Get the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Get our scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infrastructure
+          persist-credentials: false
+      - name: Go to the commit that staging tested
+        run: |
+          mv .infrastructure "$RUNNER_TEMP/infrastructure"
+          git checkout --quiet --detach HEAD^2 || { echo "::error::main got something else than a merge of staging"; exit 1; }
+      - name: Look for new versions, and check the files
+        id: look
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SWITCH: ${{ vars.SILICON_DEPLOYS == 'on' && vars.SILICON_PACKAGES || 'off' }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/packages.py" look --files "$RUNNER_TEMP/packages"
+
+  publish:
+    name: Publish the packages
+    needs: look
+    if: needs.look.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: release # crates.io and Silicon Accounts trust only jobs with this name, and it accepts only main
+    permissions:
+      actions: read
+      contents: write # the release on GitHub, and the tag packages-VERSION
+      id-token: write # the sign-in at crates.io and Silicon Accounts, instead of a stored key
+    env:
+      SILICON_APPS_NO_DAEMON: "1"
+    steps:
+      - name: Get the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Get our scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infrastructure
+          persist-credentials: false
+      - name: Go to the commit that staging tested
+        run: |
+          mv .infrastructure "$RUNNER_TEMP/infrastructure"
+          git checkout --quiet --detach HEAD^2
+      - name: Sign in to crates.io
+        id: crates
+        if: needs.look.outputs.crates != ''
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish the crates
+        if: needs.look.outputs.crates != ''
+        timeout-minutes: 40
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
+        run: |
+          [ ! -f rust-toolchain.toml ] || rustup toolchain install
+          python3 "$RUNNER_TEMP/infrastructure/deploys/packages.py" crates
+      - name: Make the release on GitHub
+        if: needs.look.outputs.fresh == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/packages.py" github --files "$RUNNER_TEMP/packages"
+      - name: Install the tools of Silicon Apps and Silicon Accounts
+        if: needs.look.outputs.fresh == 'true'
+        run: |
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 3 https://apps.teamofsilicons.com/install.sh -o "$RUNNER_TEMP/install.sh"
+          bash "$RUNNER_TEMP/install.sh" --no-startup --no-path
+          "$HOME/.apps/bin/silicon-apps" --home "$HOME" install silicon-accounts
+          echo "$HOME/.apps/bin" >> "$GITHUB_PATH"
+      - name: Publish on Silicon Apps
+        if: needs.look.outputs.fresh == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SILICON: ${{ inputs.silicon }}
+        run: python3 "$RUNNER_TEMP/infrastructure/deploys/packages.py" store --files "$RUNNER_TEMP/packages" --silicon "$SILICON"
