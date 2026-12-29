@@ -1,7 +1,9 @@
 """Tests of the release as a whole: which jobs of deploy.yml and release-website.yml run after which result, whether each job has what it uses, and whether the
 projects can start it. It reads the real files. No network, no accounts."""
 import itertools
+import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -114,6 +116,55 @@ class Flow(unittest.TestCase):
             self.assertEqual(job["permissions"]["contents"], "read", name)
         for name, job in SITE["jobs"].items():
             self.assertEqual(job["permissions"], {"actions": "read", "contents": "write", "deployments": "read"}, name)
+
+
+class Source(unittest.TestCase):
+    """The step that finds the tested commit runs here on real merges. Until 29 December 2026 it refused every one of them, and no test ran it."""
+
+    def git(self, *arguments):
+        done = subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@example.com", *arguments], cwd=self.at, capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def commit(self, text):
+        self.git("commit", "--quiet", "--allow-empty", "-m", text)
+        return self.git("rev-parse", "HEAD")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.at = Path(folder.name)
+        self.git("init", "--quiet", "--initial-branch=main")
+        self.commit("first")
+        self.git("remote", "add", "origin", str(self.at))
+        self.git("switch", "--quiet", "-c", "staging")
+        self.tested = self.commit("tested")
+        self.git("switch", "--quiet", "main")
+
+    def source(self):
+        """What the step says for the commit that main is at now. None: it refuses."""
+        self.git("fetch", "--quiet", "origin")
+        step = next(s for s in JOBS["production"]["steps"] if s.get("id") == "source")
+        output = self.at / "output"
+        output.write_text("")
+        done = subprocess.run(["bash", "-c", step["run"]], cwd=self.at, capture_output=True, text=True, timeout=60, check=False,
+                              env={**os.environ, "GITHUB_SHA": self.git("rev-parse", "main"), "GITHUB_OUTPUT": str(output)})
+        return output.read_text() if done.returncode == 0 else None
+
+    def test_a_merge_of_staging(self):
+        self.git("merge", "--quiet", "--no-ff", "-m", "merge", "staging")
+        self.assertEqual(self.source(), f"commit={self.tested}\n")
+        self.git("switch", "--quiet", "staging")                    # staging may be further by now
+        self.commit("later")
+        self.assertEqual(self.source(), f"commit={self.tested}\n")
+
+    def test_anything_else_is_refused(self):
+        self.commit("straight into main")
+        self.assertIsNone(self.source())
+        self.git("switch", "--quiet", "-c", "other")
+        self.commit("never on staging")
+        self.git("switch", "--quiet", "main")
+        self.git("merge", "--quiet", "--no-ff", "-m", "merge", "other")
+        self.assertIsNone(self.source())
 
 
 class Callers(unittest.TestCase):
