@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/hook
-  digest: sha256:b6fff7eb09dac086d6c5537ac5dd8d4176d0055e67856717260685b7f8f0e97e
-commit: 0d055417c2d6fd10960c3a655a9cbcca3d5011a3
+  digest: sha256:aaa57b29283d9344a76483c36646da68f02b0f6ac199184aaa4342be5ef716ff
+commit: 8a6ee0241225a6a09fa6e360cbd1befeddfbb65a
 repo: teamofsilicons/silicon-hook
-released_at: '2026-12-26T14:00:37Z'
+released_at: '2026-12-29T16:38:40Z'

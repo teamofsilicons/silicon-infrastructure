@@ -2,16 +2,15 @@
 app: hook
 environment: production
 group: app
-commit: 0d055417c2d6fd10960c3a655a9cbcca3d5011a3
+commit: 8a6ee0241225a6a09fa6e360cbd1befeddfbb65a
 host: backend.hook.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/hook
-  digest: sha256:b6fff7eb09dac086d6c5537ac5dd8d4176d0055e67856717260685b7f8f0e97e
+  digest: sha256:aaa57b29283d9344a76483c36646da68f02b0f6ac199184aaa4342be5ef716ff
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server

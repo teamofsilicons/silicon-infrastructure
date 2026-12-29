@@ -2,16 +2,15 @@
 app: waveform
 environment: production
 group: app
-commit: 8f28b127a0caab7fcd496a14267c56d2447c9ab3
+commit: 981a68db79e38402d2f75b09e02f3e9b9419ca85
 host: backend.waveform.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/waveform
-  digest: sha256:021abe8a91cde13f36dc892188f09400672ad6f84a6a146718ed7f51f8ced5b4
+  digest: sha256:05c0984226870d974545a219facafc19a50af35881d8d24527a4a32ba6d868b0
 cpuRequest: ''
-strictSpread: false
 server:
   command:
   - /server

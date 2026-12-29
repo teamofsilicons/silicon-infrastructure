@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/commit
-  digest: sha256:38b900c1c32015a045411560e05f071d87ad60f0ade8c72e570e986e912ca891
-commit: e45c2f27cc7d41f98eb0c5ad9a656c20c5defa3d
+  digest: sha256:b527b4f2ed44e7e83e8f53b3bbef781b6081bf516fbf93dd31aabb39b19f497c
+commit: 9a403bed767435702d5da40127ed76f3aa5701db
 repo: teamofsilicons/silicon-commit
-released_at: '2026-12-26T13:55:19Z'
+released_at: '2026-12-29T17:20:25Z'

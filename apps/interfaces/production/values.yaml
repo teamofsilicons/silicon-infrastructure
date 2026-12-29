@@ -2,14 +2,14 @@
 app: interfaces
 environment: production
 group: core
-commit: 4facbd6bb45b0df46e60385beb7df4cdf67f8897
+commit: ee54b2193afc5a7e6ce42a89c6c65f8d8b0422eb
 host: backend.interfaces.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/interfaces
-  digest: sha256:1c1d38e5f36701165e747f1e5994c8ae0118fb932098a0d8330b3f8051b74de1
+  digest: sha256:b8be2526f820c2b7c9bd00ec0fc17a810ec5c294f8cc50e2556a30f0ded112f2
 cpuRequest: ''
 server:
   command:

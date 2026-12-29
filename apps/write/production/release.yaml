@@ -1,11 +1,11 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/write
-  digest: sha256:43cbaefb3cf9519ff43d99d63dc011223b50c0b17b707371bfc8c73f8ba7edc7
+  digest: sha256:d494e89bd3cab2f586e160fe2f0b9511882e13a9094a354d22ba788781e85bde
 images:
   converter:
     repository: silicon/write-converter
-    digest: sha256:cfbe7db1330298a63d1ed59785ed8f4c8abafd6b0361ce3b36275747f365fe01
-commit: db0dec99a7d9b3212f013b06256a6b56c60dc591
+    digest: sha256:79c5892ccb4ab182a0c580f2b668ae6b654057106e83887d089c889d291444d2
+commit: ccb72a51a767d4c3283bd8bf94d1a14de904bb1d
 repo: teamofsilicons/silicon-write
-released_at: '2026-12-26T15:19:45Z'
+released_at: '2026-12-29T16:16:02Z'
