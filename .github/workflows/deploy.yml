@@ -152,7 +152,7 @@ jobs:
         id: source
         run: |
           set -euo pipefail
-          mapfile -t parents < <(git rev-list --parents -n 1 "$GITHUB_SHA")
+          read -ra parents <<< "$(git rev-list --parents -n 1 "$GITHUB_SHA")" # one line: the merge, main before it, staging
           if [ "${#parents[@]}" -ne 3 ]; then
             echo 'main must be updated by a merge commit from staging' >&2
             exit 1
