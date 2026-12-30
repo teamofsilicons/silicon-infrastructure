@@ -2,7 +2,7 @@
 app: connect
 environment: production
 group: app
-commit: f3c95d2c171555e672b2b7b939fb790dcf899955
+commit: 16755c55359b27da5730c042f1f7671cd81ca1b7
 host: backend.connect.teamofsilicons.com
 alsoHosts: []
 practice: false
@@ -64,7 +64,7 @@ privateAccess:
 stop:
   seconds: 600
 maxRequestSeconds: 620
-signedInPath: ''
+signedInPath: /v1/me
 peers:
   tcp: []
   udp: []
