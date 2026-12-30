@@ -2,7 +2,7 @@
 app: extend
 environment: production
 group: app
-commit: 9a7c7fcd89f3451233e4b626eca470da56b9ed9d
+commit: af897c9725739578fc9785e62f982721e9330a15
 host: backend.extend.teamofsilicons.com
 alsoHosts:
 - api.extend.teamofsilicons.com
