@@ -1,0 +1,88 @@
+# Starts all backends together on one machine, with made-up people and data, and tests what they do with each other. It uses no secret and reaches no live server.
+# By hand: "Run workflow". On the branch `system-test`, a push that changes system-test/start runs it too, because the button works only for a workflow on main.
+name: System test
+on:
+  workflow_dispatch:
+  push:
+    branches: [system-test]
+    paths: [system-test/start]
+
+permissions: {}
+
+concurrency:
+  group: system-test
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions: { contents: read }
+    outputs: { apps: "${{ steps.x.outputs.apps }}", tests: "${{ steps.x.outputs.tests }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: x
+        run: |
+          echo "apps=$(awk '!/^#/ && NF {printf "%s{\"app\":\"%s\",\"commit\":\"%s\"}", s, $1, $2; s=","}' system-test/commits.txt | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+          echo "tests=$(sed -n 's/^tests: *//p' system-test/start)" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: list
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      max-parallel: 2 # the projects need the other machines
+      matrix: { include: "${{ fromJSON(needs.list.outputs.apps) }}" }
+    name: Image of ${{ matrix.app }}
+    env: { APP: "${{ matrix.app }}", COMMIT: "${{ matrix.commit }}" }
+    steps:
+      - id: have # an image is built once for each commit
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: out, key: "system-test-image-${{ matrix.app }}-${{ matrix.commit }}" }
+      - if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: "teamofsilicons/silicon-${{ matrix.app }}", ref: "${{ matrix.commit }}", path: src, persist-credentials: false }
+      - if: steps.have.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p out; cd src; names="sst/$APP:$COMMIT"
+          docker build --build-arg GIT_COMMIT_SHA="$COMMIT" -t "sst/$APP:$COMMIT" .
+          while read -r f; do # special workers have an image of their own
+            w="$(echo "$f" | tr '/A-Z' '-a-z' | sed 's/-*dockerfile$//')"
+            docker build --build-arg GIT_COMMIT_SHA="$COMMIT" -t "sst/$APP-$w:$COMMIT" -f "$f" . < /dev/null; names="$names sst/$APP-$w:$COMMIT"
+          done < <(sed -n 's/^ *dockerfile: *\([^ #]*\).*/\1/p' deploy/pod.yaml | sort -u)
+          # shellcheck disable=SC2086
+          docker save $names | zstd -q -T0 -o "../out/$APP.tar.zst"
+          { echo "# silicon-$APP $COMMIT"; cat deploy/pod.yaml; } > "../out/$APP.yaml"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "system-test-image-${{ matrix.app }}", path: out, retention-days: 1, compression-level: 0 }
+
+  test:
+    needs: [list, image]
+    if: ${{ !cancelled() && needs.list.outputs.tests != 'none' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions: { contents: read }
+    defaults: { run: { working-directory: system-test } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: system-test-image-*, path: system-test/images, merge-multiple: true }
+      - name: Load the images
+        run: |
+          mkdir -p pods results; mv images/*.yaml pods/
+          for f in images/*.tar.zst; do zstd -dqc "$f" | docker load -q; rm "$f"; done
+          free -m | head -2; df -h / | tail -1
+      - name: Start everything
+        run: set -o pipefail; bash run.sh up 2>&1 | python3 public.py
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail; mapfile -t only < <(sed -n 's/^tests://p' start | tr -s ' ' '\n' | sed '/^$/d')
+          bash run.sh test "${only[@]}" 2>&1 | python3 public.py
+      - name: Memory, processor and who asks whom
+        if: ${{ !cancelled() }}
+        run: set -o pipefail; bash run.sh measure 2>&1 | python3 public.py

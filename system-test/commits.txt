@@ -1,0 +1,24 @@
+# What the system test runs: app, commit, state. "ready" = the app's own tests passed for exactly this commit.
+# These are the commits of each app's main on 27 December, 02:20 IST. Only Ting is its draft pull request 16.
+accounts       a51e9ea08edab4eab46bdab0ddae495a3eb4fbe7  ready
+apps           a3ff759638384a90fc2360e2bb8ad68ae1093782  ready
+ting           e85eaeee6f8f06deaddaffb75119f2765290a9ea  ready
+organizations  7af12597720f05953fe0ea624e3ada5a5f20c5a3  ready
+contacts       a989adc5360deb290c929421c4a1d4e1f3e6fe48  ready
+payments       132fa98822edafd63669c8baef2262524615439b  ready
+interfaces     c46b9e1d7f7bc6935e3eacae5a4b96e4565b799e  ready
+briefcase      867d1b9a2e68ffc917b16046bc2d9901288af5c8  ready
+starter        cb302a89f8178772bad3459554130d9fc0feaa74  ready
+stream         bcf6670d776f75c5fee2d8d68d779202c09c86d7  ready
+hook           c78d57e099ee8e3ab931238cb2f4a1238c68dde5  ready
+remind         2491a109e640af3da93f69311fa4ebbe64b399e5  ready
+commit         f7a84fad8b9fdcf04090c99faa984912c7c78e2a  ready
+dm             6d10f84a3445056fdfd5feea73cc8234214f005e  ready
+write          3b4faa3e8bd1c41d8d5efdc3d8355a1524332dec  ready
+waveform       1f569be703fbb854e235b4cd7a0bc1b7b2a074d6  ready
+calc           3c525f0446b26f1419c99539c3d3f491bd405e55  ready
+present        95a3ca8d44b4d7d47cf789f143cc636889ab535a  ready
+browser        3176f759389876229119b4433ddafe48c602454d  ready
+connect        dcb1c57e91f9d17dfbdee6113d7b477eb169f91a  ready
+extend         246426715767809c11a2a23f8816871561b09f6e  ready
+ring           db8467cb09ca7b7d3a153ea5c8c3d3dd8fab2378  ready
