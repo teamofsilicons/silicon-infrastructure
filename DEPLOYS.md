@@ -321,9 +321,11 @@ Don't add GitHub "environments" to these jobs: they change the name under which 
 
 The two Apps are stored as `{"app_id": "...", "installation_id": "...", "private_key": "..."}`, and need no webhook. The deploy key is the private half of `ssh-keygen -t ed25519`.
 
-**The cluster App doesn't exist yet (29 December 2026).** So the part of Argo CD that writes the marks is switched off (0 copies). A release then goes live and is watched inside the cluster, but GitHub never hears of it:
-the website isn't published, and after an hour the run puts the version of before back. Until the App exists, somebody has to pass the marks on during every release. To end this: create the App with the
-permissions above, install it on this repo and all app repos, store its key, and run `setup.sh` again. It then starts the reporter by itself.
+**The cluster App is `silicon-infrastructure-cluster`** (since 30 December 2026), and it is installed only on the repos that need it. **A new app's repo must be added to it before the first release**: on GitHub, the
+organization's settings, *GitHub Apps*, *Configure*. Without that, the cluster can't write the mark. The release then goes live and is watched inside the cluster, but GitHub never hears of it: the website isn't
+published, and after an hour the run puts the version of before back. The commit's mark `silicon/production` must come from `silicon-infrastructure-cluster[bot]`, never from a person.
+
+To replace the key: make a new one in the App's settings, store it in Parameter Store, run `setup.sh` again, and delete the old one.
 
 Why not deploy keys everywhere? A deploy key is simpler, but it can only read and push one repo. It can't start a workflow or write a mark on a commit. And why not one App for all? Every app's
 build can read the release App's key. With that key, nobody can change a file here.
