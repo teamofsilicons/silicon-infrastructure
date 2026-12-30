@@ -114,7 +114,7 @@ Read the code that runs, not the documents. Change nothing yet.
 - Set `SILICON_DEPLOYS` to `images` until you want to go live, then to `on`.
 - **Can the cluster report to GitHub?** `kubectl -n argocd get deployment argocd-notifications-controller` must show one ready copy. Without it every release goes back after an hour, however well it runs
   (DEPLOYS.md, "Keys").
-- Follow your first release to its end, step by step, in the run *and* in the cluster. Look at who wrote the mark `silicon/production` on the commit: it must be the cluster's App, not a person.
+- Follow your first release to its end, step by step, in the run *and* in the cluster. Look at who wrote the mark `silicon/production` on the commit: it must be the cluster's App (`silicon-infrastructure-cluster[bot]`), not a person. A new project's repository must first be added to that App ([DEPLOYS.md](DEPLOYS.md), "Keys").
 
 **May differ:** no website, more than one program, no program for people's computers. Leave those parts out.
 
@@ -190,7 +190,7 @@ Stop and ask the owner before you:
 | 29 Dec 2026 | A list of suggestions closed when the mouse button went down. The button below it moved, and the click missed it | Let what is under the pointer move only after the button is up again |
 | 29 Dec 2026 | Browser tests looked for words of the sign-in page that had changed | Look for roles and stable marks, not for sentences of another project's page |
 | 29 Dec 2026 | A test compared the number of its checks with a number written down. A new check made it fail, a missing one would have too, but nobody knew which | Name what is missing or new instead of only counting |
-| 29 Dec 2026 | The cluster's reporter had never run, because its key didn't exist. Releases looked automatic, but a person had written the green marks | Section 6, who writes the mark |
+| 29 Dec 2026 | The cluster's reporter had never run, because its key didn't exist. Releases looked automatic, but a person had written the green marks. The App exists since 30 Dec 2026 | Section 6, who writes the mark |
 | 30 Dec 2026 | The published `ting` program still called an address that had stopped answering, and nobody noticed for days: its version number was the same as in the code, so it looked up to date | Compare the code since the last publication, not the version numbers. Then start the *published* program once: `PROGRAM accounts --json` names the address, and that address has to answer |
 | 30 Dec 2026 | A program's code had changed several times since it was published, but its version hadn't. Nothing asked for a new release | `deploy/packages.toml` makes `staging` ask for a new version and notes whenever the program's code changes |
 | 30 Dec 2026 | A server answered a computer as if its owner had allowed nothing, because it hadn't loaded the answer yet. The app believed it and deleted what the owner had allowed | "I don't know yet" and "nothing" are different answers. An app deletes only after a clear no |
