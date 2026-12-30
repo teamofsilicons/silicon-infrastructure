@@ -2,14 +2,14 @@
 app: ring
 environment: production
 group: app
-commit: 7328950b7e9629a69db02eb288522d96ac25f6c2
+commit: 02bbc8e874af641ee18588771d47d7ec2a734d9e
 host: backend.ring.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/ring
-  digest: sha256:9ee18f902a24df5f2758383b79723adec83002f57843c77d5ffcce5630b06657
+  digest: sha256:c010248965c798a74a5c94bf912dae64fcbecb5bc3661ed477aff163dd1cb5b1
 cpuRequest: ''
 ownValkey: true
 server:

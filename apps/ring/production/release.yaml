@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/ring
-  digest: sha256:9ee18f902a24df5f2758383b79723adec83002f57843c77d5ffcce5630b06657
-commit: 7328950b7e9629a69db02eb288522d96ac25f6c2
+  digest: sha256:c010248965c798a74a5c94bf912dae64fcbecb5bc3661ed477aff163dd1cb5b1
+commit: 02bbc8e874af641ee18588771d47d7ec2a734d9e
 repo: teamofsilicons/silicon-ring
-released_at: '2026-12-29T20:29:39Z'
+released_at: '2026-12-30T00:35:52Z'
