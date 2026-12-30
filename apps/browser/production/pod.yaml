@@ -44,8 +44,8 @@ secrets:
   - ACCOUNTS_WEBHOOK_SECRET
   - BROWSER_USE_API_KEY
   - TINYFISH_API_KEYS
-# The server starts without these. Without the webhook secret, a sign-out at Accounts takes up to 15 seconds
-# here; without the TinyFish keys, search and fetch answer 503; without the two recording settings, links to
+# The server starts without these. Without the webhook secret, a sign-out at Accounts takes up to 3 minutes
+# here while the connection to Accounts is down; without the TinyFish keys, search and fetch answer 503; without the two recording settings, links to
 # videos stop working after an hour. Production has all of them.
 optional:
   - SILICON_BROWSER_URL

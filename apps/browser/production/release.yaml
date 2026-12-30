@@ -1,7 +1,7 @@
 # Written by record-release.yml. Never edit it by hand; to go back, see DEPLOYS.md.
 image:
   repository: silicon/browser
-  digest: sha256:bc0e23629c680ad147855732ec3a532ad968b1c2a64a5fb3933d62406453aad3
-commit: 3176f759389876229119b4433ddafe48c602454d
+  digest: sha256:96f1e0d0654a890853125a99414868d7eb5f21d4b2f793537a3a52bb5c955259
+commit: 8c5157458900512b806b3bfdbb9b0c53430c9281
 repo: teamofsilicons/silicon-browser
-released_at: '2026-12-26T14:34:33Z'
+released_at: '2026-12-30T00:09:09Z'
