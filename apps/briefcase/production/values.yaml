@@ -2,7 +2,7 @@
 app: briefcase
 environment: production
 group: app
-commit: 1e823803f1a86cd8b92aa556a3b87dd6e1b8815c
+commit: 24a4cfaa2e0460d263af4ac79b87a3db9a9452de
 host: backend.briefcase.teamofsilicons.com
 alsoHosts: []
 practice: false
