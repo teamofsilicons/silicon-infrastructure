@@ -2,14 +2,14 @@
 app: write
 environment: production
 group: app
-commit: ccb72a51a767d4c3283bd8bf94d1a14de904bb1d
+commit: 5bfbb4e38f332a1ed83d6306a1406e62fdca4707
 host: backend.write.teamofsilicons.com
 alsoHosts: []
 practice: false
 paused: false
 image:
   repository: silicon/write
-  digest: sha256:d494e89bd3cab2f586e160fe2f0b9511882e13a9094a354d22ba788781e85bde
+  digest: sha256:8670a6a2fb6fda5017d8ad484e4828f863ef0791d4a87a4e8772cb8d00b3fb3d
 cpuRequest: ''
 server:
   command:
